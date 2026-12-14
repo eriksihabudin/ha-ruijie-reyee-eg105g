@@ -1,0 +1,387 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.id = "";
+    this.className = "";
+    this.value = "";
+    this.checked = false;
+    this.dataset = {};
+    this.children = [];
+    this.parentElement = null;
+    this._listeners = {};
+    this._innerHTML = "";
+    this.classList = {
+      _set: new Set(),
+      add: (...c) => c.forEach((x) => this.classList._set.add(x)),
+      remove: (...c) => c.forEach((x) => this.classList._set.delete(x)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (this.classList._set.has(c)) this.classList._set.delete(c);
+          else this.classList._set.add(c);
+        } else if (force) {
+          this.classList._set.add(c);
+        } else {
+          this.classList._set.delete(c);
+        }
+      },
+      contains: (c) => this.classList._set.has(c),
+    };
+  }
+  attachShadow() {
+    this.shadowRoot = new FakeShadowRoot(this);
+    return this.shadowRoot;
+  }
+  addEventListener(type, fn) {
+    (this._listeners[type] ||= []).push(fn);
+  }
+  dispatchEvent(ev) {
+    for (const fn of this._listeners[ev.type] || []) fn(ev);
+    return true;
+  }
+  set innerHTML(html) {
+    this._innerHTML = String(html);
+  }
+  get innerHTML() {
+    return this._innerHTML;
+  }
+  querySelectorAll() {
+    return [];
+  }
+  closest() {
+    return null;
+  }
+}
+
+class FakeShadowRoot extends FakeElement {
+  constructor(host) {
+    super("shadow-root");
+    this.host = host;
+    this._byId = new Map();
+  }
+  set innerHTML(html) {
+    this._innerHTML = String(html);
+    this._byId.clear();
+    const idRe = /id="([^"]+)"/g;
+    let m;
+    while ((m = idRe.exec(this._innerHTML)) !== null) {
+      if (!this._byId.has(m[1])) {
+        const child = new FakeElement("div");
+        child.id = m[1];
+        this._byId.set(m[1], child);
+      }
+    }
+  }
+  get innerHTML() {
+    return this._innerHTML;
+  }
+  getElementById(id) {
+    return this._byId.get(id) || null;
+  }
+  querySelectorAll(selector) {
+    if (selector === "input[type='checkbox']") {
+      return [...this._innerHTML.matchAll(/data-key="([^"]+)"/g)].map((m) => {
+        const el = new FakeElement("input");
+        el.dataset.key = m[1];
+        return el;
+      });
+    }
+    return [];
+  }
+}
+
+const registry = new Map();
+globalThis.HTMLElement = FakeElement;
+globalThis.CustomEvent = class CustomEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.detail = init.detail;
+  }
+};
+globalThis.customElements = {
+  define(tag, cls) {
+    registry.set(tag, cls);
+  },
+  get(tag) {
+    return registry.get(tag);
+  },
+};
+globalThis.document = {
+  createElement(tag) {
+    const Cls = registry.get(tag);
+    return Cls ? new Cls() : new FakeElement(tag);
+  },
+};
+globalThis.window = { customCards: [] };
+
+const cardPath = path.resolve("custom_components/ruijie_reyee_eg/frontend/ruijie-reyee-eg105g-card.js");
+await import(pathToFileURL(cardPath).href);
+const RuijieReyeeEG105GCard = registry.get("ruijie-reyee-eg105g-card");
+const RuijieReyeeEG105GCardEditor = registry.get("ruijie-reyee-eg105g-card-editor");
+
+// 1. Custom elements & customCards registration
+assert.ok(RuijieReyeeEG105GCard);
+assert.ok(RuijieReyeeEG105GCardEditor);
+assert.equal(globalThis.window.customCards.length, 1);
+assert.equal(globalThis.window.customCards[0].type, "ruijie-reyee-eg105g-card");
+
+// 2. Stub config & editor creation
+const stubCfg = RuijieReyeeEG105GCard.getStubConfig({
+  devices: {
+    dev1: { id: "dev1", identifiers: [["ruijie_reyee_eg", "entry1"]], name: "RG-EG105G-V3" },
+  },
+});
+assert.equal(stubCfg.device_id, "dev1");
+assert.equal(stubCfg.layout, "tabbed");
+const editor = RuijieReyeeEG105GCard.getConfigElement();
+assert.ok(editor instanceof RuijieReyeeEG105GCardEditor);
+editor.setConfig(stubCfg);
+assert.ok(editor.shadowRoot.innerHTML.includes("Mode Tampilan"));
+assert.ok(editor.shadowRoot.innerHTML.includes("Visual 5 Port RJ45"));
+
+// 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
+const card = new RuijieReyeeEG105GCard();
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
+
+const serviceCalls = [];
+const mockHass = {
+  devices: {
+    dev1: { id: "dev1", identifiers: [["ruijie_reyee_eg", "entry1"]], name: "RG-EG105G-V3" },
+  },
+  entities: {
+    "sensor.eg_gateway": { entity_id: "sensor.eg_gateway", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "binary_sensor.eg_internet": { entity_id: "binary_sensor.eg_internet", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_active_wan": { entity_id: "sensor.eg_active_wan", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_cpu_usage": { entity_id: "sensor.eg_cpu_usage", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_memory_usage": { entity_id: "sensor.eg_memory_usage", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_uptime": { entity_id: "sensor.eg_uptime", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_clients": { entity_id: "sensor.eg_clients", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_blocked_clients": { entity_id: "sensor.eg_blocked_clients", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_port_forwards": { entity_id: "sensor.eg_port_forwards", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_downstream_reyee_devices": { entity_id: "sensor.eg_downstream_reyee_devices", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_port_1": { entity_id: "sensor.eg_port_1", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_port_4": { entity_id: "sensor.eg_port_4", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "select.eg_primary_wan": { entity_id: "select.eg_primary_wan", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "number.eg_wifi_client_download_limit": { entity_id: "number.eg_wifi_client_download_limit", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "switch.eg_flow_control": { entity_id: "switch.eg_flow_control", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "switch.eg_wifi_myhome": { entity_id: "switch.eg_wifi_myhome", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "switch.eg_firewall_isolate": { entity_id: "switch.eg_firewall_isolate", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "button.eg_reboot_router": { entity_id: "button.eg_reboot_router", platform: "ruijie_reyee_eg", device_id: "dev1" },
+  },
+  states: {
+    "sensor.eg_gateway": { entity_id: "sensor.eg_gateway", state: "RG-EG105G-V3", attributes: { entry_id: "entry1", firmware: "ReyeeOS 2.340", serial_number: "SN1", forward_mode: "router" } },
+    "binary_sensor.eg_internet": { entity_id: "binary_sensor.eg_internet", state: "on", attributes: { active_wan: "wan", public_ip: "203.0.113.10" } },
+    "sensor.eg_active_wan": { entity_id: "sensor.eg_active_wan", state: "wan", attributes: { uplinks: ["wan", "wan1"], public_ip: "203.0.113.10", gateway: "203.0.113.1", dns: "192.0.2.53,192.0.2.53" } },
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "10.00", attributes: { raw_bytes_per_sec: 1250000 } },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", state: "2.50", attributes: { raw_bytes_per_sec: 312500 } },
+    "sensor.eg_cpu_usage": { entity_id: "sensor.eg_cpu_usage", state: "22", attributes: {} },
+    "sensor.eg_memory_usage": { entity_id: "sensor.eg_memory_usage", state: "48", attributes: { used_mb: 61.4, total_mb: 128 } },
+    "sensor.eg_uptime": { entity_id: "sensor.eg_uptime", state: "7200", attributes: { local_time: "2026/12/15 00:35:00" } },
+    "sensor.eg_clients": {
+      entity_id: "sensor.eg_clients",
+      state: "2",
+      attributes: {
+        wired: 1,
+        wireless: 1,
+        by_vlan: { "Main LAN": 1, IoT: 1, CCTV: 0, Guest: 0 },
+        vlans: [
+          { name: "Main LAN", vlan_id: "10", cidr: "192.168.0.0/24", gateway: "192.168.0.1", count: 1, isolated: false, ssids: [{ name: "MyHome WiFi", enabled: true }] },
+          { name: "IoT", vlan_id: "20", cidr: "192.168.20.0/24", gateway: "192.168.20.1", count: 1, isolated: true, ssids: [{ name: "MyHome IoT", enabled: true }] },
+          { name: "CCTV", vlan_id: "30", cidr: "192.168.30.0/24", gateway: "192.168.30.1", count: 0, isolated: true, ssids: [] },
+          { name: "Guest", vlan_id: "40", cidr: "192.168.40.0/24", gateway: "192.168.40.1", count: 0, isolated: true, ssids: [] },
+        ],
+        clients: [
+          { name: "<script>xss</script> & User Phone", ip: "192.168.110.50", mac: "aa:bb:cc:dd:ee:01", vlan: "Main LAN", connection: "wireless", down_kbps: 1500, up_kbps: 200, blocked: false },
+          { name: "Smart Plug", ip: "192.168.20.105", mac: "aa:bb:cc:dd:ee:20", vlan: "IoT", connection: null, down_kbps: 0, up_kbps: 0, blocked: false },
+        ],
+      },
+    },
+    "sensor.eg_blocked_clients": {
+      entity_id: "sensor.eg_blocked_clients",
+      state: "1",
+      attributes: { rules: [{ uuid: "u1", name: "Tablet Anak", mac: "aa:bb:cc:dd:ee:09", enabled: true }] },
+    },
+    "sensor.eg_port_forwards": {
+      entity_id: "sensor.eg_port_forwards",
+      state: "1",
+      attributes: { rules: [{ name: "HA", protocol: "TCP", wan_port: "8123", lan_ip: "192.168.110.10", lan_port: "8123" }] },
+    },
+    "sensor.eg_downstream_reyee_devices": {
+      entity_id: "sensor.eg_downstream_reyee_devices",
+      state: "1",
+      attributes: { devices: [{ name: "AP Ruang Tamu", model: "RG-RAP2260", ip: "192.168.110.2", online: true }] },
+    },
+    "sensor.eg_port_1": { entity_id: "sensor.eg_port_1", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", speed_mbps: 1000, duplex: "full" } },
+    "sensor.eg_port_4": { entity_id: "sensor.eg_port_4", state: "down", attributes: { port_id: "4", panel: "LAN3/WAN1", role: "LAN", speed_mbps: 0 } },
+    "select.eg_primary_wan": { entity_id: "select.eg_primary_wan", state: "wan", attributes: { options: ["wan", "wan1"], active_uplink: "wan" } },
+    "number.eg_wifi_client_download_limit": { entity_id: "number.eg_wifi_client_download_limit", state: "0", attributes: { friendly_name: "WiFi Client Download Limit" } },
+    "switch.eg_flow_control": { entity_id: "switch.eg_flow_control", state: "on", attributes: { friendly_name: "EG105G-V3 (https://192.168.110.1) Flow Control" } },
+    "switch.eg_wifi_myhome": { entity_id: "switch.eg_wifi_myhome", state: "on", attributes: { wlan_id: "1", friendly_name: "EG105G-V3 (https://192.168.110.1) WiFi MyHome WiFi", vlan: "1" } },
+    "switch.eg_firewall_isolate": { entity_id: "switch.eg_firewall_isolate", state: "on", attributes: { uuid: "fw1", rule_type: "firewall", rule_name: "Isolate IoT Guest", mac: "" } },
+    "button.eg_reboot_router": { entity_id: "button.eg_reboot_router", state: "unknown", attributes: {} },
+  },
+  callService(domain, service, data) {
+    serviceCalls.push({ domain, service, data });
+  },
+};
+
+card.hass = mockHass;
+const sr = card.shadowRoot;
+assert.ok(sr.getElementById("sec-header").innerHTML.includes("RG-EG105G-V3"));
+assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes("WAN0"));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes('class="port-label">LAN3/WAN1<'));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes("--port-count:2"));
+assert.ok(sr.innerHTML.includes("egToastIn"));
+assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon"));
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("22%"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-iot"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-cctv"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-guest"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("IoT"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("CCTV"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("Guest"));
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("Terisolasi"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("Flow Control"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("ctrl-tile-top"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("ctrl-tile-body"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("MyHome WiFi"));
+assert.ok(!sr.getElementById("sec-quick-controls").innerHTML.includes("https://192.168.110.1"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-track"));
+assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Limit Download WiFi"));
+assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Isolate IoT Guest"));
+assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Firewall &amp; Keamanan"));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes("faceplate-bar"));
+assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon-up"));
+assert.ok(sr.getElementById("tab-bar").innerHTML.includes("tab-ico"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("AP Ruang Tamu"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("Main LAN"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("192.0.2.53"));
+assert.ok(!sr.getElementById("sec-network").innerHTML.includes("192.0.2.53, 192.0.2.53"));
+
+// Verify per-section fingerprint diffing skips unchanged DOM writes on repeated hass polls
+const prevHeaderHtml = sr.getElementById("sec-header").innerHTML;
+let headerSetterCalls = 0;
+const hdrEl = sr.getElementById("sec-header");
+Object.defineProperty(hdrEl, "innerHTML", {
+  get: () => prevHeaderHtml,
+  set: () => { headerSetterCalls += 1; },
+});
+card.hass = mockHass;
+assert.equal(headerSetterCalls, 0);
+
+// Verify optimistic toggle switches state immediately
+card._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-switch", entity: "switch.eg_flow_control" } }) } });
+assert.equal(serviceCalls.pop().service, "toggle");
+assert.equal(card._isSwitchOn(mockHass.states["switch.eg_flow_control"]), false);
+
+// Verify initial tab visibility: overview visible, others hidden
+assert.equal(sr.getElementById("tab-overview").classList.contains("hidden"), false);
+assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), true);
+
+// Interactive Port Inspector click
+card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "1" } }) } });
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes("Kecepatan: 1000 Mbps"));
+
+// Jump-to-clients stat tile switches tab & sets filter
+card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-clients", filter: "blocked" } }) } });
+assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), false);
+assert.equal(sr.getElementById("tab-overview").classList.contains("hidden"), true);
+assert.ok(sr.getElementById("client-list").innerHTML.includes("Tablet Anak"));
+assert.ok(!sr.getElementById("client-list").innerHTML.includes("Isolate IoT Guest"));
+
+// Switch back to all clients & verify XSS escaping
+card._handleClick({ target: { closest: () => ({ dataset: { action: "filter-clients", filter: "all" } }) } });
+const clientHtml = sr.getElementById("client-list").innerHTML;
+assert.ok(clientHtml.includes("&lt;script&gt;xss&lt;/script&gt; &amp; User Phone"));
+assert.ok(!clientHtml.includes("<script>xss</script>"));
+
+// Verify block_client action
+card._handleClick({
+  target: { closest: () => ({ dataset: { action: "block-client", mac: "aa:bb:cc:dd:ee:01", name: "User Phone" } }) },
+});
+assert.equal(serviceCalls[0].domain, "ruijie_reyee_eg");
+assert.equal(serviceCalls[0].service, "block_client");
+assert.equal(serviceCalls[0].data.entry_id, "entry1");
+
+// Verify WiFi rate limit preset click calls number.set_value
+card._handleClick({
+  target: { closest: () => ({ dataset: { action: "set-number", entity: "number.eg_wifi_client_download_limit", value: "10000" } }) },
+});
+assert.equal(serviceCalls[1].domain, "number");
+assert.equal(serviceCalls[1].service, "set_value");
+assert.equal(serviceCalls[1].data.value, 10000);
+
+// 2-step safe reboot
+const rebootTarget = { dataset: { action: "reboot", entity: "button.eg_reboot_router" } };
+card._handleClick({ target: { closest: () => rebootTarget } });
+assert.equal(serviceCalls.length, 2);
+assert.equal(card._rebootPending, true);
+
+card._handleClick({ target: { closest: () => rebootTarget } });
+assert.equal(serviceCalls.length, 3);
+assert.equal(serviceCalls[2].domain, "button");
+assert.equal(serviceCalls[2].service, "press");
+assert.equal(serviceCalls[2].data.entity_id, "button.eg_reboot_router");
+
+// Deep API Probe button in Jaringan tab
+assert.ok(sr.getElementById("sec-network").innerHTML.includes('data-action="deep-probe"'));
+card._handleClick({ target: { closest: () => ({ dataset: { action: "deep-probe" } }) } });
+assert.equal(serviceCalls.length, 4);
+assert.equal(serviceCalls[3].domain, "ruijie_reyee_eg");
+assert.equal(serviceCalls[3].service, "deep_probe");
+assert.equal(serviceCalls[3].data.entry_id, "entry1");
+
+// Click VLAN IoT segment card -> jumps to Clients filtered to IoT, shows segment icon & expandable details
+card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-vlan", vlan: "IoT" } }) } });
+assert.equal(card._vlanFilter, "IoT");
+const iotClientHtml = sr.getElementById("client-list").innerHTML;
+assert.ok(iotClientHtml.includes("💡 Smart Plug"));
+assert.ok(!iotClientHtml.includes("⏸ Smart Plug"));
+assert.ok(!iotClientHtml.includes("User Phone"));
+
+// Expand client row reveals Copy MAC button
+card._handleClick({ target: { closest: () => ({ dataset: { action: "expand-client", mac: "aa:bb:cc:dd:ee:20" } }) } });
+assert.ok(sr.getElementById("client-list").innerHTML.includes('data-action="copy-mac"'));
+
+// When CPU is unknown but Memory + Uptime exist, card renders res-banner with RAM & Uptime
+mockHass.states["sensor.eg_cpu_usage"] = { entity_id: "sensor.eg_cpu_usage", state: "unknown", attributes: {} };
+card.hass = { ...mockHass };
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("res-banner"));
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("61.4 / 128 MB"));
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("Uptime Aktif"));
+assert.ok(!sr.getElementById("sec-resources").innerHTML.includes("Unknown"));
+
+// Entity role discovery works with reorganized HA entity IDs (e.g. fresh v1.5.0 names)
+const roleCard = document.createElement("ruijie-reyee-eg105g-card");
+roleCard.setConfig({ device_id: "dev2" });
+roleCard.hass = {
+  devices: {
+    dev2: { id: "dev2", identifiers: [["ruijie_reyee_eg", "entry2"]] },
+  },
+  entities: {
+    "sensor.gw_info": { entity_id: "sensor.gw_info", platform: "ruijie_reyee_eg", device_id: "dev2" },
+    "sensor.mem_use": { entity_id: "sensor.mem_use", platform: "ruijie_reyee_eg", device_id: "dev2" },
+    "switch.eg_traffic_flow_control": { entity_id: "switch.eg_traffic_flow_control", platform: "ruijie_reyee_eg", device_id: "dev2" },
+    "button.eg_router_reboot": { entity_id: "button.eg_router_reboot", platform: "ruijie_reyee_eg", device_id: "dev2" },
+  },
+  states: {
+    "sensor.gw_info": { entity_id: "sensor.gw_info", state: "EG105G-V3", attributes: { entry_id: "entry2", serial_number: "SN2", forward_mode: "ROUTER", firmware: "ReyeeOS 2.360" } },
+    "sensor.mem_use": { entity_id: "sensor.mem_use", state: "39.7", attributes: { entity_role: "memory_usage", used_mb: 60.8, total_mb: 152.8 } },
+    "switch.eg_traffic_flow_control": { entity_id: "switch.eg_traffic_flow_control", state: "off", attributes: { entity_role: "flow_control", friendly_name: "Traffic: Flow Control" } },
+    "button.eg_router_reboot": { entity_id: "button.eg_router_reboot", state: "unknown", attributes: { entity_role: "reboot" } },
+  },
+  callService() {},
+};
+assert.ok(roleCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("40%"));
+assert.ok(roleCard.shadowRoot.getElementById("sec-quick-controls").innerHTML.includes("Flow Control"));
+assert.ok(roleCard.shadowRoot.getElementById("sec-header").innerHTML.includes("Reboot"));
+roleCard.disconnectedCallback();
+
+card.disconnectedCallback();
+console.log("ALL CARD JS TESTS PASSED");

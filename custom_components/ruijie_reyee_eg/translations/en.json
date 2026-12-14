@@ -1,0 +1,60 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Ruijie Reyee EG105G",
+        "description": "Enter your router's local IP address and eWeb login credentials.",
+        "data": {
+          "host": "Router IP or Hostname",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL Certificate"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Ruijie Reyee EG105G",
+        "description": "Update login credentials for {host}.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Ruijie Reyee EG105G",
+        "description": "Update connection details for your Ruijie Reyee router.",
+        "data": {
+          "host": "Router IP or Hostname",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL Certificate"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the router eWeb API. Check IP address and network reachability.",
+      "invalid_auth": "Invalid username or password.",
+      "unknown": "Unexpected error occurred while connecting."
+    },
+    "abort": {
+      "already_configured": "This router is already configured.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "reconfigure_successful": "Router configuration updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ruijie Reyee EG105G Options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)",
+          "enable_device_trackers": "Enable client device trackers",
+          "consider_home": "Consider home grace period (seconds)",
+          "enable_port_sensors": "Enable physical port sensors",
+          "enable_snmp": "Enable SNMPv2c fallback (for CPU, RAM, Uptime if missing in eWeb)",
+          "snmp_community": "SNMPv2c community string",
+          "snmp_port": "SNMP UDP port"
+        }
+      }
+    }
+  }
+}

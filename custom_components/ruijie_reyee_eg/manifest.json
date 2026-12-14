@@ -1,0 +1,12 @@
+{
+  "domain": "ruijie_reyee_eg",
+  "name": "Ruijie Reyee EG105G",
+  "codeowners": ["@eriksihabudin"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "lovelace"],
+  "documentation": "https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g/issues",
+  "requirements": ["cryptography>=41.0.0"],
+  "version": "1.5.1"
+}

@@ -1,0 +1,151 @@
+block_client:
+  name: Block client internet access
+  description: Create or enable an access control REJECT rule for a client MAC address.
+  fields:
+    mac:
+      name: MAC address
+      description: Client MAC address to block (aa:bb:cc:dd:ee:ff).
+      required: true
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    name:
+      name: Rule name
+      description: Optional friendly label for the block rule.
+      required: false
+      example: "Kids Tablet"
+      selector:
+        text:
+
+unblock_client:
+  name: Unblock client internet access
+  description: Remove all access control block rules matching a MAC address.
+  fields:
+    mac:
+      name: MAC address
+      description: Client MAC address to unblock.
+      required: true
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+
+set_primary_wan:
+  name: Set primary WAN uplink
+  description: Switch the primary WAN interface (multi-WAN mode).
+  fields:
+    ifname:
+      name: Interface name
+      description: WAN interface name (e.g. wan, wan1).
+      required: true
+      example: "wan1"
+      selector:
+        text:
+
+add_port_forward:
+  name: Add or update port forward
+  description: Add or replace a port forwarding rule on the EG105G router.
+  fields:
+    name:
+      name: Rule name
+      required: true
+      example: "Home Assistant"
+      selector:
+        text:
+    wan_port:
+      name: WAN port
+      required: true
+      example: 8123
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    lan_ip:
+      name: LAN IP
+      required: true
+      example: "192.168.110.10"
+      selector:
+        text:
+    lan_port:
+      name: LAN port
+      required: true
+      example: 8123
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    protocol:
+      name: Protocol
+      required: false
+      default: tcp
+      selector:
+        select:
+          options:
+            - tcp
+            - udp
+            - tcp+udp
+    wan_interface:
+      name: WAN interface
+      required: false
+      default: wan
+      selector:
+        text:
+
+remove_port_forward:
+  name: Remove port forward
+  description: Remove a port forwarding rule by name.
+  fields:
+    name:
+      name: Rule name
+      required: true
+      example: "Home Assistant"
+      selector:
+        text:
+
+set_ssid_state:
+  name: Set WiFi SSID state
+  description: Enable or disable a managed WiFi SSID via the AC controller.
+  fields:
+    wlan_id:
+      name: WLAN ID
+      required: true
+      example: "1"
+      selector:
+        text:
+    enabled:
+      name: Enabled
+      required: true
+      selector:
+        boolean:
+
+set_wifi_rate_limit:
+  name: Set global WiFi per-client rate limit
+  description: Limit upload/download rate per wireless client in kbps (0 = unlimited).
+  fields:
+    upload_kbps:
+      name: Upload limit (kbps)
+      required: false
+      example: 5000
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+    download_kbps:
+      name: Download limit (kbps)
+      required: false
+      example: 20000
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+
+reboot:
+  name: Reboot router
+  description: Trigger an immediate reboot of the Ruijie Reyee EG105G router.
+
+deep_probe:
+  name: Run deep API probe
+  description: Probe EG105G eWeb read-only modules and show results as a persistent notification.

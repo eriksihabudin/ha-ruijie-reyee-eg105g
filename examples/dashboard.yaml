@@ -1,0 +1,26 @@
+title: Ruijie Reyee EG105G-V3
+views:
+  - title: Network Overview
+    path: ruijie-eg105g
+    icon: mdi:router-network
+    cards:
+      - type: custom:ruijie-reyee-eg105g-card
+        title: Ruijie Reyee EG105G-V3
+        layout: tabbed
+        default_tab: overview
+        animations: true
+        show_traffic: true
+        show_ports: true
+        show_resources: true
+        show_controls: true
+        show_clients: true
+        max_clients: 15
+
+      - type: history-graph
+        title: Riwayat Traffic WAN (6 Jam Terakhir)
+        hours_to_show: 6
+        entities:
+          - entity: sensor.rg_eg105g_v3_192_168_110_1_wan_download
+            name: Download
+          - entity: sensor.rg_eg105g_v3_192_168_110_1_wan_upload
+            name: Upload

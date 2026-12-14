@@ -1,0 +1,60 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hubungkan ke Ruijie Reyee EG105G",
+        "description": "Masukkan IP lokal router dan kredensial login eWeb Anda.",
+        "data": {
+          "host": "IP atau Hostname Router",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verifikasi Sertifikat SSL"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Autentikasi Ulang Ruijie Reyee EG105G",
+        "description": "Perbarui username dan password untuk {host}.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Konfigurasi Ulang Ruijie Reyee EG105G",
+        "description": "Perbarui detail koneksi router Ruijie Reyee Anda.",
+        "data": {
+          "host": "IP atau Hostname Router",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verifikasi Sertifikat SSL"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Gagal terhubung ke API eWeb router. Pastikan alamat IP dan jaringan dapat dijangkau.",
+      "invalid_auth": "Username atau password salah.",
+      "unknown": "Terjadi kesalahan yang tidak terduga."
+    },
+    "abort": {
+      "already_configured": "Router ini sudah dikonfigurasi.",
+      "reauth_successful": "Autentikasi ulang berhasil.",
+      "reconfigure_successful": "Konfigurasi router berhasil diperbarui."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opsi Ruijie Reyee EG105G",
+        "data": {
+          "scan_interval": "Interval polling (detik)",
+          "enable_device_trackers": "Aktifkan device tracker client",
+          "consider_home": "Masa tenggang consider home (detik)",
+          "enable_port_sensors": "Aktifkan sensor port fisik",
+          "enable_snmp": "Aktifkan fallback SNMPv2c (untuk CPU, RAM, Uptime jika tidak tersedia di eWeb)",
+          "snmp_community": "Community string SNMPv2c",
+          "snmp_port": "Port UDP SNMP"
+        }
+      }
+    }
+  }
+}
