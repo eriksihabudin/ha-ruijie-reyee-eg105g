@@ -141,6 +141,7 @@ assert.ok(editor instanceof RuijieReyeeEG105GCardEditor);
 editor.setConfig(stubCfg);
 assert.ok(editor.shadowRoot.innerHTML.includes("Mode Tampilan"));
 assert.ok(editor.shadowRoot.innerHTML.includes("Visual 5 Port RJ45"));
+assert.ok(editor.shadowRoot.innerHTML.includes("Konfirmasi Semua Tombol"));
 
 // 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
 const card = new RuijieReyeeEG105GCard();
@@ -233,6 +234,9 @@ const mockHass = {
 card.hass = mockHass;
 const sr = card.shadowRoot;
 assert.ok(sr.getElementById("sec-header").innerHTML.includes("RG-EG105G-V3"));
+assert.ok(!sr.getElementById("sec-header").innerHTML.includes("Reboot"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes('data-action="reboot"'));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("Reboot Router"));
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes("WAN0"));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('class="port-label">LAN3/WAN1<'));
@@ -277,8 +281,26 @@ Object.defineProperty(hdrEl, "innerHTML", {
 card.hass = mockHass;
 assert.equal(headerSetterCalls, 0);
 
-// Verify optimistic toggle switches state immediately
+// Verify confirmation modal gates toggle-switch until confirmed
 card._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-switch", entity: "switch.eg_flow_control" } }) } });
+assert.equal(serviceCalls.length, 0);
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("confirm-card"));
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes('data-action="confirm-action"'));
+assert.equal(card._isSwitchOn(mockHass.states["switch.eg_flow_control"]), true);
+
+// Clicking inside modal card (noop) keeps modal open
+card._handleClick({ target: { closest: () => ({ dataset: { action: "noop" } }) } });
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("confirm-card"));
+
+// Cancelling closes modal with zero service calls
+card._handleClick({ target: { closest: () => ({ dataset: { action: "cancel-confirm" } }) } });
+assert.equal(sr.getElementById("sec-confirm").innerHTML, "");
+assert.equal(serviceCalls.length, 0);
+
+// Clicking toggle + confirming executes service call and updates optimistic state
+card._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-switch", entity: "switch.eg_flow_control" } }) } });
+card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
+assert.equal(sr.getElementById("sec-confirm").innerHTML, "");
 assert.equal(serviceCalls.pop().service, "toggle");
 assert.equal(card._isSwitchOn(mockHass.states["switch.eg_flow_control"]), false);
 
@@ -324,37 +346,48 @@ const clientHtml = sr.getElementById("client-list").innerHTML;
 assert.ok(clientHtml.includes("&lt;script&gt;xss&lt;/script&gt; &amp; User Phone"));
 assert.ok(!clientHtml.includes("<script>xss</script>"));
 
-// Verify block_client action
+// Verify block_client action requires confirmation
 card._handleClick({
   target: { closest: () => ({ dataset: { action: "block-client", mac: "aa:bb:cc:dd:ee:01", name: "User Phone" } }) },
 });
+assert.equal(serviceCalls.length, 0);
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("Blokir Akses Internet?"));
+card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
+assert.equal(serviceCalls.length, 1);
 assert.equal(serviceCalls[0].domain, "ruijie_reyee_eg");
 assert.equal(serviceCalls[0].service, "block_client");
 assert.equal(serviceCalls[0].data.entry_id, "entry1");
 
-// Verify WiFi rate limit preset click calls number.set_value
+// Verify WiFi rate limit preset click requires confirmation before calling number.set_value
 card._handleClick({
   target: { closest: () => ({ dataset: { action: "set-number", entity: "number.eg_wifi_client_download_limit", value: "10000" } }) },
 });
+assert.equal(serviceCalls.length, 1);
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("10 Mbps"));
+card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls[1].domain, "number");
 assert.equal(serviceCalls[1].service, "set_value");
 assert.equal(serviceCalls[1].data.value, 10000);
 
-// 2-step safe reboot
+// Reboot button in Maintenance section requires danger confirmation modal
 const rebootTarget = { dataset: { action: "reboot", entity: "button.eg_reboot_router" } };
 card._handleClick({ target: { closest: () => rebootTarget } });
 assert.equal(serviceCalls.length, 2);
-assert.equal(card._rebootPending, true);
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("confirm-card danger"));
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("Ya, Reboot"));
 
-card._handleClick({ target: { closest: () => rebootTarget } });
+card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls.length, 3);
 assert.equal(serviceCalls[2].domain, "button");
 assert.equal(serviceCalls[2].service, "press");
 assert.equal(serviceCalls[2].data.entity_id, "button.eg_reboot_router");
 
-// Deep API Probe button in Jaringan tab
+// Deep API Probe button in Jaringan tab requires confirmation modal
 assert.ok(sr.getElementById("sec-network").innerHTML.includes('data-action="deep-probe"'));
 card._handleClick({ target: { closest: () => ({ dataset: { action: "deep-probe" } }) } });
+assert.equal(serviceCalls.length, 3);
+assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("Deep API Probe"));
+card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls.length, 4);
 assert.equal(serviceCalls[3].domain, "ruijie_reyee_eg");
 assert.equal(serviceCalls[3].service, "deep_probe");
@@ -403,7 +436,17 @@ roleCard.hass = {
 };
 assert.ok(roleCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("40%"));
 assert.ok(roleCard.shadowRoot.getElementById("sec-quick-controls").innerHTML.includes("Flow Control"));
-assert.ok(roleCard.shadowRoot.getElementById("sec-header").innerHTML.includes("Reboot"));
+assert.ok(!roleCard.shadowRoot.getElementById("sec-header").innerHTML.includes("Reboot"));
+assert.ok(roleCard.shadowRoot.getElementById("sec-network").innerHTML.includes("Reboot Router"));
+
+// Setting require_confirm: false allows direct toggle without modal
+const roleCalls = [];
+roleCard.hass = { ...roleCard.hass, callService: (d, s, dt) => roleCalls.push({ d, s, dt }) };
+roleCard.setConfig({ device_id: "dev2", require_confirm: false });
+roleCard._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-switch", entity: "switch.eg_traffic_flow_control" } }) } });
+assert.equal(roleCard.shadowRoot.getElementById("sec-confirm").innerHTML, "");
+assert.equal(roleCalls.length, 1);
+assert.equal(roleCalls[0].s, "toggle");
 roleCard.disconnectedCallback();
 
 card.disconnectedCallback();

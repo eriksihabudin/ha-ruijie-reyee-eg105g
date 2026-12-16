@@ -1,7 +1,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.5.2-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-1.5.3-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -97,16 +97,17 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=1.5.2` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=1.5.3` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.5.2`)
-- **Ambient Glass Hero Header:** Status Online berdenyut, pill Uptime (`⏱`), tombol salin IP Publik, tombol Refresh berputar, dan **Reboot 2-langkah** (*Yakin Reboot?*).
+### Fitur Utama Card (`v1.5.3`)
+- **Ambient Glass Hero Header:** Status Online berdenyut, pill Uptime (`⏱`), tombol salin IP Publik, dan tombol Refresh berputar (aman dari sentuhan tak sengaja — **Reboot** dipindahkan ke zona Pemeliharaan tab Jaringan).
+- **Modal Konfirmasi Universal (`require_confirm: true`):** Seluruh tombol & switch perintah router (matikan/nyalakan WiFi, Firewall, Flow Control, Forced Failover, Primary WAN, limit speed WiFi, Blokir/Buka client, Deep API Probe, Refresh, hingga Reboot) kini menampilkan dialog konfirmasi yang jelas sebelum dieksekusi.
 - **Bidirectional WAN Traffic Pipeline:** Animasi aliran paket dua arah (Download & Upload dengan kecepatan dinamis mengikuti bandwidth) + grafik sparkline SVG halus.
 - **Brushed-Metal 5-Port Chassis (Satu Baris) & Hybrid Port Inspector:** Strip 5 port RJ45 dalam 1 baris sejajar yang tetap ringkas (`WAN` / `4 VLAN`) lengkap dengan LED aktif; klik port mana saja untuk membuka **Port Inspector** berisi mode (`Trunk`/`Access`/`WAN`), tombol salin IP interface, subnet/gateway, serta **chip VLAN yang dapat diklik** untuk menyaring client pada VLAN tersebut.
 - **Health Strip Bebas `Unknown`:** Gauge lingkaran RAM (Memory Usage) & Uptime bersih tanpa kartu `CPU Unknown` saat SNMP dimatikan; otomatis menampilkan dual gauge CPU + RAM jika SNMP aktif.
 - **Kartu Segmen VLAN (Main / IoT / CCTV / Guest):** Kartu interaktif dengan ikon vektor dan badge jumlah perangkat; klik kartu VLAN mana saja untuk langsung melompat ke tab Clients dengan filter VLAN tersebut.
 - **Tab Kontrol Modern & Grup Firewall:** Switcher Primary WAN, preset Limit Download/Upload WiFi (`Unlimited`, `5M`, `10M`, `25M`, `50M`), WiFi SSID, grup khusus **Firewall & Keamanan**, Fitur Jaringan, VPN, dan kontrol LED.
-- **Tab Clients & Jaringan:** Pencarian client real-time, filter (`Semua`, `WiFi`, `Kabel`, `Diblokir`, per VLAN), detail perangkat (*expandable*) dengan Copy MAC, tombol 1-klik **Blokir / Buka**, detail gateway/DNS/PPPoE, perangkat Reyee hilir, dan Port Forwarding.
+- **Tab Clients & Jaringan:** Pencarian client real-time, filter (`Semua`, `WiFi`, `Kabel`, `Diblokir`, per VLAN), detail perangkat (*expandable*) dengan Copy MAC, tombol **Blokir / Buka** (dengan konfirmasi), detail gateway/DNS/PPPoE, perangkat Reyee hilir, Port Forwarding, Deep API Probe, dan **Zona Pemeliharaan (`Reboot Router`)** di bagian paling bawah.
 
 ### Opsi Konfigurasi YAML Card
 ```yaml
@@ -115,6 +116,7 @@ title: Ruijie Reyee EG105G-V3
 layout: tabbed
 default_tab: overview
 animations: true
+require_confirm: true
 show_traffic: true
 show_ports: true
 show_resources: true
@@ -131,6 +133,7 @@ max_clients: 12
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |
 | `animations` | `true` | Aktifkan animasi flow dua arah, LED port, dan transisi UI. |
+| `require_confirm` | `true` | Tampilkan dialog konfirmasi sebelum menjalankan perintah router dari tombol/switch mana pun. |
 | `show_traffic` | `true` | Tampilkan grafik sparkline Download/Upload WAN. |
 | `show_ports` | `true` | Tampilkan strip chassis 5 port RJ45 dalam 1 baris. |
 | `show_resources` | `true` | Tampilkan Memory, CPU (jika aktif), Uptime & statistik client. |

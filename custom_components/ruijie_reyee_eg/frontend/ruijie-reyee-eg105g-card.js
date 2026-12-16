@@ -7,7 +7,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "1.5.2";
+const CARD_VERSION = "1.5.3";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -16,6 +16,7 @@ const DEFAULT_CONFIG = {
   layout: "tabbed",
   default_tab: "overview",
   animations: true,
+  require_confirm: true,
   show_ports: true,
   show_traffic: true,
   show_resources: true,
@@ -402,6 +403,14 @@ const CARD_CSS = `
     from { opacity: 0; transform: translateY(-4px); }
     to { opacity: 1; transform: translateY(0); }
   }
+  @keyframes egFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes egModalIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
 
   ha-card {
     display: block;
@@ -524,7 +533,8 @@ const CARD_CSS = `
   .pill-btn:hover { background: rgba(14,165,233,0.14); border-color: rgba(14,165,233,0.42); transform: translateY(-1px); }
   .pill-btn:active { transform: scale(0.97); }
   .pill-btn.spinning .spin-ico { display: inline-block; animation: egSpin 0.7s linear infinite; }
-  .pill-btn.danger-confirm { background: rgba(239,68,68,0.16); border-color: var(--eg-bad); color: var(--eg-bad); }
+  .pill-btn.danger-btn { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.42); color: var(--eg-bad); }
+  .pill-btn.danger-btn:hover { background: rgba(239,68,68,0.22); border-color: var(--eg-bad); }
 
   /* Traffic */
   .flow-bridge {
@@ -1125,6 +1135,75 @@ const CARD_CSS = `
   .vlan-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--eg-accent), var(--eg-ok)); }
   .hint-pill { font-size: 11px; color: var(--eg-muted); padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--eg-border); }
   .empty-msg { font-size: 12px; color: var(--eg-muted); padding: 10px; text-align: center; }
+  .danger-zone { border-color: rgba(239,68,68,0.34); background: linear-gradient(135deg, rgba(239,68,68,0.06), var(--eg-surface)); }
+
+  /* Confirmation Modal */
+  .confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(2, 6, 23, 0.64);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: egFadeIn 0.16s ease;
+  }
+  .confirm-card {
+    width: min(380px, 100%);
+    background: var(--eg-bg);
+    color: var(--eg-text);
+    border: 1px solid rgba(14,165,233,0.42);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 24px 54px -12px rgba(2,6,23,0.68);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: egModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    font-family: var(--paper-font-body1_-_font-family, system-ui, -apple-system, sans-serif);
+    box-sizing: border-box;
+  }
+  .confirm-card.danger {
+    border-color: rgba(239,68,68,0.48);
+    background: radial-gradient(circle at 12% 0%, rgba(239,68,68,0.14), transparent 58%), var(--eg-bg);
+  }
+  .confirm-head { display: flex; align-items: flex-start; gap: 11px; }
+  .confirm-ico {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(14,165,233,0.15);
+    color: var(--eg-accent);
+  }
+  .confirm-card.danger .confirm-ico { background: rgba(239,68,68,0.16); color: var(--eg-bad); }
+  .confirm-ico svg { width: 18px; height: 18px; }
+  .confirm-title { font-size: 14.5px; font-weight: 700; line-height: 1.3; margin-bottom: 3px; }
+  .confirm-desc { font-size: 12.5px; color: var(--eg-muted); line-height: 1.45; }
+  .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+  .confirm-btn {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--eg-border);
+    transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  }
+  .confirm-btn:active { transform: scale(0.97); }
+  .confirm-btn.cancel { background: var(--eg-surface); color: var(--eg-text); }
+  .confirm-btn.cancel:hover { background: rgba(148,163,184,0.18); }
+  .confirm-btn.primary { background: rgba(14,165,233,0.18); border-color: var(--eg-accent); color: var(--eg-accent); }
+  .confirm-btn.primary:hover { background: rgba(14,165,233,0.28); }
+  .confirm-btn.danger { background: rgba(239,68,68,0.18); border-color: var(--eg-bad); color: var(--eg-bad); }
+  .confirm-btn.danger:hover { background: rgba(239,68,68,0.28); }
 
   @media (max-width: 480px) {
     .traffic-grid, .res-grid { grid-template-columns: 1fr; }
@@ -1155,8 +1234,13 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._expandedMac = null;
     this._sortBy = "traffic";
     this._search = "";
-    this._rebootPending = false;
-    this._rebootTimer = null;
+    this._pendingConfirm = null;
+    this._onKeyDown = (ev) => {
+      if (ev.key === "Escape" && this._pendingConfirm) {
+        this._pendingConfirm = null;
+        this._renderConfirm();
+      }
+    };
     this._spinning = false;
     this._toastMsg = "";
     this._toastTimer = null;
@@ -1204,8 +1288,16 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._render();
   }
 
+  connectedCallback() {
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("keydown", this._onKeyDown);
+    }
+  }
+
   disconnectedCallback() {
-    clearTimeout(this._rebootTimer);
+    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+      window.removeEventListener("keydown", this._onKeyDown);
+    }
     clearTimeout(this._toastTimer);
   }
 
@@ -1279,6 +1371,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           <div id="sec-network"></div>
         </div>
       </ha-card>
+      <div id="sec-confirm"></div>
     `;
 
     const root = this.shadowRoot;
@@ -1467,6 +1560,46 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     );
   }
 
+  _renderConfirm() {
+    const el = this.shadowRoot.getElementById("sec-confirm");
+    if (!el) return;
+    const p = this._pendingConfirm;
+    if (!p) {
+      el.innerHTML = "";
+      return;
+    }
+    const ico = p.danger
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`;
+
+    el.innerHTML = `
+      <div class="confirm-backdrop" data-action="cancel-confirm">
+        <div class="confirm-card ${p.danger ? "danger" : ""}" data-action="noop" role="dialog" aria-modal="true">
+          <div class="confirm-head">
+            <div class="confirm-ico">${ico}</div>
+            <div>
+              <div class="confirm-title">${_esc(p.title)}</div>
+              <div class="confirm-desc">${_esc(p.desc)}</div>
+            </div>
+          </div>
+          <div class="confirm-actions">
+            <button type="button" class="confirm-btn cancel" data-action="cancel-confirm">Batal</button>
+            <button type="button" class="confirm-btn ${p.danger ? "danger" : "primary"}" data-action="confirm-action">${_esc(p.confirmLabel || "Ya, Lanjutkan")}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  _runOrConfirm(spec) {
+    if (this._config.require_confirm === false) {
+      spec.exec();
+      return;
+    }
+    this._pendingConfirm = spec;
+    this._renderConfirm();
+  }
+
   _renderHeader(data) {
     const gwAttr = (data.gateway && data.gateway.attributes) || {};
     const title = this._config.title || (data.gateway && data.gateway.state) || "Ruijie Reyee EG105G-V3";
@@ -1479,9 +1612,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const uptimeVal = data.uptime ? _num(data.uptime.state) : null;
     const uptimeStr = uptimeVal !== null ? _fmtDuration(uptimeVal) : "";
     const refId = data.refreshButton ? data.refreshButton.entity_id : "";
-    const rebId = data.rebootButton ? data.rebootButton.entity_id : "";
 
-    const fp = [title, shortFw, online, cleanWan, pubIp, uptimeStr, this._spinning, this._rebootPending, refId, rebId, data._isPreview].join("|");
+    const fp = [title, shortFw, online, cleanWan, pubIp, uptimeStr, this._spinning, refId, data._isPreview].join("|");
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hdr">
         <div class="hdr-left">
@@ -1499,7 +1631,6 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         <div class="hdr-actions">
           <span class="pill ${online ? "online" : "offline"}"><span class="dot"></span>${online ? "Online" : "Offline"}</span>
           ${refId || data._isPreview ? `<button class="pill-btn ${this._spinning ? "spinning" : ""}" data-action="press" data-entity="${_esc(refId)}" title="Refresh Sekarang"><span class="spin-ico">↻</span> Refresh</button>` : ""}
-          ${rebId || data._isPreview ? `<button class="pill-btn ${this._rebootPending ? "danger-confirm" : ""}" data-action="reboot" data-entity="${_esc(rebId)}">${this._rebootPending ? "Yakin Reboot?" : "⏻ Reboot"}</button>` : ""}
         </div>
       </div>
     `);
@@ -2090,6 +2221,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
     const cpuMissing = !data.cpu || _num(data.cpu.state) === null;
     const memMissing = !data.memory || _num(data.memory.state) === null;
+    const rebId = data.rebootButton ? data.rebootButton.entity_id : "";
 
     const fp = JSON.stringify([
       data.gateway && data.gateway.state,
@@ -2105,6 +2237,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       data.pppoe.map((p) => `${p.entity_id}:${p.state}`),
       cpuMissing,
       memMissing,
+      rebId,
+      Boolean(data._isPreview),
     ]);
 
     this._setSectionHtml("sec-network", "network", fp, () => {
@@ -2176,6 +2310,15 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             </div>
             <button class="pill-btn" data-action="deep-probe">🔍 Deep API Probe</button>
           </div>
+
+          ${rebId || data._isPreview ? `
+            <div class="ctrl-group danger-zone" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:12.5px;font-weight:700">Pemeliharaan Router</div>
+                <div style="font-size:11px;color:var(--eg-muted)">Restart EG105G-V3 akan memutus koneksi jaringan sementara (±60 detik).</div>
+              </div>
+              <button class="pill-btn danger-btn" data-action="reboot" data-entity="${_esc(rebId)}">⏻ Reboot Router</button>
+            </div>` : ""}
         </div>
       `;
     });
@@ -2408,36 +2551,59 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return;
     }
 
+    if (action === "noop") return;
+
+    if (action === "cancel-confirm") {
+      this._pendingConfirm = null;
+      this._renderConfirm();
+      return;
+    }
+
+    if (action === "confirm-action") {
+      const pending = this._pendingConfirm;
+      this._pendingConfirm = null;
+      this._renderConfirm();
+      if (pending && typeof pending.exec === "function") {
+        pending.exec();
+      }
+      return;
+    }
+
     if (action === "press" && target.dataset.entity) {
-      this._spinning = true;
-      this._renderHeader(this._discovered || PREVIEW_STATES);
-      this._callService("button", "press", { entity_id: target.dataset.entity });
-      this._showToast("Memperbarui data router...");
-      setTimeout(() => {
-        this._spinning = false;
-        if (this._discovered) this._renderHeader(this._discovered);
-      }, 900);
+      const entityId = target.dataset.entity;
+      this._runOrConfirm({
+        title: "Perbarui Data Router?",
+        desc: "Mengambil status port, client, VLAN, dan traffic terbaru langsung dari router.",
+        confirmLabel: "Ya, Perbarui",
+        danger: false,
+        exec: () => {
+          this._spinning = true;
+          this._renderHeader(this._discovered || PREVIEW_STATES);
+          this._callService("button", "press", { entity_id: entityId });
+          this._showToast("Memperbarui data router...");
+          setTimeout(() => {
+            this._spinning = false;
+            if (this._discovered) this._renderHeader(this._discovered);
+          }, 900);
+        },
+      });
       return;
     }
 
     if (action === "reboot") {
-      if (!this._rebootPending) {
-        this._rebootPending = true;
-        this._renderHeader(this._discovered || PREVIEW_STATES);
-        clearTimeout(this._rebootTimer);
-        this._rebootTimer = setTimeout(() => {
-          this._rebootPending = false;
-          if (this._discovered) this._renderHeader(this._discovered);
-        }, 4000);
-        return;
-      }
-      this._rebootPending = false;
-      clearTimeout(this._rebootTimer);
-      if (target.dataset.entity) {
-        this._callService("button", "press", { entity_id: target.dataset.entity });
-      }
-      this._showToast("Perintah reboot dikirim ke EG105G-V3");
-      this._renderHeader(this._discovered || PREVIEW_STATES);
+      const entityId = target.dataset.entity || "";
+      this._runOrConfirm({
+        title: "Reboot Router EG105G-V3?",
+        desc: "Semua koneksi internet & jaringan lokal akan terputus sementara (±60 detik) hingga router menyala kembali.",
+        confirmLabel: "Ya, Reboot",
+        danger: true,
+        exec: () => {
+          if (entityId) {
+            this._callService("button", "press", { entity_id: entityId });
+          }
+          this._showToast("Perintah reboot dikirim ke EG105G-V3");
+        },
+      });
       return;
     }
 
@@ -2451,31 +2617,84 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
 
     if (action === "select-wan" && target.dataset.entity && target.dataset.option) {
-      this._callService("select", "select_option", {
-        entity_id: target.dataset.entity,
-        option: target.dataset.option,
+      const entityId = target.dataset.entity;
+      const opt = target.dataset.option;
+      const curState = this._hass && this._hass.states && this._hass.states[entityId];
+      if (curState && curState.state === opt) {
+        this._showToast(`${String(opt).toUpperCase()} sudah menjadi WAN utama`);
+        return;
+      }
+      this._runOrConfirm({
+        title: `Ganti Primary WAN ke ${String(opt).toUpperCase()}?`,
+        desc: `Jalur internet utama akan dialihkan ke ${String(opt).toUpperCase()}. Koneksi yang sedang berjalan dapat terputus sesaat.`,
+        confirmLabel: "Ya, Pindahkan",
+        danger: true,
+        exec: () => {
+          this._callService("select", "select_option", { entity_id: entityId, option: opt });
+          this._showToast(`Mengganti Primary WAN ke ${String(opt).toUpperCase()}...`);
+        },
       });
-      this._showToast(`Mengganti Primary WAN ke ${target.dataset.option.toUpperCase()}...`);
       return;
     }
 
     if (action === "toggle-switch" && target.dataset.entity) {
       const entityId = target.dataset.entity;
       const curState = this._hass && this._hass.states && this._hass.states[entityId];
-      const nextTarget = curState && curState.state === "on" ? "off" : "on";
-      this._optimistic.set(entityId, { target: nextTarget, ts: Date.now() });
-      this._renderQuickControls(this._discovered || PREVIEW_STATES);
-      this._renderFullControls(this._discovered || PREVIEW_STATES);
-      this._callService("switch", "toggle", { entity_id: entityId });
+      const a = (curState && curState.attributes) || {};
+      const label = _cleanLabel(curState, entityId.split(".")[1]);
+      const turningOff = this._isSwitchOn(curState);
+      const verb = turningOff ? "Matikan" : "Nyalakan";
+      const isDanger = Boolean(
+        (a.wlan_id !== undefined && turningOff) ||
+        (a.rule_type === "firewall" && turningOff) ||
+        a.entity_role === "forced_failover" ||
+        entityId.includes("forced_wan_failover") ||
+        entityId.includes("wan_forced_failover") ||
+        a.feature_name !== undefined ||
+        a.vpn_name !== undefined
+      );
+      let desc = `Yakin ingin ${turningOff ? "mematikan" : "menyalakan"} kontrol "${label}"?`;
+      if (a.wlan_id !== undefined && turningOff) {
+        desc = `Perangkat yang terhubung ke WiFi "${label}" akan terputus hingga SSID ini dinyalakan kembali.`;
+      } else if (a.rule_type === "firewall" && turningOff) {
+        desc = `Menonaktifkan rule firewall "${label}" akan membuka isolasi atau filter akses pada rule tersebut.`;
+      } else if (a.entity_role === "forced_failover" || entityId.includes("forced_wan_failover") || entityId.includes("wan_forced_failover")) {
+        desc = "Mengubah Forced WAN Failover dapat mengalihkan jalur internet aktif sementara.";
+      }
+      this._runOrConfirm({
+        title: `${verb} ${label}?`,
+        desc,
+        confirmLabel: `Ya, ${verb}`,
+        danger: isDanger,
+        exec: () => {
+          const fresh = this._hass && this._hass.states && this._hass.states[entityId];
+          const offNow = this._isSwitchOn(fresh);
+          this._optimistic.set(entityId, { target: offNow ? "off" : "on", ts: Date.now() });
+          this._renderQuickControls(this._discovered || PREVIEW_STATES);
+          this._renderFullControls(this._discovered || PREVIEW_STATES);
+          this._callService("switch", "toggle", { entity_id: entityId });
+          this._showToast(`${label} ${offNow ? "dimatikan" : "dinyalakan"}...`);
+        },
+      });
       return;
     }
 
     if (action === "set-number" && target.dataset.entity && target.dataset.value !== undefined) {
-      this._callService("number", "set_value", {
-        entity_id: target.dataset.entity,
-        value: Number(target.dataset.value),
+      const entityId = target.dataset.entity;
+      const val = Number(target.dataset.value);
+      const curState = this._hass && this._hass.states && this._hass.states[entityId];
+      const label = _cleanLabel(curState, "Batas Kecepatan WiFi");
+      const fmtVal = val === 0 ? "Unlimited" : (val >= 1000 ? `${val / 1000} Mbps` : `${val} kbps`);
+      this._runOrConfirm({
+        title: "Ubah Batas Kecepatan WiFi?",
+        desc: `Terapkan "${label}" menjadi ${fmtVal} untuk setiap client wireless?`,
+        confirmLabel: "Ya, Terapkan",
+        danger: false,
+        exec: () => {
+          this._callService("number", "set_value", { entity_id: entityId, value: val });
+          this._showToast(`Batas kecepatan WiFi diatur ke ${fmtVal}`);
+        },
       });
-      this._showToast("Batas kecepatan WiFi diperbarui");
       return;
     }
 
@@ -2514,29 +2733,56 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
 
     if (action === "block-client" && target.dataset.mac) {
-      const payload = { mac: target.dataset.mac };
-      if (target.dataset.name) payload.name = target.dataset.name;
-      const eid = this._entryId();
-      if (eid && eid !== "preview") payload.entry_id = eid;
-      this._callService(DOMAIN, "block_client", payload);
-      this._showToast(`Memblokir ${target.dataset.name || target.dataset.mac}...`);
+      const mac = target.dataset.mac;
+      const name = target.dataset.name || "";
+      this._runOrConfirm({
+        title: "Blokir Akses Internet?",
+        desc: `Perangkat "${name || mac}" (${mac}) akan diblokir dari akses internet melalui firewall router.`,
+        confirmLabel: "Ya, Blokir",
+        danger: true,
+        exec: () => {
+          const payload = { mac };
+          if (name) payload.name = name;
+          const eid = this._entryId();
+          if (eid && eid !== "preview") payload.entry_id = eid;
+          this._callService(DOMAIN, "block_client", payload);
+          this._showToast(`Memblokir ${name || mac}...`);
+        },
+      });
       return;
     }
 
     if (action === "unblock-client" && target.dataset.mac) {
-      const payload = { mac: target.dataset.mac };
-      const eid = this._entryId();
-      if (eid && eid !== "preview") payload.entry_id = eid;
-      this._callService(DOMAIN, "unblock_client", payload);
-      this._showToast(`Membuka blokir ${target.dataset.mac}...`);
+      const mac = target.dataset.mac;
+      this._runOrConfirm({
+        title: "Buka Blokir Perangkat?",
+        desc: `Aturan blokir internet untuk MAC ${mac} akan dihapus sehingga perangkat bisa online kembali.`,
+        confirmLabel: "Ya, Buka Blokir",
+        danger: false,
+        exec: () => {
+          const payload = { mac };
+          const eid = this._entryId();
+          if (eid && eid !== "preview") payload.entry_id = eid;
+          this._callService(DOMAIN, "unblock_client", payload);
+          this._showToast(`Membuka blokir ${mac}...`);
+        },
+      });
       return;
     }
 
     if (action === "deep-probe") {
-      const eid = this._entryId();
-      const payload = eid && eid !== "preview" ? { entry_id: eid } : {};
-      this._callService(DOMAIN, "deep_probe", payload);
-      this._showToast("Deep API Probe dikirim — cek menu Notifications HA");
+      this._runOrConfirm({
+        title: "Jalankan Deep API Probe?",
+        desc: "Mengecek modul JSON eWeb read-only pada router dan mengirim ringkasan diagnostik (otomatis disensor) ke Notifications HA.",
+        confirmLabel: "Ya, Jalankan",
+        danger: false,
+        exec: () => {
+          const eid = this._entryId();
+          const payload = eid && eid !== "preview" ? { entry_id: eid } : {};
+          this._callService(DOMAIN, "deep_probe", payload);
+          this._showToast("Deep API Probe dikirim — cek menu Notifications HA");
+        },
+      });
     }
   }
 }
@@ -2634,6 +2880,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
         <div class="checks">
           ${[
             ["animations", "Animasi & Glow"],
+            ["require_confirm", "Konfirmasi Semua Tombol"],
             ["show_traffic", "Traffic WAN Live"],
             ["show_ports", "Visual 5 Port RJ45"],
             ["show_resources", "CPU, RAM & Uptime"],

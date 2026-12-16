@@ -16,7 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CARD_URL_BASE = "/ruijie_reyee_eg"
 CARD_FILENAME = "ruijie-reyee-eg105g-card.js"
-CARD_VERSION = "1.5.2"
+CARD_VERSION = "1.5.3"
 CARD_URL = f"{CARD_URL_BASE}/{CARD_FILENAME}"
 CARD_VERSIONED_URL = f"{CARD_URL}?v={CARD_VERSION}"
 
