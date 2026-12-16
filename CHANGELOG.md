@@ -1,0 +1,87 @@
+# Changelog
+
+Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assistant** & Custom Dashboard Card **`ruijie-reyee-eg105g-card`**.
+
+---
+
+## v2.2.3 — Penghapusan Chip Isolasi VLAN di Sumber Daya Router
+
+### Perbaikan Tampilan (`ruijie-reyee-eg105g-card` v2.2.3)
+- **Ringkasan Sumber Daya Router Lebih Rapi:** Menghapus chip `Isolasi VLAN: Aktif` dari baris ringkasan `.hw-chips` di bawah *Sumber Daya Router* sehingga baris chip tetap ringkas (hanya menampilkan `WAN`, `WiFi SSID`, dan `Reyee Hilir`).
+- **Status Isolasi Tetap Tersedia di Tempatnya:** Badge `Terisolasi` pada tiap kartu **Segmen VLAN** serta sakelar aturan firewall di tab **Kontrol** tetap aktif dan berfungsi penuh.
+- **Pengujian Otomatis:** Menambahkan asersi regresi pada `tests/test_card_js.mjs` serta memperbarui versi cache-busting asset card (`?v=2.2.3`).
+
+---
+
+## v2.2.2 — Penyesuaian Kapasitas Beban Client Sesuai Spesifikasi EG105G-V3
+
+### Peningkatan Akurasi & Spesifikasi Hardware
+- **Kapasitas Client Sesuai Model Resmi:** Mengganti pembagi statis `/50` pada progress bar **Beban Client** menjadi kapasitas client bersamaan resmi tiap seri router (**100** untuk `EG105G-V3`, **200** untuk `EG209`/`EG210`, **300** untuk `EG305`/`EG310`, dan **600** untuk `EG3230`).
+- **Atribut Sensor Diperkaya:** Menambahkan atribut `recommended_clients`, `max_sta_num`, `max_ap_num`, dan `client_capacity` pada sensor gateway dan client.
+- **Tampilan Rasio Jelas:** Kartu **Beban Client** kini menampilkan format `<jumlah>/<kapasitas>` (mis. `29/100` → `29%`) dengan persentase progress bar yang akurat.
+
+---
+
+## v2.2.1 — Pembersihan Duplikasi Chip WAN & Uptime pada Hero Header
+
+### Perbaikan UI & Interaksi
+- **Hero Header Satu Baris Lebih Bersih:** Menghapus chip duplikat `WAN • <IP>` dan `Uptime` dari header paling atas karena informasi tersebut sudah tampil pada bagian **Sumber Daya Router** dan **Traffic WAN Live**.
+- **Salin IP Publik Langsung:** Badge `WAN • <IP>` pada bagian **Traffic WAN Live** kini dapat diklik untuk langsung menyalin IP Publik ke clipboard lengkap dengan notifikasi toast.
+
+---
+
+## v2.2.0 — Unified M3 Expressive Architecture, 8 Tema Warna & 6 Gaya Network Flow Bridge
+
+### Desain & Fitur Utama Card (`v2.2.0`)
+- **Penyelarasan Penuh Material Design 3 Expressive:** Merombak tata letak *Editorial Hero*, *M3 Navigation Bar*, *Asymmetric Compute Bento* (otomatis mempromosikan `RAM` ke wavy circular gauge saat metrik `CPU` lokal tidak tersedia), serta *Segmented Lists* agar menyatu alami dengan hierarki netral *Surface Container* Home Assistant.
+- **8 Preset Tema Warna & Mode Tema:** Menambahkan opsi `color_theme` (`auto`, `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, `monochrome`) dan `theme_mode` (`auto`, `dark`, `light`) beserta kompatibilitas mundur terhadap opsi lama `color_scheme`.
+- **6 Gaya Network Flow Bridge & Gerak Real-Time Bebas Patah:** Mendukung pilihan `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** via Web Animations `playbackRate`, **Konstan**, atau **Statis**).
+- **Filled M3 Visual Editor & Dokumentasi:** Mempertahankan faceplate 1 baris 5 port RJ45 + Port Inspector, kartu **Segmen VLAN**, dialog konfirmasi untuk semua aksi kontrol, serta memperbarui seluruh tangkapan layar dokumentasi di `docs/screenshots/`.
+
+---
+
+## v2.1.1 — Perbaikan Fokus Visual Editor & Penemuan Endpoint eWeb/VLAN Terautentikasi
+
+### Perbaikan & Peningkatan Teknis
+- **Perbaikan Bug Ketik Visual Card Editor:** Mencegah hilangnya fokus input dan gangguan shortcut global Home Assistant saat mengetik judul card atau jumlah maksimal client.
+- **Dropdown & Label Port Lebih Rapi:** Melebarkan dropdown *Skema Warna M3* pada Visual Editor dan merapikan label port panjang (`LAN3/WAN1`) pada kolom sempit.
+- **Pemindaian Bundle JS eWeb Pasca-Login & Auto-Discovery VLAN Port:** Menyimpan `Set-Cookie` dan token sesi `;stok=` pada `api.py` agar `Deep API Probe` dapat memindai bundle SPA setelah login, menambahkan penemuan otomatis keanggotaan VLAN & alias port (`vlanPort`, `portVlan`, `switchVlan`, `portAlias`), serta menyaring error `rcode` bersarang.
+- **Otomatisasi Rilis HACS:** Menambahkan workflow GitHub Actions untuk mempublikasikan rilis HACS secara otomatis.
+
+---
+
+## v2.1.0 — Material 3 Expressive Color & HA Theme Harmonization
+
+### Perbaikan Warna, Tema & Kontras Card (`v2.1.0`)
+- **Seamless HA & Material You Theme (`color_scheme: auto`):** Card kini menyatu dengan `--ha-card-background`, `--ha-card-border-color`, `--md-sys-color-*` (Nerwyn Material You Theme / Utilities, Fluvy, maupun tema bawaan HA Dark & Light), lengkap dengan deteksi otomatis mode terang/gelap (`hass.themes.darkMode`).
+- **Elevasi Tonal Teratur & Bebas Blok Terlalu Mencolok:** Memperbaiki hierarki permukaan agar elemen dalam tidak tenggelam, meredam warna merah pekat pada status terblokir / *Reboot Router* menjadi aksen tonal halus, serta menghaluskan hero traffic gradient dan port terpilih.
+- **Preset Baru `olive_sage` (Material Sage Dark) + Penyempurnaan Seluruh Preset:** Tambahan preset olive-sage khas Material You beserta penyesuaian kontras pada `tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`, dan `material_light`.
+
+---
+
+## v2.0.1 — Material Design 3 Expressive App Icons & Brand Logos
+
+Memperbarui ikon aplikasi dan logo integrasi Home Assistant (`custom_components/ruijie_reyee_eg/brand/`) agar selaras sepenuhnya dengan bahasa desain **Material Design 3 Expressive (`v2.0+`)** serta mendukung **Home Assistant Local Brand Assets** (Light, Dark, dan Retina `@2x`).
+
+### Pembaruan Utama
+- **8 Aset Brand M3 Expressive Transparan (`brand/`):**
+  - `icon.png` (`256×256`) & `icon@2x.png` (`512×512`) — Ikon aplikasi M3E berbentuk **Sunny-12** bergradien ocean-to-teal dengan emblem gateway 4 port LAN + 1 pill WAN aktif.
+  - `dark_icon.png` (`256×256`) & `dark_icon@2x.png` (`512×512`) — Varian dark tonal (`#004c6d` → `#005246`) untuk tema gelap Home Assistant / Android.
+  - `logo.png` (`600×160`), `logo@2x.png` (`1200×320`), `dark_logo.png` (`600×160`), `dark_logo@2x.png` (`1200×320`) — Logo horizontal **Plus Jakarta Sans** lengkap dengan badge tonal `EG105G-V3` + label `GATEWAY` untuk mode Light & Dark.
+- **Sinkronisasi Emblem Hero Card (`ruijie-reyee-eg105g-card.js` v2.0.1):** Ikon router *Sunny-12* pada header dashboard card kini menampilkan 4 titik port LAN + 1 indikator pill WAN aktif yang serasi 1:1 dengan ikon aplikasi.
+- **Banner Logo Adaptif di `README.md`:** Otomatis berganti antara `dark_logo@2x.png` dan `logo@2x.png` sesuai tema GitHub Light/Dark.
+- **Pengujian Otomatis:** Menambahkan unit test `test_local_brand_assets_exist_and_match_ha_dimensions` di `tests/test_frontend.py` untuk memastikan ke-8 file PNG valid dan berdimensi presisi (`34/34` Python unit test + Card JS tests lulus).
+
+---
+
+## v2.0.0 — Ground-Up Material Design 3 Expressive Redesign
+
+Perombakan total dari nol (`v2.0.0`) seluruh UI, UX, tipografi, ikonografi, komponen, dan sistem animasi `ruijie-reyee-eg105g-card` serta Visual Editor menjadi **Material Design 3 Expressive** sejati tanpa ketergantungan script eksternal.
+
+### Perubahan Besar di `v2.0.0`
+- **Zero-Emoji Material Symbols Rounded & Elevasi Tonal Borderless:** Seluruh emoji OS diganti penuh dengan ikon vektor **Material Symbols Rounded** (`_m3Icon`), dengan hierarki elevasi tonal *borderless* khas M3 Expressive (`surface-container-*`, `primary-container`, `tertiary-container`, `secondary-container`, `error-container`).
+- **Editorial Hero Bento & Wavy WAN Track:** Dua *Hero Bento Card* (`Download` & `Upload`) berukuran besar lengkap dengan sparkline halus, ikon router **Sunny-12**, dan jalur **Wavy WAN Flow Track** + chip salin IP Publik.
+- **Bahasa 35 Bentuk (Sunny-12 / Cookie-8 / Clover-4):** Ikon hero berbentuk *Sunny-12*, segmen IoT berbentuk *Clover-4*, CCTV berbentuk *Cookie-8*, dialog konfirmasi berikon *Cookie-8 / Clover-4*, serta efek *shape morphing* pada setiap port, chip filter, tab, dan tombol yang ditekan/dipilih.
+- **Floating Pill Navigation Toolbar & Spring Physics (`linear()`):** Toolbar pill melayang dengan tab aktif `primary` berpegas (`expressive` / `standard`) dan **Pointer Ink Ripple** interaktif (`_spawnRipple`).
+- **Android 16 Grouped Lists & Switch Material Web Asli (`52×32px`):** Daftar Client, WiFi SSID, Port Inspector, WAN/Gateway, Topologi, Port Forwarding, dan Visual Editor tersusun ala *Grouped List* M3E (`22px` luar / `6px` dalam); seluruh kontrol & WiFi memakai switch `52×32px` lengkap dengan ikon **`✓` (ON)** dan **`✕` (OFF)**.
+- **Track-Gap Gauges, Segmented Linear Progress & Mode Terang (`material_light`):** Gauge M3E dengan celah & rounded caps, progress bar linear tebal (`8px`–`12px`) ber-*stop dot*, Search Pill bar + Filter Chips berikon centang, otomatis sinkron ke **Material 3 Theme / Material You Utilities** (`color_scheme: auto`), plus pilihan **`material_light`**.
