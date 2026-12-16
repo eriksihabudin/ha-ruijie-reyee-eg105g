@@ -136,12 +136,18 @@ const stubCfg = RuijieReyeeEG105GCard.getStubConfig({
 });
 assert.equal(stubCfg.device_id, "dev1");
 assert.equal(stubCfg.layout, "tabbed");
+assert.equal(stubCfg.color_scheme, "auto");
+assert.equal(stubCfg.motion_scheme, "expressive");
 const editor = RuijieReyeeEG105GCard.getConfigElement();
 assert.ok(editor instanceof RuijieReyeeEG105GCardEditor);
 editor.setConfig(stubCfg);
 assert.ok(editor.shadowRoot.innerHTML.includes("Mode Tampilan"));
 assert.ok(editor.shadowRoot.innerHTML.includes("Visual 5 Port RJ45"));
 assert.ok(editor.shadowRoot.innerHTML.includes("Konfirmasi Semua Tombol"));
+assert.ok(editor.shadowRoot.innerHTML.includes("Skema Warna M3"));
+assert.ok(editor.shadowRoot.innerHTML.includes("Gaya Animasi M3"));
+assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-scheme"'));
+assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-motion"'));
 
 // 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
 const card = new RuijieReyeeEG105GCard();
@@ -251,7 +257,14 @@ assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-ro
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">LAN</div>'));
 assert.ok(!sr.getElementById("sec-ports").innerHTML.includes("port-inspector"));
 assert.ok(sr.innerHTML.includes("egToastIn"));
+assert.ok(sr.innerHTML.includes("--md-sys-color-primary"));
+assert.ok(sr.innerHTML.includes("--m3-spring-fast-spatial"));
+assert.ok(sr.innerHTML.includes("linear("));
+assert.ok(sr.innerHTML.includes("m3WaveShift"));
+assert.ok(sr.innerHTML.includes("m3Ripple"));
+assert.ok(sr.getElementById("sec-header").innerHTML.includes("router-scallop"));
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon"));
+assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-wave"));
 assert.ok(sr.getElementById("sec-resources").innerHTML.includes("22%"));
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-iot"));
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-cctv"));
@@ -266,6 +279,8 @@ assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("ctrl-tile-
 assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("MyHome WiFi"));
 assert.ok(!sr.getElementById("sec-quick-controls").innerHTML.includes("https://192.168.110.1"));
 assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-track"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-check"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-ripple"));
 assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Limit Download WiFi"));
 assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Isolate IoT Guest"));
 assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Firewall &amp; Keamanan"));
@@ -471,6 +486,18 @@ roleCard._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-s
 assert.equal(roleCard.shadowRoot.getElementById("sec-confirm").innerHTML, "");
 assert.equal(roleCalls.length, 1);
 assert.equal(roleCalls[0].s, "toggle");
+
+// M3 Expressive color_scheme, motion_scheme & _spawnRipple safety
+roleCard.setConfig({ device_id: "dev2", color_scheme: "expressive_indigo", motion_scheme: "standard" });
+const roleRoot = roleCard.shadowRoot.getElementById("card-root");
+const roleConfirm = roleCard.shadowRoot.getElementById("sec-confirm");
+assert.equal(roleRoot.dataset.scheme, "expressive_indigo");
+assert.equal(roleConfirm.dataset.scheme, "expressive_indigo");
+assert.ok(roleRoot.className.includes("motion-standard"));
+assert.ok(roleConfirm.className.includes("motion-standard"));
+roleCard._spawnRipple({ target: { closest: () => new FakeElement("button") }, clientX: 10, clientY: 10 });
+roleCard._spawnRipple(null);
+
 roleCard.disconnectedCallback();
 
 card.disconnectedCallback();

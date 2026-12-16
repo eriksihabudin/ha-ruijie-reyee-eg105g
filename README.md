@@ -1,7 +1,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.5.4-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-1.6.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -97,17 +97,17 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=1.5.4` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=1.6.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.5.4`)
-- **Ambient Glass Hero Header:** Status Online berdenyut, pill Uptime (`⏱`), tombol salin IP Publik, dan tombol Refresh berputar (aman dari sentuhan tak sengaja — **Reboot** dipindahkan ke zona Pemeliharaan tab Jaringan).
-- **Modal Konfirmasi Universal (`require_confirm: true`):** Seluruh tombol & switch perintah router (matikan/nyalakan WiFi, Firewall, Flow Control, Forced Failover, Primary WAN, limit speed WiFi, Blokir/Buka client, Deep API Probe, Refresh, hingga Reboot) kini menampilkan dialog konfirmasi yang jelas sebelum dieksekusi.
-- **Bidirectional WAN Traffic Pipeline:** Animasi aliran paket dua arah (Download & Upload dengan kecepatan dinamis mengikuti bandwidth) + grafik sparkline SVG halus.
-- **Brushed-Metal 5-Port Chassis (Satu Baris) & Real-Time Port Inspector:** Strip 5 port RJ45 dalam 1 baris sejajar yang menampilkan status link, mode WAN IP (`Static IP` / `Dynamic IP` / `PPPoE` dengan badge `S`/`D`/`P`), `Interface Alias`, dan info VLAN aktual per port (`Default VLAN` / `VLAN XX` / `Trunk`); klik port mana saja untuk membuka **Port Inspector** berisi **Interface Type** (`Access`/`Trunk`/`WAN`), **VLAN**, **Interface Alias**, tombol salin IP interface, serta **chip VLAN** yang dapat diklik untuk menyaring client pada VLAN tersebut.
-- **Health Strip Bebas `Unknown`:** Gauge lingkaran RAM (Memory Usage) & Uptime bersih tanpa kartu `CPU Unknown` saat SNMP dimatikan; otomatis menampilkan dual gauge CPU + RAM jika SNMP aktif.
-- **Kartu Segmen VLAN (Main / IoT / CCTV / Guest):** Kartu interaktif dengan ikon vektor dan badge jumlah perangkat; klik kartu VLAN mana saja untuk langsung melompat ke tab Clients dengan filter VLAN tersebut.
-- **Tab Kontrol Modern & Grup Firewall:** Switcher Primary WAN, preset Limit Download/Upload WiFi (`Unlimited`, `5M`, `10M`, `25M`, `50M`), WiFi SSID, grup khusus **Firewall & Keamanan**, Fitur Jaringan, VPN, dan kontrol LED.
-- **Tab Clients & Jaringan:** Pencarian client real-time, filter (`Semua`, `WiFi`, `Kabel`, `Diblokir`, per VLAN), detail perangkat (*expandable*) dengan Copy MAC, tombol **Blokir / Buka** (dengan konfirmasi), detail gateway/DNS/PPPoE, perangkat Reyee hilir, Port Forwarding, Deep API Probe, dan **Zona Pemeliharaan (`Reboot Router`)** di bagian paling bawah.
+### Fitur Utama Card (`v1.6.0` — Material Design 3 Expressive)
+- **Material 3 Expressive & Material You (`--md-sys-color-*`):** Seluruh elemen UI kini mengadopsi **Material Design 3 Expressive** — mewarisi token warna dinamis tema *Material 3 / Material You Utilities* secara otomatis (`color_scheme: auto`), atau dapat memilih 4 palet kurasi M3E (`tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`) lewat Visual Editor maupun YAML.
+- **Spring Physics Motion (`expressive` / `standard`) & Pointer Ink Ripple:** Transisi berbasis pegas M3E (`linear()` spring curve dengan fallback halus) pada setiap perpindahan tab, *shape morphing* sudut elemen saat hover/dipilih, serta efek riak tinta interaktif saat disentuh/diklik.
+- **Hero Cookie-8 & Status Dinamis:** Ikon router berbentuk 8-lobe scalloped M3E (*Cookie-8*) yang bernafas halus saat Online, pill status tonal, pill Uptime (`⏱`), tombol salin IP Publik, dan tombol Refresh tonal (aman dari sentuhan tak sengaja — **Reboot** tetap di zona Pemeliharaan tab Jaringan).
+- **Wavy WAN Traffic Flow Track & Sparkline Card:** Track indikator bergelombang khas M3 Expressive yang mengalir dua arah + grafik sparkline Download & Upload tonal.
+- **M3 Connected Button Group Tabs & Switch Checkmark Asli:** Navigasi 4 tab bergaya *Connected Button Group* (`border-radius` berubah menjadi pill penuh saat aktif), kontrol cepat & WiFi memakai M3 Switch dengan ikon centang (`✓`) di dalam thumb, serta preset chip batas kecepatan WiFi.
+- **Modal Konfirmasi M3 Expressive (`require_confirm: true`):** Seluruh tombol & switch perintah router (matikan/nyalakan WiFi, Firewall, Flow Control, Forced Failover, Primary WAN, limit speed WiFi, Blokir/Buka client, Deep API Probe, Refresh, hingga Reboot) dilindungi dialog konfirmasi M3E sebelum dieksekusi.
+- **5-Port RJ45 Panel & Real-Time Port Inspector:** Strip 5 port dalam 1 baris sejajar dengan *shape-morph selection* saat diklik; menampilkan status link, mode WAN IP (`Static IP` / `Dynamic IP` / `PPPoE` badge `S`/`D`/`P`), `Interface Alias`, dan **Port Inspector** berisi **Interface Type** (`Access`/`Trunk`/`WAN`), **VLAN**, **Interface Alias**, salin IP, serta chip VLAN interaktif.
+- **Health Strip, Segmen VLAN, Clients & Jaringan:** Gauge M3 RAM/CPU & Uptime bebas `Unknown`, kartu segmen VLAN (klik langsung melompat ke filter client), pencarian client berbentuk pill bar + expand MAC & blokir/buka, serta detail topologi, port forwarding, Deep API Probe, dan zona Reboot di tab Jaringan.
 
 ### Opsi Konfigurasi YAML Card
 ```yaml
@@ -115,6 +115,8 @@ type: custom:ruijie-reyee-eg105g-card
 title: Ruijie Reyee EG105G-V3
 layout: tabbed
 default_tab: overview
+color_scheme: auto
+motion_scheme: expressive
 animations: true
 require_confirm: true
 show_traffic: true
@@ -132,7 +134,9 @@ max_clients: 12
 | `device_id` | *otomatis* | ID perangkat EG105G (opsional jika hanya ada 1 router). |
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |
-| `animations` | `true` | Aktifkan animasi flow dua arah, LED port, dan transisi UI. |
+| `color_scheme` | `auto` | `auto` (ikuti `--md-sys-color-*` tema HA/Material You), `tonal_ocean`, `expressive_indigo`, `emerald_sage`, atau `vibrant_violet`. |
+| `motion_scheme` | `expressive` | `expressive` (animasi pegas M3E dengan bounce halus) atau `standard` (halus tanpa overshoot). |
+| `animations` | `true` | Aktifkan wavy flow, shape morph, ink ripple, dan transisi spring UI. |
 | `require_confirm` | `true` | Tampilkan dialog konfirmasi sebelum menjalankan perintah router dari tombol/switch mana pun. |
 | `show_traffic` | `true` | Tampilkan grafik sparkline Download/Upload WAN. |
 | `show_ports` | `true` | Tampilkan strip chassis 5 port RJ45 dalam 1 baris. |

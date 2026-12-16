@@ -1,13 +1,14 @@
 /**
  * Ruijie Reyee EG105G-V3 Interactive Command Center Card & Visual Editor
- * Zero-dependency vanilla JS Web Component with per-section diffing (zero-glitch)
- * and modern Material 3 / Fluvy-inspired toggle tiles.
+ * Zero-dependency Material Design 3 Expressive (M3E) Web Component with
+ * Material You (--md-sys-color-*) dynamic color inheritance, spring physics,
+ * shape morphing, pointer ink ripples, and per-section fingerprint diffing.
  */
 
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "1.5.4";
+const CARD_VERSION = "1.6.0";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -15,6 +16,8 @@ const DEFAULT_CONFIG = {
   device_id: "",
   layout: "tabbed",
   default_tab: "overview",
+  color_scheme: "auto",
+  motion_scheme: "expressive",
   animations: true,
   require_confirm: true,
   show_ports: true,
@@ -205,9 +208,7 @@ function _cleanLabel(st, fallback = "", stripWifiPrefix = false) {
   const a = (st && st.attributes) || {};
   let raw = a.ssid_name || a.device_label || a.feature_name || a.vpn_name || a.rule_name || a.friendly_name || fallback || "";
   raw = String(raw).trim();
-  // Strip HA device-title prefixes such as "EG105G-V3 (https://192.0.2.10) " or "RG-EG105G-V3 (192.168.110.1) "
   raw = raw.replace(/^(?:RG-)?EG[A-Za-z0-9-]*\s*\([^)]*\)\s*/i, "");
-  // Strip entity-organization prefixes such as "Traffic: ", "Firewall: ", "WiFi: ", "Network: "
   raw = raw.replace(/^(?:WiFi|Firewall|Block|LED|Network|VPN|Traffic|WAN|Router|Debug|Info|System):\s*/i, "");
   if (stripWifiPrefix) {
     raw = raw.replace(/^WiFi\s+/i, "");
@@ -247,10 +248,22 @@ function _ctrlIconSvg(kind) {
   return icons[kind] || icons.shield;
 }
 
+function _m3SwitchHtml() {
+  return `
+    <span class="tg-track">
+      <span class="tg-thumb">
+        <svg class="tg-check" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M6.4 11.4 3.2 8.2l1.1-1.1 2.1 2.1 5.3-5.3 1.1 1.1-6.4 6.4z" fill="currentColor"/>
+        </svg>
+      </span>
+    </span>
+  `;
+}
+
 function _smoothSparkSvg(values, stroke, fillId) {
   const pts = values.length >= 2 ? values : [0, ...(values.length ? values : [0])];
   const w = 160;
-  const h = 38;
+  const h = 40;
   const max = Math.max(1, ...pts);
   const step = w / Math.max(1, pts.length - 1);
   const coords = pts.map((v, i) => ({
@@ -272,14 +285,14 @@ function _smoothSparkSvg(values, stroke, fillId) {
     <svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.32" />
-          <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01" />
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.30" />
+          <stop offset="100%" stop-color="${stroke}" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       <path d="${areaPath}" fill="url(#${fillId})" />
-      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round" />
-      <circle class="spark-dot-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="5.5" fill="${stroke}" opacity="0.22" />
-      <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="2.7" fill="${stroke}" />
+      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" />
+      <circle class="spark-dot-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="5.5" fill="${stroke}" opacity="0.24" />
+      <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3" fill="${stroke}" />
     </svg>
   `;
 }
@@ -291,11 +304,11 @@ function _radialGaugeSvg(pct, label, color) {
   const offset = circ * (1 - safe / 100);
   return `
     <div class="gauge-wrap">
-      <svg class="gauge-svg" viewBox="0 0 52 52" aria-hidden="true">
-        <circle cx="26" cy="26" r="${r}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="4.5" />
-        <circle class="gauge-arc" cx="26" cy="26" r="${r}" fill="none" stroke="${color}" stroke-width="4.5"
+      <svg class="gauge-svg" viewBox="0 0 54 54" aria-hidden="true">
+        <circle cx="27" cy="27" r="${r}" fill="none" stroke="var(--m3-surface-container-highest)" stroke-width="5.5" />
+        <circle class="gauge-arc" cx="27" cy="27" r="${r}" fill="none" stroke="${color}" stroke-width="5.5"
           stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
-          transform="rotate(-90 26 26)" />
+          transform="rotate(-90 27 27)" />
       </svg>
       <div class="gauge-text">
         <div class="gauge-val">${pct !== null ? `${Math.round(pct)}%` : "--"}</div>
@@ -308,29 +321,33 @@ function _radialGaugeSvg(pct, label, color) {
 function _rj45Svg(color, active) {
   return `
     <svg class="rj45-svg" viewBox="0 0 38 32" aria-hidden="true">
-      <rect x="2" y="2" width="34" height="28" rx="5" fill="rgba(15,23,42,0.72)" stroke="${color}" stroke-width="1.6"/>
-      <path d="M9 11 H29 V23 H23 V26 H15 V23 H9 Z" fill="rgba(2,6,23,0.9)" stroke="rgba(148,163,184,0.4)" stroke-width="1"/>
-      <path d="M12 12 V17 M15.5 12 V17 M19 12 V17 M22.5 12 V17 M26 12 V17" stroke="${active ? "#fbbf24" : "#64748b"}" stroke-width="1.3" stroke-linecap="round" opacity="${active ? "0.95" : "0.45"}"/>
+      <rect x="2" y="2" width="34" height="28" rx="7" fill="var(--m3-surface-container-lowest)" stroke="${color}" stroke-width="1.6"/>
+      <path d="M9 11 H29 V23 H23 V26 H15 V23 H9 Z" fill="#090c10" stroke="var(--m3-outline-variant)" stroke-width="1"/>
+      <path d="M12 12 V17 M15.5 12 V17 M19 12 V17 M22.5 12 V17 M26 12 V17" stroke="${active ? "var(--m3-warn)" : "var(--m3-outline)"}" stroke-width="1.35" stroke-linecap="round" opacity="${active ? "0.95" : "0.45"}"/>
     </svg>
   `;
 }
 
-function _routerSvg(online) {
+function _routerSvg(online, spinning = false) {
+  const container = online ? "var(--m3-primary-container)" : "var(--m3-error-container)";
+  const glyphColor = online ? "var(--m3-on-primary-container)" : "var(--m3-on-error-container)";
+  const ledColor = online ? "var(--m3-ok)" : "var(--m3-error)";
   return `
-    <svg class="router-badge" viewBox="0 0 42 42" aria-hidden="true">
-      <defs>
-        <linearGradient id="egBadgeGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="${online ? "#0ea5e9" : "#64748b"}"/>
-          <stop offset="100%" stop-color="${online ? "#14b8a6" : "#475569"}"/>
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="38" height="38" rx="11" fill="url(#egBadgeGrad)"/>
-      <path d="M12 17 A10 10 0 0 1 30 17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-      <path d="M16 20.5 A5.5 5.5 0 0 1 26 20.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-      <rect x="9" y="24" width="24" height="8" rx="2.8" fill="#fff"/>
-      <circle cx="14" cy="28" r="1.3" fill="#0ea5e9"/>
-      <circle cx="18.2" cy="28" r="1.3" fill="#0ea5e9"/>
-      <circle cx="28" cy="28" r="1.5" fill="${online ? "#10b981" : "#ef4444"}"/>
+    <svg class="router-badge router-scallop ${spinning ? "is-refreshing" : ""}" viewBox="0 0 48 48" aria-hidden="true">
+      <path class="scallop-body"
+        d="M 41.7 16.7 Q 48.4 24.0 41.7 31.3 Q 41.2 41.2 31.3 41.7 Q 24.0 48.4 16.7 41.7 Q 6.8 41.2 6.3 31.3 Q -0.4 24.0 6.3 16.7 Q 6.8 6.8 16.7 6.3 Q 24.0 -0.4 31.3 6.3 Q 41.2 6.8 41.7 16.7 Z"
+        fill="${container}"
+        stroke="${online ? "var(--m3-primary)" : "var(--m3-error)"}"
+        stroke-opacity="0.32"
+        stroke-width="1.1"/>
+      <g class="router-glyph" color="${glyphColor}">
+        <path d="M16 20 A11.5 11.5 0 0 1 32 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M19.5 23 A6.5 6.5 0 0 1 28.5 23" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        <rect x="13" y="26" width="22" height="7.5" rx="3.75" fill="currentColor"/>
+        <circle cx="17.5" cy="29.75" r="1.25" fill="${container}"/>
+        <circle cx="21.5" cy="29.75" r="1.25" fill="${container}"/>
+        <circle cx="30" cy="29.75" r="1.5" fill="${ledColor}"/>
+      </g>
     </svg>
   `;
 }
@@ -338,317 +355,609 @@ function _routerSvg(online) {
 const CARD_CSS = `
   :host {
     display: block;
-    --eg-bg: var(--ha-card-background, var(--card-background-color, #ffffff));
-    --eg-text: var(--primary-text-color, #1e293b);
-    --eg-muted: var(--secondary-text-color, #64748b);
-    --eg-border: var(--divider-color, rgba(148, 163, 184, 0.22));
-    --eg-surface: var(--secondary-background-color, rgba(148, 163, 184, 0.08));
-    --eg-surface-2: rgba(148, 163, 184, 0.11);
-    --eg-accent: var(--primary-color, #0ea5e9);
-    --eg-down: #06b6d4;
-    --eg-up: #6366f1;
-    --eg-ok: #10b981;
-    --eg-warn: #f59e0b;
-    --eg-bad: #ef4444;
+
+    /* Level 0: Material 3 Base Color Roles (inherits Material You Utilities --md-sys-color-*) */
+    --m3-surface: var(--md-sys-color-surface, var(--ha-card-background, var(--card-background-color, #111418)));
+    --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color, #e2e6ed));
+    --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #a7b1c2));
+    --m3-primary: var(--md-sys-color-primary, var(--primary-color, #8ecff8));
+    --m3-on-primary: var(--md-sys-color-on-primary, #00344c);
+    --m3-secondary: var(--md-sys-color-secondary, #b5cad9);
+    --m3-tertiary: var(--md-sys-color-tertiary, #7bdca8);
+    --m3-error: var(--md-sys-color-error, #ffb4ab);
+    --m3-on-error: var(--md-sys-color-on-error, #690005);
+
+    /* Level 1: Tonal Surface Elevation Hierarchy & Outlines (depends only on Level 0) */
+    --m3-surface-container-lowest: var(--md-sys-color-surface-container-lowest, color-mix(in srgb, var(--m3-surface) 92%, #000000));
+    --m3-surface-container-low: var(--md-sys-color-surface-container-low, color-mix(in srgb, var(--m3-surface) 95%, var(--m3-on-surface)));
+    --m3-surface-container: var(--md-sys-color-surface-container, var(--m3-surface));
+    --m3-surface-container-high: var(--md-sys-color-surface-container-high, color-mix(in srgb, var(--m3-surface) 89%, var(--m3-on-surface)));
+    --m3-surface-container-highest: var(--md-sys-color-surface-container-highest, color-mix(in srgb, var(--m3-surface) 83%, var(--m3-on-surface)));
+    --m3-outline: var(--md-sys-color-outline, color-mix(in srgb, var(--m3-on-surface-variant) 58%, transparent));
+    --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, color-mix(in srgb, var(--m3-on-surface) 14%, transparent)));
+
+    /* Level 2: Tonal Containers (depends only on Level 0 & 1) */
+    --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 22%, var(--m3-surface-container-high)));
+    --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-on-surface));
+    --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 16%, var(--m3-surface-container-highest)));
+    --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
+    --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 20%, var(--m3-surface-container-high)));
+    --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-on-surface));
+    --m3-error-container: var(--md-sys-color-error-container, color-mix(in srgb, #ef4444 22%, var(--m3-surface-container-high)));
+    --m3-on-error-container: var(--md-sys-color-on-error-container, #ffdad6);
+
+    /* Level 3: Semantic Status & Traffic Accents + Harmonized Aliases */
+    --m3-down: var(--m3-primary);
+    --m3-up: var(--md-sys-color-tertiary, #c6b6ff);
+    --m3-ok: #5cdba3;
+    --m3-warn: #f8be56;
+    --m3-bad: var(--m3-error);
+
+    --eg-accent: var(--m3-primary);
+    --eg-ok: var(--m3-ok);
+    --eg-bad: var(--m3-bad);
+    --eg-down: var(--m3-down);
+    --eg-up: var(--m3-up);
+    --eg-text: var(--m3-on-surface);
+    --eg-muted: var(--m3-on-surface-variant);
+
+    /* M3 Expressive Shape Scale */
+    --m3-shape-sm: 10px;
+    --m3-shape-md: 14px;
+    --m3-shape-lg: 20px;
+    --m3-shape-xl: 28px;
+    --m3-shape-full: 9999px;
+
+    /* M3 Expressive Spring Physics Motion Tokens (Cubic-Bezier Fallbacks) */
+    --m3-spring-fast-spatial: 340ms cubic-bezier(0.38, 1.24, 0.22, 1);
+    --m3-spring-default-spatial: 440ms cubic-bezier(0.34, 1.12, 0.22, 1);
+    --m3-spring-slow-spatial: 560ms cubic-bezier(0.3, 1.08, 0.2, 1);
+    --m3-spring-fast-effects: 160ms cubic-bezier(0.2, 0, 0, 1);
+    --m3-spring-default-effects: 260ms cubic-bezier(0.2, 0, 0, 1);
   }
 
+  @supports (transition-timing-function: linear(0, 1)) {
+    :host {
+      --m3-spring-fast-spatial: 350ms linear(0, 0.012, 0.047 2.4%, 0.18 6%, 0.52 12%, 0.84 18%, 1.01 23%, 1.068 29%, 1.062 34%, 1.028 42%, 0.996 52%, 0.991 60%, 1.001 74%, 1);
+      --m3-spring-default-spatial: 450ms linear(0, 0.008, 0.032 2.5%, 0.13 6%, 0.42 13%, 0.74 21%, 0.94 30%, 1.015 41%, 1.012 50%, 1.001 64%, 0.999 78%, 1);
+      --m3-spring-slow-spatial: 560ms linear(0, 0.006, 0.025 2.5%, 0.11 6.5%, 0.36 14%, 0.68 23%, 0.91 34%, 1.012 46%, 1.008 58%, 1.001 74%, 1);
+    }
+  }
+
+  /* Curated M3 Expressive Color Schemes */
+  ha-card[data-scheme="tonal_ocean"], #sec-confirm[data-scheme="tonal_ocean"] {
+    --m3-surface: #0f1419;
+    --m3-on-surface: #dee3ea;
+    --m3-on-surface-variant: #9fb0be;
+    --m3-surface-container-lowest: #0a0f14;
+    --m3-surface-container-low: #171c22;
+    --m3-surface-container: #1b2026;
+    --m3-surface-container-high: #252c33;
+    --m3-surface-container-highest: #30373f;
+    --m3-outline: #798996;
+    --m3-outline-variant: rgba(159, 176, 190, 0.18);
+    --m3-primary: #84d2fb;
+    --m3-on-primary: #003549;
+    --m3-primary-container: #004d6c;
+    --m3-on-primary-container: #c7e7ff;
+    --m3-secondary: #b5cad9;
+    --m3-secondary-container: #2c4455;
+    --m3-on-secondary-container: #d2e7f7;
+    --m3-tertiary: #78dca9;
+    --m3-tertiary-container: #005136;
+    --m3-on-tertiary-container: #95f9c4;
+    --m3-error: #ffb4ab;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000a;
+    --m3-on-error-container: #ffdad6;
+    --m3-down: #84d2fb;
+    --m3-up: #78dca9;
+    --m3-bad: #ffb4ab;
+    --eg-accent: #84d2fb;
+    --eg-bad: #ffb4ab;
+    --eg-down: #84d2fb;
+    --eg-up: #78dca9;
+    --eg-text: #dee3ea;
+    --eg-muted: #9fb0be;
+  }
+
+  ha-card[data-scheme="expressive_indigo"], #sec-confirm[data-scheme="expressive_indigo"] {
+    --m3-surface: #12131b;
+    --m3-on-surface: #e3e2ee;
+    --m3-on-surface-variant: #a8acc2;
+    --m3-surface-container-lowest: #0d0e15;
+    --m3-surface-container-low: #191b24;
+    --m3-surface-container: #1d1f29;
+    --m3-surface-container-high: #272a36;
+    --m3-surface-container-highest: #323542;
+    --m3-outline: #82869c;
+    --m3-outline-variant: rgba(168, 172, 194, 0.18);
+    --m3-primary: #bac3ff;
+    --m3-on-primary: #1a2878;
+    --m3-primary-container: #303f9f;
+    --m3-on-primary-container: #dee0ff;
+    --m3-secondary: #c1c5dc;
+    --m3-secondary-container: #3e4463;
+    --m3-on-secondary-container: #dfe2fb;
+    --m3-tertiary: #efb8c8;
+    --m3-tertiary-container: #633b48;
+    --m3-on-tertiary-container: #ffd8e4;
+    --m3-error: #ffb4ab;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000a;
+    --m3-on-error-container: #ffdad6;
+    --m3-down: #bac3ff;
+    --m3-up: #efb8c8;
+    --m3-bad: #ffb4ab;
+    --eg-accent: #bac3ff;
+    --eg-bad: #ffb4ab;
+    --eg-down: #bac3ff;
+    --eg-up: #efb8c8;
+    --eg-text: #e3e2ee;
+    --eg-muted: #a8acc2;
+  }
+
+  ha-card[data-scheme="emerald_sage"], #sec-confirm[data-scheme="emerald_sage"] {
+    --m3-surface: #101512;
+    --m3-on-surface: #dee5df;
+    --m3-on-surface-variant: #9eb0a5;
+    --m3-surface-container-lowest: #0b0f0d;
+    --m3-surface-container-low: #171d19;
+    --m3-surface-container: #1b211d;
+    --m3-surface-container-high: #252c27;
+    --m3-surface-container-highest: #303732;
+    --m3-outline: #798a80;
+    --m3-outline-variant: rgba(158, 176, 165, 0.18);
+    --m3-primary: #82d9a8;
+    --m3-on-primary: #00391f;
+    --m3-primary-container: #005231;
+    --m3-on-primary-container: #9ef6c3;
+    --m3-secondary: #b5ccb9;
+    --m3-secondary-container: #354b3e;
+    --m3-on-secondary-container: #d0e8d7;
+    --m3-tertiary: #9fd0ea;
+    --m3-tertiary-container: #1a4c62;
+    --m3-on-tertiary-container: #c3e8ff;
+    --m3-error: #ffb4ab;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000a;
+    --m3-on-error-container: #ffdad6;
+    --m3-down: #82d9a8;
+    --m3-up: #9fd0ea;
+    --m3-bad: #ffb4ab;
+    --eg-accent: #82d9a8;
+    --eg-bad: #ffb4ab;
+    --eg-down: #82d9a8;
+    --eg-up: #9fd0ea;
+    --eg-text: #dee5df;
+    --eg-muted: #9eb0a5;
+  }
+
+  ha-card[data-scheme="vibrant_violet"], #sec-confirm[data-scheme="vibrant_violet"] {
+    --m3-surface: #15121b;
+    --m3-on-surface: #e7e0ee;
+    --m3-on-surface-variant: #b3a8c4;
+    --m3-surface-container-lowest: #100d15;
+    --m3-surface-container-low: #1d1923;
+    --m3-surface-container: #211d28;
+    --m3-surface-container-high: #2b2734;
+    --m3-surface-container-highest: #363240;
+    --m3-outline: #8d829e;
+    --m3-outline-variant: rgba(179, 168, 196, 0.18);
+    --m3-primary: #d3bcff;
+    --m3-on-primary: #381e72;
+    --m3-primary-container: #4f378b;
+    --m3-on-primary-container: #eaddff;
+    --m3-secondary: #ccc2dc;
+    --m3-secondary-container: #4a4158;
+    --m3-on-secondary-container: #e8def8;
+    --m3-tertiary: #80d9c8;
+    --m3-tertiary-container: #005047;
+    --m3-on-tertiary-container: #9df5e4;
+    --m3-error: #ffb4ab;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000a;
+    --m3-on-error-container: #ffdad6;
+    --m3-down: #d3bcff;
+    --m3-up: #80d9c8;
+    --m3-bad: #ffb4ab;
+    --eg-accent: #d3bcff;
+    --eg-bad: #ffb4ab;
+    --eg-down: #d3bcff;
+    --eg-up: #80d9c8;
+    --eg-text: #e7e0ee;
+    --eg-muted: #b3a8c4;
+  }
+
+  /* M3 Standard Motion Scheme Override (Critically Damped) */
+  ha-card.motion-standard, #sec-confirm.motion-standard {
+    --m3-spring-fast-spatial: 220ms cubic-bezier(0.2, 0, 0, 1);
+    --m3-spring-default-spatial: 320ms cubic-bezier(0.2, 0, 0, 1);
+    --m3-spring-slow-spatial: 400ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Keyframes */
   @keyframes egPulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
   }
   @keyframes egLedBreath {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.58; }
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.56; transform: scale(0.92); }
   }
-  @keyframes egFlowDash {
-    to { stroke-dashoffset: -28; }
+  @keyframes m3WaveShift {
+    from { transform: translateX(0px); }
+    to { transform: translateX(-16px); }
+  }
+  @keyframes m3Ripple {
+    from { transform: scale(0); opacity: 0.24; }
+    to { transform: scale(1); opacity: 0; }
+  }
+  @keyframes m3ScallopBreath {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    50% { transform: scale(1.03) rotate(5deg); }
   }
   @keyframes egSpin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
   }
   @keyframes egTabFade {
-    from { opacity: 0; transform: translateY(3px); }
-    to { opacity: 1; transform: translateY(0); }
+    0% { opacity: 0; transform: translateY(6px); }
+    25% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0); }
   }
   @keyframes egPhoton {
     0% { transform: translateX(0px); opacity: 0; }
     12% { opacity: 1; }
     88% { opacity: 1; }
-    100% { transform: translateX(112px); opacity: 0; }
+    100% { transform: translateX(148px); opacity: 0; }
   }
   @keyframes egPhotonUp {
     0% { transform: translateX(0px); opacity: 0; }
     12% { opacity: 0.95; }
     88% { opacity: 0.95; }
-    100% { transform: translateX(-112px); opacity: 0; }
+    100% { transform: translateX(-148px); opacity: 0; }
   }
   @keyframes egDotPing {
     0%, 100% { transform: scale(0.95); opacity: 0.28; }
     50% { transform: scale(1.45); opacity: 0.08; }
   }
-  @keyframes egAmbientShift {
-    0%, 100% { opacity: 0.9; }
-    50% { opacity: 1; }
-  }
-  @keyframes egAura {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.34); }
-    50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-  }
   @keyframes egToastIn {
-    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translateY(-6px) scale(0.96); }
+    25% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
   }
   @keyframes egDrawerIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    0% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    22% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
   }
   @keyframes egFadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @keyframes egModalIn {
-    from { opacity: 0; transform: translateY(8px) scale(0.97); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translateY(14px) scale(0.94); }
+    25% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
   }
 
+  /* Interactive M3 Ripple & State Layer Utility */
+  .m3-ripple {
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m3-ripple::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--m3-spring-fast-effects);
+  }
+  .m3-ripple:hover::before { opacity: 0.08; }
+  .m3-ripple:active::before { opacity: 0.12; }
+  .m3-ripple-wave {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    pointer-events: none;
+    transform: scale(0);
+    opacity: 0.24;
+    animation: m3Ripple 520ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  }
+
+  /* Card Surface & Elevation */
   ha-card {
     display: block;
     position: relative;
     overflow: hidden;
-    background: var(--eg-bg);
-    color: var(--eg-text);
-    border-radius: var(--ha-card-border-radius, 18px);
-    padding: 16px;
-    border: 1px solid var(--eg-border);
-    box-shadow: 0 10px 28px -12px rgba(2, 6, 23, 0.32);
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface);
+    border-radius: var(--ha-card-border-radius, var(--m3-shape-xl));
+    padding: 18px;
+    border: 1px solid var(--m3-outline-variant);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
     box-sizing: border-box;
     font-variant-numeric: tabular-nums;
-    font-family: var(--paper-font-body1_-_font-family, system-ui, -apple-system, sans-serif);
+    font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, -apple-system, sans-serif);
   }
   ha-card::before {
     content: "";
     position: absolute;
     inset: 0 0 auto 0;
-    height: 128px;
-    background: radial-gradient(circle at 10% 0%, rgba(14,165,233,0.2), transparent 58%),
-                radial-gradient(circle at 52% -10%, rgba(99,102,241,0.12), transparent 55%),
-                radial-gradient(circle at 90% 0%, rgba(20,184,166,0.16), transparent 55%);
+    height: 140px;
+    background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--m3-primary) 16%, transparent), transparent 60%),
+                radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--m3-tertiary) 12%, transparent), transparent 58%);
     pointer-events: none;
-    animation: egAmbientShift 6s ease-in-out infinite;
   }
   ha-card.is-offline::before {
-    background: radial-gradient(circle at 15% 0%, rgba(239,68,68,0.14), transparent 65%);
+    background: radial-gradient(circle at 18% 0%, color-mix(in srgb, var(--m3-error) 18%, transparent), transparent 65%);
   }
-  .compact { padding: 12px; }
+  .compact { padding: 13px; }
   .hidden { display: none !important; }
-  .section { margin-top: 14px; position: relative; }
-  .compact .section { margin-top: 10px; }
+  .section { margin-top: 16px; position: relative; }
+  .compact .section { margin-top: 11px; }
   .no-anim * { animation: none !important; transition: none !important; }
+  .no-anim .m3-ripple-wave { display: none !important; }
 
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
 
   .section-title {
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--eg-muted);
-    margin-bottom: 8px;
+    color: var(--m3-on-surface-variant);
+    margin-bottom: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
 
   .inline-toast {
-    margin-top: 8px;
-    padding: 6px 11px;
-    border-radius: 10px;
-    font-size: 11.5px;
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: var(--m3-shape-md);
+    font-size: 12px;
     font-weight: 600;
-    background: rgba(14,165,233,0.14);
-    border: 1px solid rgba(14,165,233,0.35);
-    color: var(--eg-text);
-    animation: egToastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    background: var(--m3-primary-container);
+    border: 1px solid color-mix(in srgb, var(--m3-primary) 28%, transparent);
+    color: var(--m3-on-primary-container);
+    animation: egToastIn var(--m3-spring-fast-spatial);
   }
 
-  /* Header */
+  /* Hero Header & M3 Expressive Cookie-8 Badge */
   .hdr {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
   }
-  .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .router-badge { width: 40px; height: 40px; flex-shrink: 0; }
-  .hdr-title { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hdr-sub { font-size: 11px; color: var(--eg-muted); margin-top: 4px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .hdr-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .router-badge { width: 46px; height: 46px; flex-shrink: 0; }
+  .router-scallop .scallop-body {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: m3ScallopBreath 8s ease-in-out infinite;
+  }
+  ha-card.is-offline .router-scallop .scallop-body { animation: none; }
+  .router-scallop.is-refreshing .scallop-body { animation: egSpin 0.7s linear infinite; }
+  .hdr-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.22;
+    color: var(--m3-on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hdr-sub { font-size: 11px; color: var(--m3-on-surface-variant); margin-top: 5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .hdr-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 7px;
-    border-radius: 7px;
+    padding: 3px 9px;
+    border-radius: var(--m3-shape-sm);
     font-size: 10.5px;
     font-weight: 600;
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
-    color: var(--eg-text);
+    background: var(--m3-surface-container-high);
+    border: 1px solid var(--m3-outline-variant);
+    color: var(--m3-on-surface);
   }
-  .hdr-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
+    padding: 6px 12px;
+    border-radius: var(--m3-shape-full);
     font-size: 11.5px;
     font-weight: 700;
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
+    background: var(--m3-surface-container-high);
+    border: 1px solid transparent;
   }
-  .pill.online { color: var(--eg-ok); background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); animation: egAura 2.8s ease-in-out infinite; }
-  .pill.offline { color: var(--eg-bad); background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.online {
+    color: var(--m3-on-tertiary-container);
+    background: var(--m3-tertiary-container);
+    border-color: color-mix(in srgb, var(--m3-tertiary) 32%, transparent);
+  }
+  .pill.offline {
+    color: var(--m3-on-error-container);
+    background: var(--m3-error-container);
+    border-color: color-mix(in srgb, var(--m3-error) 35%, transparent);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--m3-ok); }
+  .pill.offline .dot { background: var(--m3-error); }
   .pill.online .dot { animation: egPulse 2.4s ease-in-out infinite; }
 
   .pill-btn {
     cursor: pointer;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-surface);
-    color: var(--eg-text);
-    border-radius: 999px;
-    padding: 5px 10px;
+    border: 1px solid transparent;
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    border-radius: var(--m3-shape-full);
+    padding: 6px 12px;
+    font-family: inherit;
     font-size: 11.5px;
     font-weight: 600;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease;
+    gap: 5px;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects);
   }
-  .pill-btn:hover { background: rgba(14,165,233,0.14); border-color: rgba(14,165,233,0.42); transform: translateY(-1px); }
-  .pill-btn:active { transform: scale(0.97); }
+  .pill-btn:hover { transform: translateY(-1px); }
+  .pill-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
   .pill-btn.spinning .spin-ico { display: inline-block; animation: egSpin 0.7s linear infinite; }
-  .pill-btn.danger-btn { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.42); color: var(--eg-bad); }
-  .pill-btn.danger-btn:hover { background: rgba(239,68,68,0.22); border-color: var(--eg-bad); }
+  .pill-btn.danger-btn {
+    background: var(--m3-error);
+    color: var(--m3-on-error);
+    font-weight: 700;
+    padding: 8px 16px;
+  }
 
-  /* Traffic */
+  /* M3 Expressive Wavy Flow Pipeline & Traffic Cards */
   .flow-bridge {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
+    gap: 10px;
+    margin-bottom: 10px;
+    padding: 7px 14px;
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
     font-size: 11px;
-    font-weight: 600;
-    color: var(--eg-muted);
+    font-weight: 700;
+    color: var(--m3-on-surface-variant);
   }
-  .bridge-line { flex: 1; height: 14px; min-width: 40px; }
-  .bridge-dash { stroke-dasharray: 5 5; animation: egFlowDash var(--flow-speed, 1.5s) linear infinite; }
+  .bridge-line { flex: 1; height: 18px; min-width: 48px; }
+  .bridge-wave { animation: m3WaveShift var(--flow-speed, 1.4s) linear infinite; will-change: transform; }
   .bridge-photon { animation: egPhoton var(--flow-speed, 1.5s) linear infinite; will-change: transform, opacity; }
   .bridge-photon-up { animation: egPhotonUp var(--flow-up-speed, 2.2s) linear infinite; will-change: transform, opacity; }
   .spark-dot-halo { transform-box: fill-box; transform-origin: center; animation: egDotPing 2s ease-in-out infinite; }
 
   .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .flow-card {
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
-    border-radius: 13px;
-    padding: 10px 12px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 24px;
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     position: relative;
     overflow: hidden;
-    transition: border-color 0.2s ease, transform 0.18s ease;
+    transition: transform var(--m3-spring-fast-spatial), border-color var(--m3-spring-fast-effects);
   }
-  .flow-card:hover { transform: translateY(-1px); }
-  .flow-card.down { background: radial-gradient(circle at 0% 0%, rgba(6,182,212,0.12), transparent 62%), var(--eg-surface); border-color: rgba(6,182,212,0.28); }
-  .flow-card.up { background: radial-gradient(circle at 100% 0%, rgba(99,102,241,0.12), transparent 62%), var(--eg-surface); border-color: rgba(99,102,241,0.28); }
-  .flow-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-  .flow-lbl { font-size: 11px; font-weight: 700; color: var(--eg-muted); }
-  .flow-peak { font-size: 10px; color: var(--eg-muted); }
-  .flow-val { font-size: 20px; font-weight: 800; line-height: 1.1; }
-  .flow-unit { font-size: 11px; font-weight: 600; color: var(--eg-muted); margin-left: 3px; }
-  .spark { width: 100%; height: 38px; display: block; margin-top: 2px; }
+  .flow-card:hover { transform: translateY(-2px); border-color: var(--m3-outline); }
+  .flow-card.down {
+    background: color-mix(in srgb, var(--m3-down) 9%, var(--m3-surface-container-low));
+    border-color: color-mix(in srgb, var(--m3-down) 26%, transparent);
+  }
+  .flow-card.up {
+    background: color-mix(in srgb, var(--m3-up) 10%, var(--m3-surface-container-low));
+    border-color: color-mix(in srgb, var(--m3-up) 26%, transparent);
+  }
+  .flow-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .flow-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--m3-on-surface-variant); }
+  .flow-peak {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--m3-on-surface-variant);
+    background: var(--m3-surface-container-high);
+    border-radius: var(--m3-shape-full);
+    padding: 2px 8px;
+  }
+  .flow-val { font-size: 24px; font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; }
+  .flow-unit { font-size: 11.5px; font-weight: 600; color: var(--m3-on-surface-variant); margin-left: 4px; }
+  .spark { width: 100%; height: 40px; display: block; margin-top: 2px; }
 
-  /* Tabs */
+  /* M3 Expressive Connected Button Group Tabs */
   .tab-bar {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
-    margin-top: 14px;
+    gap: 4px;
+    margin-top: 16px;
     padding: 4px;
-    border-radius: 13px;
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-surface-container-highest);
+    border: none;
   }
   .tab-btn {
-    border: 1px solid transparent;
+    border: none;
     background: transparent;
-    color: var(--eg-muted);
-    padding: 7px 6px;
-    border-radius: 10px;
-    font-size: 11.5px;
+    color: var(--m3-on-surface-variant);
+    padding: 9px 6px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects),
+                color var(--m3-spring-fast-effects);
     white-space: nowrap;
     display: flex;
     align-items: center;
     justify-content: center;
   }
+  .tab-btn:first-child:not(.active) { border-top-left-radius: var(--m3-shape-full); border-bottom-left-radius: var(--m3-shape-full); }
+  .tab-btn:last-child:not(.active) { border-top-right-radius: var(--m3-shape-full); border-bottom-right-radius: var(--m3-shape-full); }
   .tab-btn-inner { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-  .tab-ico { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.85; }
-  .tab-btn:hover { color: var(--eg-text); }
+  .tab-ico { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
+  .tab-btn:hover { color: var(--m3-on-surface); }
+  .tab-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
   .tab-btn.active {
-    background: var(--eg-bg);
-    color: var(--eg-accent);
-    border-color: rgba(14,165,233,0.3);
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
   }
   .tab-btn.active .tab-ico { opacity: 1; }
-  .tab-panel.tab-enter { animation: egTabFade 0.18s ease-out; }
+  .tab-panel.tab-enter { animation: egTabFade var(--m3-spring-default-spatial); }
 
-  /* 5-Port Faceplate (Strict Single-Row Metallic Chassis) */
+  /* 5-Port Faceplate (M3 Expressive Tonal Panel + Shape-Morph Selection) */
   .faceplate-shell {
-    border-radius: 14px;
+    border-radius: 24px;
     overflow: hidden;
-    border: 1px solid var(--eg-border);
-    background: linear-gradient(180deg, rgba(15,23,42,0.12), rgba(15,23,42,0.22));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container-low);
   }
   .faceplate-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 5px 10px;
-    font-size: 10.5px;
+    padding: 8px 14px;
+    font-size: 11px;
     font-weight: 700;
-    color: var(--eg-muted);
-    background: rgba(15,23,42,0.16);
-    border-bottom: 1px solid var(--eg-border);
+    color: var(--m3-on-surface-variant);
+    background: var(--m3-surface-container-high);
+    border-bottom: 1px solid var(--m3-outline-variant);
   }
   .faceplate-badge {
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 10px;
-    background: rgba(16,185,129,0.14);
-    color: var(--eg-ok);
-    border: 1px solid rgba(16,185,129,0.3);
+    padding: 3px 10px;
+    border-radius: var(--m3-shape-full);
+    font-size: 10.5px;
+    font-weight: 700;
+    background: var(--m3-tertiary-container);
+    color: var(--m3-on-tertiary-container);
   }
   .faceplate {
     display: grid;
     grid-template-columns: repeat(var(--port-count, 5), minmax(0, 1fr));
-    gap: 5px;
-    padding: 8px 6px;
+    gap: 6px;
+    padding: 10px 8px;
   }
   .faceplate.scroll {
     grid-template-columns: repeat(var(--port-count, 5), minmax(52px, 1fr));
@@ -659,30 +968,41 @@ const CARD_CSS = `
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 6px 2px 7px;
+    gap: 4px;
+    padding: 8px 3px 9px;
     min-width: 0;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 16px;
+    background: var(--m3-surface-container);
     cursor: pointer;
-    border: 1px solid transparent;
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease;
+    border: 1px solid var(--m3-outline-variant);
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects),
+                border-color var(--m3-spring-fast-effects);
   }
-  .port-tile.is-up { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.2); }
+  .port-tile.is-up {
+    background: color-mix(in srgb, var(--m3-ok) 10%, var(--m3-surface-container-high));
+    border-color: color-mix(in srgb, var(--m3-ok) 30%, transparent);
+  }
   .port-tile.is-up::after {
     content: "";
     position: absolute;
-    left: 20%;
-    right: 20%;
-    bottom: 2px;
-    height: 2px;
-    border-radius: 999px;
+    left: 24%;
+    right: 24%;
+    bottom: 3px;
+    height: 3px;
+    border-radius: var(--m3-shape-full);
     background: currentColor;
-    opacity: 0.7;
+    opacity: 0.78;
   }
-  .port-tile:hover { background: rgba(14,165,233,0.1); transform: translateY(-2px); }
-  .port-tile:active { transform: scale(0.97); }
-  .port-tile.selected { background: rgba(14,165,233,0.16); border-color: var(--eg-accent); }
+  .port-tile:hover { border-radius: var(--m3-shape-lg); transform: translateY(-2px); }
+  .port-tile:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
+  .port-tile.selected {
+    border-radius: 24px;
+    background: var(--m3-primary-container);
+    border: 1.5px solid var(--m3-primary);
+  }
   .port-top { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 9.5px; font-weight: 700; white-space: nowrap; width: 100%; max-width: 100%; }
   .port-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .port-led { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
@@ -694,49 +1014,52 @@ const CARD_CSS = `
     font-size: 8.5px;
     font-weight: 800;
     line-height: 1;
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(14,165,233,0.18);
-    color: #38bdf8;
-    border: 1px solid rgba(56,189,248,0.45);
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    border: 1px solid color-mix(in srgb, var(--m3-primary) 45%, transparent);
     flex-shrink: 0;
   }
-  .port-role { font-size: 9px; color: var(--eg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
+  .port-role { font-size: 9px; color: var(--m3-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
+  .port-tile.selected .port-role { color: var(--m3-on-primary-container); font-weight: 600; }
+
+  /* Port Inspector Drawer */
   .port-kv-box {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: var(--eg-surface-2);
-    border: 1px solid var(--eg-border);
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
   }
   .port-kv-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    font-size: 11.5px;
-    padding: 2px 0;
-    border-bottom: 1px dashed var(--eg-border);
+    font-size: 12px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--m3-outline-variant);
   }
   .port-kv-row:last-child { border-bottom: none; }
-  .port-kv-lbl { color: var(--eg-muted); font-weight: 500; }
-  .port-kv-val { color: var(--eg-text); font-weight: 700; text-align: right; }
+  .port-kv-lbl { color: var(--m3-on-surface-variant); font-weight: 500; }
+  .port-kv-val { color: var(--m3-on-surface); font-weight: 700; text-align: right; }
   .port-inspector {
-    margin-top: 8px;
-    padding: 11px 12px;
-    border-radius: 12px;
-    background: var(--eg-surface);
-    border: 1px solid rgba(14,165,233,0.35);
+    margin-top: 10px;
+    padding: 14px 16px;
+    border-radius: 24px;
+    background: var(--m3-surface-container-high);
+    border: 1px solid color-mix(in srgb, var(--m3-primary) 35%, transparent);
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    animation: egDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    gap: 10px;
+    animation: egDrawerIn var(--m3-spring-default-spatial);
   }
   .port-insp-head {
     display: flex;
@@ -749,503 +1072,633 @@ const CARD_CSS = `
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 700;
     flex-wrap: wrap;
   }
   .port-insp-status {
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 9.5px;
+    padding: 2px 9px;
+    border-radius: var(--m3-shape-full);
+    font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.04em;
   }
-  .port-insp-status.up { background: rgba(16,185,129,0.16); color: var(--eg-ok); border: 1px solid rgba(16,185,129,0.35); }
-  .port-insp-status.down { background: rgba(148,163,184,0.16); color: var(--eg-muted); border: 1px solid var(--eg-border); }
+  .port-insp-status.up { background: var(--m3-tertiary-container); color: var(--m3-on-tertiary-container); }
+  .port-insp-status.down { background: var(--m3-surface-container-highest); color: var(--m3-on-surface-variant); }
   .port-insp-mode {
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 10px;
+    padding: 2px 9px;
+    border-radius: var(--m3-shape-full);
+    font-size: 10.5px;
     font-weight: 700;
-    background: rgba(14,165,233,0.14);
-    color: var(--eg-accent);
-    border: 1px solid rgba(14,165,233,0.3);
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
   }
-  .port-insp-specs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .port-insp-specs { display: flex; flex-wrap: wrap; gap: 6px; }
   .port-spec-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px 8px;
-    border-radius: 8px;
-    background: var(--eg-surface-2);
-    border: 1px solid var(--eg-border);
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: var(--m3-shape-sm);
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
     font-family: inherit;
     font-size: 11px;
-    color: var(--eg-text);
+    font-weight: 600;
+    color: var(--m3-on-surface);
     white-space: nowrap;
   }
   .port-spec-pill.clickable {
     cursor: pointer;
-    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.15s ease;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                border-color var(--m3-spring-fast-effects),
+                background-color var(--m3-spring-fast-effects);
   }
   .port-spec-pill.clickable:hover {
-    border-color: var(--eg-accent);
-    background: rgba(14,165,233,0.12);
+    border-radius: var(--m3-shape-full);
+    border-color: var(--m3-primary);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
     transform: translateY(-1px);
   }
+  .port-spec-pill.clickable:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
   .port-insp-vlans {
-    border-top: 1px solid var(--eg-border);
-    padding-top: 8px;
+    border-top: 1px solid var(--m3-outline-variant);
+    padding-top: 9px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
   }
   .port-insp-vhead {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 10.5px;
-    color: var(--eg-muted);
+    font-size: 11px;
+    color: var(--m3-on-surface-variant);
     font-weight: 600;
     gap: 8px;
     flex-wrap: wrap;
   }
-  .port-vlan-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .port-vlan-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .port-vlan-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-surface-2);
-    color: var(--eg-text);
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container-low);
+    color: var(--m3-on-surface);
     font-family: inherit;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                border-color var(--m3-spring-fast-effects);
   }
   .port-vlan-chip:hover {
-    border-color: var(--eg-accent);
+    border-radius: var(--m3-shape-full);
+    border-color: var(--m3-primary);
     transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(15,23,42,0.12);
   }
-  .port-vlan-chip .vlan-ico { width: 17px; height: 17px; border-radius: 5px; }
+  .port-vlan-chip:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
+  .port-vlan-chip .vlan-ico { width: 18px; height: 18px; border-radius: 6px; }
   .port-vlan-chip .vlan-ico svg { width: 11px; height: 11px; }
-  .port-vlan-ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; color: var(--eg-muted); }
-  .port-vlan-cnt { padding: 0 5px; border-radius: 999px; font-size: 9.5px; font-weight: 800; background: rgba(14,165,233,0.14); color: var(--eg-accent); }
+  .port-vlan-ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; color: var(--m3-on-surface-variant); }
+  .port-vlan-cnt { padding: 1px 6px; border-radius: var(--m3-shape-full); font-size: 9.5px; font-weight: 800; background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
 
-  /* Gauges & Stats */
+  /* M3 Expressive Gauges, Linear Indicators & Stat Tiles */
   .res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
   .gauge-card {
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
-    border-radius: 12px;
-    padding: 8px 10px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 22px;
+    padding: 12px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
-  .gauge-wrap { display: flex; align-items: center; gap: 10px; }
-  .gauge-svg { width: 50px; height: 50px; filter: drop-shadow(0 2px 6px rgba(14,165,233,0.22)); }
-  .gauge-arc { transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
-  .gauge-val { font-size: 15px; font-weight: 800; line-height: 1.1; }
-  .gauge-lbl { font-size: 11px; color: var(--eg-muted); font-weight: 600; }
+  .gauge-wrap { display: flex; align-items: center; gap: 11px; }
+  .gauge-svg { width: 52px; height: 52px; }
+  .gauge-arc { transition: stroke-dashoffset var(--m3-spring-slow-spatial); }
+  .gauge-val { font-size: 17px; font-weight: 800; line-height: 1.1; }
+  .gauge-lbl { font-size: 11px; color: var(--m3-on-surface-variant); font-weight: 600; margin-top: 2px; }
 
   .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .stat-tile {
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
-    border-radius: 12px;
-    padding: 9px 6px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 20px;
+    padding: 12px 8px;
     text-align: center;
     cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease, background-color 0.15s ease;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                border-color var(--m3-spring-fast-effects),
+                background-color var(--m3-spring-fast-effects);
   }
-  .stat-tile:hover { border-color: var(--eg-accent); background: rgba(14,165,233,0.08); transform: translateY(-2px); }
-  .stat-tile:active { transform: scale(0.98); }
-  .stat-num { font-size: 17px; font-weight: 800; line-height: 1.2; }
-  .stat-lbl { font-size: 10.5px; color: var(--eg-muted); margin-top: 2px; }
+  .stat-tile:hover {
+    border-radius: 24px;
+    border-color: var(--m3-primary);
+    background: color-mix(in srgb, var(--m3-primary) 8%, var(--m3-surface-container-high));
+    transform: translateY(-2px);
+  }
+  .stat-tile:active { border-radius: 12px; transform: scale(0.96); }
+  .stat-num { font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .stat-lbl { font-size: 10.5px; font-weight: 600; color: var(--m3-on-surface-variant); margin-top: 3px; }
 
-  /* Modern 2x2 Control Tiles & Toggle Switches */
-  .ctrl-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
+  /* M3 Expressive Control Tiles & Authentic Material 3 Checkmark Switches */
+  .ctrl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .ctrl-tile {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: space-between;
-    gap: 10px;
-    padding: 11px 12px;
+    gap: 11px;
+    padding: 14px;
     min-width: 0;
-    border-radius: 14px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-surface);
-    color: var(--eg-text);
+    border-radius: 22px;
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container-low);
+    color: var(--m3-on-surface);
+    font-family: inherit;
     cursor: pointer;
     text-align: left;
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                border-color var(--m3-spring-fast-effects),
+                background-color var(--m3-spring-fast-effects);
   }
-  .ctrl-tile:hover { border-color: rgba(14,165,233,0.45); transform: translateY(-2px); }
-  .ctrl-tile:active { transform: scale(0.98); }
+  .ctrl-tile:hover { border-radius: 26px; border-color: var(--m3-primary); transform: translateY(-2px); }
+  .ctrl-tile:active { border-radius: 14px; transform: scale(0.97); }
   .ctrl-tile.on {
-    background: rgba(16,185,129,0.11);
-    border-color: rgba(16,185,129,0.42);
+    background: color-mix(in srgb, var(--m3-primary-container) 78%, var(--m3-surface-container-low));
+    border-color: color-mix(in srgb, var(--m3-primary) 42%, transparent);
+    color: var(--m3-on-primary-container);
   }
-  .ctrl-tile-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-  }
-  .ctrl-tile-body {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    width: 100%;
-  }
-  .ctrl-tile-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+  .ctrl-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+  .ctrl-tile-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+  .ctrl-tile-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
   .ctrl-ico {
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: rgba(148,163,184,0.14);
-    color: var(--eg-muted);
-    transition: background-color 0.16s ease, color 0.16s ease;
+    background: var(--m3-surface-container-highest);
+    color: var(--m3-on-surface-variant);
+    transition: border-radius var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects),
+                color var(--m3-spring-fast-effects);
   }
-  .ctrl-ico svg { width: 17px; height: 17px; }
+  .ctrl-ico svg { width: 18px; height: 18px; }
   .ctrl-tile.on .ctrl-ico, .ssid-row.on .ctrl-ico {
-    background: rgba(16,185,129,0.2);
-    color: var(--eg-ok);
+    border-radius: 50%;
+    background: var(--m3-primary);
+    color: var(--m3-on-primary);
   }
   .ctrl-txt { min-width: 0; flex: 1; }
-  .ctrl-name { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+  .ctrl-name { font-size: 13px; font-weight: 700; line-height: 1.25; }
   .ctrl-tile .ctrl-name { white-space: normal; overflow-wrap: anywhere; }
   .ssid-row .ctrl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ctrl-state { font-size: 10.5px; color: var(--eg-muted); margin-top: 1px; }
-  .ctrl-tile.on .ctrl-state, .ssid-row.on .ctrl-state { color: var(--eg-ok); font-weight: 600; }
+  .ctrl-state { font-size: 11px; color: var(--m3-on-surface-variant); margin-top: 2px; }
+  .ctrl-tile.on .ctrl-state, .ssid-row.on .ctrl-state { color: var(--m3-on-primary-container); font-weight: 600; opacity: 0.9; }
 
+  /* Authentic Material 3 Switch */
   .tg-track {
-    width: 34px;
-    height: 19px;
-    border-radius: 999px;
-    background: rgba(148,163,184,0.34);
-    padding: 2px;
+    width: 48px;
+    height: 28px;
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-surface-container-highest);
+    border: 2px solid var(--m3-outline);
+    padding: 0;
     box-sizing: border-box;
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    transition: background-color var(--m3-spring-fast-effects), border-color var(--m3-spring-fast-effects);
   }
   .tg-thumb {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.28);
-    transform: translateX(0);
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    background: var(--m3-outline);
+    color: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateX(5px);
+    transition: transform var(--m3-spring-fast-spatial),
+                width var(--m3-spring-fast-spatial),
+                height var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects);
   }
-  .on .tg-track { background: var(--eg-ok); }
-  .on .tg-thumb { transform: translateX(15px); }
+  .tg-check {
+    width: 13px;
+    height: 13px;
+    opacity: 0;
+    transform: scale(0.3);
+    transition: opacity var(--m3-spring-fast-effects), transform var(--m3-spring-fast-spatial);
+  }
+  .on .tg-track {
+    background: var(--m3-primary);
+    border-color: var(--m3-primary);
+  }
+  .on .tg-thumb {
+    width: 22px;
+    height: 22px;
+    background: var(--m3-on-primary);
+    color: var(--m3-primary);
+    transform: translateX(20px);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+  .on .tg-check {
+    opacity: 1;
+    transform: scale(1);
+    color: var(--m3-primary);
+  }
+  button:active .tg-thumb { width: 24px; height: 24px; }
 
-  /* Dedicated Clean WiFi SSID Rows */
-  .ssid-list { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+  /* Clean M3 Expressive WiFi SSID Rows */
+  .ssid-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
   .ssid-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 9px 11px;
-    border-radius: 13px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-surface);
-    color: var(--eg-text);
+    padding: 12px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container-low);
+    color: var(--m3-on-surface);
+    font-family: inherit;
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.16s ease, background-color 0.16s ease;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                border-color var(--m3-spring-fast-effects),
+                background-color var(--m3-spring-fast-effects);
   }
-  .ssid-row:hover { border-color: rgba(14,165,233,0.45); }
-  .ssid-row.on { background: rgba(16,185,129,0.09); border-color: rgba(16,185,129,0.38); }
+  .ssid-row:hover { border-color: var(--m3-primary); }
+  .ssid-row:active { border-radius: 14px; transform: scale(0.98); }
+  .ssid-row.on {
+    background: color-mix(in srgb, var(--m3-primary-container) 70%, var(--m3-surface-container-low));
+    border-color: color-mix(in srgb, var(--m3-primary) 38%, transparent);
+    color: var(--m3-on-primary-container);
+  }
   .vlan-pill {
     display: inline-block;
     margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: 6px;
+    padding: 2px 7px;
+    border-radius: var(--m3-shape-full);
     font-size: 10px;
-    font-weight: 600;
-    background: rgba(148,163,184,0.16);
-    color: var(--eg-muted);
+    font-weight: 700;
+    background: var(--m3-surface-container-highest);
+    color: var(--m3-on-surface-variant);
   }
 
   .ctrl-group {
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
-    border-radius: 13px;
-    padding: 11px 12px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 24px;
+    padding: 14px 16px;
     margin-bottom: 10px;
   }
-  .seg-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* M3 Expressive Connected Button Group */
+  .seg-row { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg-btn {
     flex: 1;
     min-width: 72px;
-    padding: 7px 10px;
-    border-radius: 10px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-bg);
-    color: var(--eg-text);
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     text-align: center;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects),
+                color var(--m3-spring-fast-effects);
   }
-  .seg-btn.active { background: rgba(14,165,233,0.16); border-color: var(--eg-accent); color: var(--eg-accent); }
+  .seg-btn:first-child:not(.active) { border-top-left-radius: var(--m3-shape-full); border-bottom-left-radius: var(--m3-shape-full); }
+  .seg-btn:last-child:not(.active) { border-top-right-radius: var(--m3-shape-full); border-bottom-right-radius: var(--m3-shape-full); }
+  .seg-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
+  .seg-btn.active {
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-secondary-container);
+    border-color: transparent;
+    color: var(--m3-on-secondary-container);
+  }
 
-  .limit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .preset-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .limit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
   .preset-btn {
-    padding: 4px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-bg);
-    color: var(--eg-text);
+    padding: 5px 10px;
+    border-radius: var(--m3-shape-sm);
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects);
   }
-  .preset-btn.active { border-color: var(--eg-accent); color: var(--eg-accent); background: rgba(14,165,233,0.14); }
+  .preset-btn:active { transform: scale(0.95); }
+  .preset-btn.active {
+    border-radius: var(--m3-shape-full);
+    border-color: transparent;
+    color: var(--m3-on-secondary-container);
+    background: var(--m3-secondary-container);
+  }
 
-  /* Clients */
+  /* Clients Tab */
   .client-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-  .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .filter-pill {
-    padding: 4px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-surface);
-    color: var(--eg-muted);
+    padding: 6px 12px;
+    border-radius: var(--m3-shape-sm);
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container-low);
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects),
+                color var(--m3-spring-fast-effects);
   }
-  .filter-pill.active { background: rgba(14,165,233,0.16); border-color: var(--eg-accent); color: var(--eg-text); }
+  .filter-pill:active { transform: scale(0.95); }
+  .filter-pill.active {
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-secondary-container);
+    border-color: transparent;
+    color: var(--m3-on-secondary-container);
+  }
   .search-input {
     flex: 1;
     min-width: 140px;
-    padding: 6px 10px;
-    border-radius: 9px;
-    border: 1px solid var(--eg-border);
-    background: var(--eg-surface);
-    color: var(--eg-text);
+    padding: 8px 16px;
+    border-radius: var(--m3-shape-full);
+    border: 1.5px solid transparent;
+    background: var(--m3-surface-container-highest);
+    color: var(--m3-on-surface);
+    font-family: inherit;
     font-size: 12px;
     outline: none;
     box-sizing: border-box;
+    transition: border-color var(--m3-spring-fast-effects);
   }
-  .search-input:focus { border-color: var(--eg-accent); }
-  .client-list { display: flex; flex-direction: column; gap: 6px; max-height: 380px; overflow-y: auto; }
+  .search-input::placeholder { color: var(--m3-on-surface-variant); }
+  .search-input:focus { border-color: var(--m3-primary); }
+  .client-list { display: flex; flex-direction: column; gap: 8px; max-height: 450px; overflow-y: auto; }
   .client-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 11px;
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 20px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
   }
-  .client-row.blocked { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.08); }
+  .client-row.blocked {
+    border-color: color-mix(in srgb, var(--m3-error) 45%, transparent);
+    background: color-mix(in srgb, var(--m3-error-container) 55%, var(--m3-surface-container-low));
+  }
   .client-main { min-width: 0; flex: 1; cursor: pointer; }
-  .client-detail { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--eg-border); font-size: 11px; color: var(--eg-muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; animation: egDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+  .client-detail {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--m3-outline-variant);
+    font-size: 11px;
+    color: var(--m3-on-surface-variant);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    animation: egDrawerIn var(--m3-spring-default-spatial);
+  }
 
-  /* Resource banner & VLAN segment cards */
+  /* Resource Banner & M3 Expressive VLAN Cards */
   .res-banner { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-  .res-banner .gauge-card { flex: 1.15; min-width: 175px; flex-direction: column; align-items: stretch; gap: 7px; }
-  .mem-bar { width: 100%; height: 4px; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
-  .mem-fill { height: 100%; border-radius: 999px; transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+  .res-banner .gauge-card { flex: 1.15; min-width: 175px; flex-direction: column; align-items: stretch; gap: 8px; }
+  .mem-bar { width: 100%; height: 8px; border-radius: var(--m3-shape-full); background: var(--m3-surface-container-highest); overflow: hidden; }
+  .mem-fill { height: 100%; border-radius: var(--m3-shape-full); transition: width var(--m3-spring-slow-spatial); }
   .uptime-card {
     flex: 1;
     min-width: 145px;
-    background: linear-gradient(135deg, rgba(14,165,233,0.08), var(--eg-surface));
-    border: 1px solid rgba(14,165,233,0.24);
-    border-radius: 12px;
-    padding: 10px 12px;
+    background: color-mix(in srgb, var(--m3-primary-container) 48%, var(--m3-surface-container-low));
+    border: 1px solid color-mix(in srgb, var(--m3-primary) 28%, transparent);
+    border-radius: 22px;
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
   }
-  .uptime-val { font-size: 16.5px; font-weight: 800; line-height: 1.2; }
-  .uptime-sub { font-size: 11px; color: var(--eg-muted); }
+  .uptime-val { font-size: 18px; font-weight: 800; line-height: 1.18; }
+  .uptime-sub { font-size: 11px; color: var(--m3-on-surface-variant); }
 
-  .vlan-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .vlan-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .vlan-card {
-    background: var(--eg-surface);
-    border: 1px solid var(--eg-border);
-    border-radius: 13px;
-    padding: 10px 11px;
+    background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 22px;
+    padding: 12px 14px;
     cursor: pointer;
     text-align: left;
-    color: var(--eg-text);
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.18s ease;
+    color: var(--m3-on-surface);
+    font-family: inherit;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                border-color var(--m3-spring-fast-effects),
+                background-color var(--m3-spring-fast-effects);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
     min-width: 0;
   }
-  .vlan-card:hover { border-color: var(--eg-accent); background: rgba(14,165,233,0.08); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(15,23,42,0.12); }
-  .vlan-card:active { transform: scale(0.98); }
+  .vlan-card:hover { border-radius: 26px; border-color: var(--m3-primary); transform: translateY(-2px); }
+  .vlan-card:active { border-radius: 14px; transform: scale(0.97); }
   .vlan-ico {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: rgba(148,163,184,0.14);
-    color: var(--eg-accent);
+    background: var(--m3-surface-container-highest);
+    color: var(--m3-primary);
+    transition: border-radius var(--m3-spring-fast-spatial);
   }
-  .vlan-ico svg { width: 14px; height: 14px; }
-  .vlan-tone-main { border-color: rgba(14,165,233,0.28); background: linear-gradient(135deg, rgba(14,165,233,0.07), var(--eg-surface)); }
-  .vlan-tone-main .vlan-ico { background: rgba(14,165,233,0.16); color: #0ea5e9; }
-  .vlan-tone-iot { border-color: rgba(16,185,129,0.3); background: linear-gradient(135deg, rgba(16,185,129,0.08), var(--eg-surface)); }
-  .vlan-tone-iot .vlan-ico { background: rgba(16,185,129,0.18); color: #10b981; }
-  .vlan-tone-cctv { border-color: rgba(99,102,241,0.3); background: linear-gradient(135deg, rgba(99,102,241,0.08), var(--eg-surface)); }
-  .vlan-tone-cctv .vlan-ico { background: rgba(99,102,241,0.18); color: #6366f1; }
-  .vlan-tone-guest { border-color: rgba(245,158,11,0.3); background: linear-gradient(135deg, rgba(245,158,11,0.08), var(--eg-surface)); }
-  .vlan-tone-guest .vlan-ico { background: rgba(245,158,11,0.18); color: #f59e0b; }
-  .vlan-wifi-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--eg-ok); animation: egPulse 2.4s ease-in-out infinite; vertical-align: middle; margin-right: 2px; }
+  .vlan-card:hover .vlan-ico { border-radius: 50%; }
+  .vlan-ico svg { width: 15px; height: 15px; }
+  .vlan-tone-main {
+    border-color: color-mix(in srgb, var(--m3-primary) 26%, transparent);
+    background: color-mix(in srgb, var(--m3-primary) 8%, var(--m3-surface-container-low));
+  }
+  .vlan-tone-main .vlan-ico { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+  .vlan-tone-iot {
+    border-color: color-mix(in srgb, var(--m3-ok) 28%, transparent);
+    background: color-mix(in srgb, var(--m3-ok) 8%, var(--m3-surface-container-low));
+  }
+  .vlan-tone-iot .vlan-ico { background: var(--m3-tertiary-container); color: var(--m3-on-tertiary-container); }
+  .vlan-tone-cctv {
+    border-color: color-mix(in srgb, var(--m3-up) 28%, transparent);
+    background: color-mix(in srgb, var(--m3-up) 8%, var(--m3-surface-container-low));
+  }
+  .vlan-tone-cctv .vlan-ico { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
+  .vlan-tone-guest {
+    border-color: color-mix(in srgb, var(--m3-warn) 28%, transparent);
+    background: color-mix(in srgb, var(--m3-warn) 8%, var(--m3-surface-container-low));
+  }
+  .vlan-tone-guest .vlan-ico { background: color-mix(in srgb, var(--m3-warn) 22%, var(--m3-surface-container-high)); color: var(--m3-warn); }
+  .vlan-wifi-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--m3-ok); animation: egPulse 2.4s ease-in-out infinite; vertical-align: middle; margin-right: 3px; }
   .vlan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .vlan-card-name { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vlan-card-cnt { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(14,165,233,0.14); color: var(--eg-accent); flex-shrink: 0; }
-  .vlan-card-meta { font-size: 10.5px; color: var(--eg-muted); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .iso-badge { padding: 1px 6px; border-radius: 6px; font-size: 9.5px; font-weight: 700; background: rgba(245,158,11,0.14); color: var(--eg-warn); border: 1px solid rgba(245,158,11,0.3); }
-  .fw-group { border-color: rgba(245,158,11,0.28); background: linear-gradient(135deg, rgba(245,158,11,0.05), var(--eg-surface)); }
-  .client-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .client-meta { font-size: 11px; color: var(--eg-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bw-mini { margin-top: 4px; height: 3px; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
-  .bw-mini-fill { height: 100%; background: linear-gradient(90deg, var(--eg-down), var(--eg-up)); border-radius: 999px; }
-  .client-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .rate-badge { font-size: 10.5px; color: var(--eg-muted); text-align: right; line-height: 1.25; }
+  .vlan-card-name { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vlan-card-cnt { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: var(--m3-shape-full); background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); flex-shrink: 0; }
+  .vlan-card-meta { font-size: 10.5px; color: var(--m3-on-surface-variant); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .iso-badge {
+    padding: 2px 8px;
+    border-radius: var(--m3-shape-full);
+    font-size: 9.5px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--m3-warn) 16%, var(--m3-surface-container-high));
+    color: var(--m3-warn);
+    border: 1px solid color-mix(in srgb, var(--m3-warn) 32%, transparent);
+  }
+  .fw-group {
+    border-color: color-mix(in srgb, var(--m3-warn) 30%, transparent);
+    background: color-mix(in srgb, var(--m3-warn) 6%, var(--m3-surface-container-low));
+  }
+  .client-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .client-meta { font-size: 11px; color: var(--m3-on-surface-variant); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bw-mini { margin-top: 5px; height: 4px; border-radius: var(--m3-shape-full); background: var(--m3-surface-container-highest); overflow: hidden; }
+  .bw-mini-fill { height: 100%; background: linear-gradient(90deg, var(--m3-down), var(--m3-up)); border-radius: var(--m3-shape-full); }
+  .client-right { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+  .rate-badge { font-size: 10.5px; color: var(--m3-on-surface-variant); text-align: right; line-height: 1.3; }
   .act-btn {
-    padding: 5px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(239,68,68,0.38);
+    padding: 7px 14px;
+    border-radius: var(--m3-shape-full);
+    border: none;
+    font-family: inherit;
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
-    background: rgba(239,68,68,0.12);
-    color: var(--eg-bad);
+    background: var(--m3-error-container);
+    color: var(--m3-on-error-container);
+    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
   }
-  .act-btn.unblock {
-    background: rgba(16,185,129,0.14);
-    color: var(--eg-ok);
-    border-color: rgba(16,185,129,0.38);
-  }
+  .act-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
+  .act-btn.unblock { background: var(--m3-tertiary-container); color: var(--m3-on-tertiary-container); }
 
-  /* Network tab */
+  /* Network Tab */
   .net-grid { display: flex; flex-direction: column; gap: 10px; }
-  .kv-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 4px 0; border-bottom: 1px dashed var(--eg-border); }
+  .kv-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--m3-outline-variant); }
   .kv-row:last-child { border-bottom: none; }
-  .vlan-row { margin-bottom: 7px; }
-  .vlan-top { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; margin-bottom: 3px; }
-  .vlan-bar { height: 6px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; }
-  .vlan-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--eg-accent), var(--eg-ok)); }
-  .hint-pill { font-size: 11px; color: var(--eg-muted); padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--eg-border); }
-  .empty-msg { font-size: 12px; color: var(--eg-muted); padding: 10px; text-align: center; }
-  .danger-zone { border-color: rgba(239,68,68,0.34); background: linear-gradient(135deg, rgba(239,68,68,0.06), var(--eg-surface)); }
+  .vlan-row { margin-bottom: 9px; }
+  .vlan-top { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; margin-bottom: 4px; }
+  .vlan-bar { height: 8px; border-radius: var(--m3-shape-full); background: var(--m3-surface-container-highest); overflow: hidden; }
+  .vlan-fill { height: 100%; border-radius: var(--m3-shape-full); background: linear-gradient(90deg, var(--m3-primary), var(--m3-tertiary)); }
+  .hint-pill { font-size: 11.5px; color: var(--m3-on-surface-variant); padding: 10px 14px; border-radius: 16px; border: 1px dashed var(--m3-outline-variant); background: var(--m3-surface-container-low); }
+  .empty-msg { font-size: 12px; color: var(--m3-on-surface-variant); padding: 14px; text-align: center; }
+  .danger-zone {
+    border-radius: 24px;
+    border-color: color-mix(in srgb, var(--m3-error) 35%, transparent);
+    background: color-mix(in srgb, var(--m3-error-container) 55%, var(--m3-surface-container-low));
+  }
 
-  /* Confirmation Modal */
+  /* M3 Expressive Confirmation Dialog */
   .confirm-backdrop {
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: rgba(2, 6, 23, 0.64);
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
-    animation: egFadeIn 0.16s ease;
+    animation: egFadeIn var(--m3-spring-fast-effects);
   }
   .confirm-card {
-    width: min(380px, 100%);
-    background: var(--eg-bg);
-    color: var(--eg-text);
-    border: 1px solid rgba(14,165,233,0.42);
-    border-radius: 18px;
-    padding: 18px;
-    box-shadow: 0 24px 54px -12px rgba(2,6,23,0.68);
+    width: min(390px, 100%);
+    background: var(--m3-surface-container-high);
+    color: var(--m3-on-surface);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: var(--m3-shape-xl);
+    padding: 24px;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.48);
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    animation: egModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-    font-family: var(--paper-font-body1_-_font-family, system-ui, -apple-system, sans-serif);
+    gap: 16px;
+    animation: egModalIn var(--m3-spring-default-spatial);
+    font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, -apple-system, sans-serif);
     box-sizing: border-box;
   }
   .confirm-card.danger {
-    border-color: rgba(239,68,68,0.48);
-    background: radial-gradient(circle at 12% 0%, rgba(239,68,68,0.14), transparent 58%), var(--eg-bg);
+    border-color: color-mix(in srgb, var(--m3-error) 45%, transparent);
+    background: color-mix(in srgb, var(--m3-error-container) 35%, var(--m3-surface-container-high));
   }
-  .confirm-head { display: flex; align-items: flex-start; gap: 11px; }
+  .confirm-head { display: flex; align-items: flex-start; gap: 14px; }
   .confirm-ico {
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: rgba(14,165,233,0.15);
-    color: var(--eg-accent);
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
   }
-  .confirm-card.danger .confirm-ico { background: rgba(239,68,68,0.16); color: var(--eg-bad); }
-  .confirm-ico svg { width: 18px; height: 18px; }
-  .confirm-title { font-size: 14.5px; font-weight: 700; line-height: 1.3; margin-bottom: 3px; }
-  .confirm-desc { font-size: 12.5px; color: var(--eg-muted); line-height: 1.45; }
+  .confirm-card.danger .confirm-ico {
+    border-radius: 50%;
+    background: var(--m3-error-container);
+    color: var(--m3-on-error-container);
+  }
+  .confirm-ico svg { width: 20px; height: 20px; }
+  .confirm-title { font-size: 16px; font-weight: 700; line-height: 1.3; margin-bottom: 4px; }
+  .confirm-desc { font-size: 13px; color: var(--m3-on-surface-variant); line-height: 1.48; }
   .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
   .confirm-btn {
     cursor: pointer;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
-    padding: 8px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--eg-border);
-    transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+    padding: 10px 18px;
+    border-radius: var(--m3-shape-full);
+    border: none;
+    transition: border-radius var(--m3-spring-fast-spatial),
+                transform var(--m3-spring-fast-spatial),
+                background-color var(--m3-spring-fast-effects);
   }
-  .confirm-btn:active { transform: scale(0.97); }
-  .confirm-btn.cancel { background: var(--eg-surface); color: var(--eg-text); }
-  .confirm-btn.cancel:hover { background: rgba(148,163,184,0.18); }
-  .confirm-btn.primary { background: rgba(14,165,233,0.18); border-color: var(--eg-accent); color: var(--eg-accent); }
-  .confirm-btn.primary:hover { background: rgba(14,165,233,0.28); }
-  .confirm-btn.danger { background: rgba(239,68,68,0.18); border-color: var(--eg-bad); color: var(--eg-bad); }
-  .confirm-btn.danger:hover { background: rgba(239,68,68,0.28); }
+  .confirm-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
+  .confirm-btn.cancel { background: transparent; color: var(--m3-primary); }
+  .confirm-btn.primary { background: var(--m3-primary); color: var(--m3-on-primary); }
+  .confirm-btn.danger { background: var(--m3-error); color: var(--m3-on-error); }
 
   @media (max-width: 480px) {
     .traffic-grid, .res-grid { grid-template-columns: 1fr; }
     .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .tab-btn { font-size: 11px; padding: 6px 4px; }
+    .tab-btn { font-size: 11px; padding: 8px 4px; }
   }
   @media (max-width: 320px) {
     .ctrl-grid, .vlan-card-grid { grid-template-columns: 1fr; }
@@ -1346,6 +1799,45 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     return true;
   }
 
+  _applySchemeAndMotion(el, scheme, motionStandard, noAnim, extraClasses = []) {
+    if (!el) return;
+    if (scheme && scheme !== "auto") {
+      if (el.dataset) el.dataset.scheme = scheme;
+      if (typeof el.setAttribute === "function") el.setAttribute("data-scheme", scheme);
+    } else {
+      if (el.dataset) delete el.dataset.scheme;
+      if (typeof el.removeAttribute === "function") el.removeAttribute("data-scheme");
+    }
+    const nextClasses = [...extraClasses];
+    if (motionStandard) nextClasses.push("motion-standard");
+    if (noAnim) nextClasses.push("no-anim");
+    const joined = nextClasses.join(" ");
+    if (el.className !== joined) el.className = joined;
+  }
+
+  _spawnRipple(ev) {
+    if (this._config.animations === false) return;
+    const target = ev && ev.target && ev.target.closest ? ev.target.closest(".m3-ripple") : null;
+    if (!target || typeof target.getBoundingClientRect !== "function" || typeof target.appendChild !== "function") return;
+    const rect = target.getBoundingClientRect();
+    const size = Math.max(rect.width || 0, rect.height || 0, 24) * 2.1;
+    const x = typeof ev.clientX === "number" ? ev.clientX - rect.left - size / 2 : (rect.width || 24) / 2 - size / 2;
+    const y = typeof ev.clientY === "number" ? ev.clientY - rect.top - size / 2 : (rect.height || 24) / 2 - size / 2;
+    const wave = document.createElement("span");
+    wave.className = "m3-ripple-wave";
+    if (wave.style) {
+      wave.style.width = `${size}px`;
+      wave.style.height = `${size}px`;
+      wave.style.left = `${x}px`;
+      wave.style.top = `${y}px`;
+    }
+    target.appendChild(wave);
+    setTimeout(() => {
+      if (typeof wave.remove === "function") wave.remove();
+      else if (wave.parentNode && typeof wave.parentNode.removeChild === "function") wave.parentNode.removeChild(wave);
+    }, 540);
+  }
+
   _isSwitchOn(st) {
     if (!st) return false;
     const opt = this._optimistic.get(st.entity_id);
@@ -1393,7 +1885,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           </div>
           <div class="client-toolbar">
             <div class="filter-pills" id="client-filters"></div>
-            <button class="filter-pill" id="client-sort-btn" data-action="toggle-sort">Urut: Traffic</button>
+            <button class="filter-pill m3-ripple" id="client-sort-btn" data-action="toggle-sort">Urut: Traffic</button>
             <input id="client-search" class="search-input" type="search" placeholder="Cari nama, IP, MAC, VLAN..." />
           </div>
           <div class="filter-pills" id="client-vlan-filters" style="margin-bottom:8px"></div>
@@ -1417,6 +1909,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       this._fp.clientsList = null;
       this._renderClientsList(this._discovered || PREVIEW_STATES);
     });
+    root.addEventListener("pointerdown", (ev) => this._spawnRipple(ev));
     root.addEventListener("click", (ev) => this._handleClick(ev));
     this._shellBuilt = true;
   }
@@ -1569,13 +2062,18 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const root = this.shadowRoot;
     const card = root.getElementById("card-root");
+    const confirmHost = root.getElementById("sec-confirm");
     const online = data.internet ? data.internet.state === "on" : true;
-    const classes = [];
-    if (this._config.compact) classes.push("compact");
-    if (!online) classes.push("is-offline");
-    if (this._config.animations === false) classes.push("no-anim");
-    const nextClass = classes.join(" ");
-    if (card.className !== nextClass) card.className = nextClass;
+    const scheme = this._config.color_scheme || "auto";
+    const motionStandard = this._config.motion_scheme === "standard";
+    const noAnim = this._config.animations === false;
+
+    const cardExtra = [];
+    if (this._config.compact) cardExtra.push("compact");
+    if (!online) cardExtra.push("is-offline");
+
+    this._applySchemeAndMotion(card, scheme, motionStandard, noAnim, cardExtra);
+    this._applySchemeAndMotion(confirmHost, scheme, motionStandard, noAnim, []);
 
     this._renderHeader(data);
     this._renderToast();
@@ -1620,8 +2118,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             </div>
           </div>
           <div class="confirm-actions">
-            <button type="button" class="confirm-btn cancel" data-action="cancel-confirm">Batal</button>
-            <button type="button" class="confirm-btn ${p.danger ? "danger" : "primary"}" data-action="confirm-action">${_esc(p.confirmLabel || "Ya, Lanjutkan")}</button>
+            <button type="button" class="confirm-btn m3-ripple cancel" data-action="cancel-confirm">Batal</button>
+            <button type="button" class="confirm-btn m3-ripple ${p.danger ? "danger" : "primary"}" data-action="confirm-action">${_esc(p.confirmLabel || "Ya, Lanjutkan")}</button>
           </div>
         </div>
       </div>
@@ -1654,20 +2152,20 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hdr">
         <div class="hdr-left">
-          ${_routerSvg(online)}
+          ${_routerSvg(online, this._spinning)}
           <div style="min-width:0">
             <div class="hdr-title">${_esc(title)}</div>
             <div class="hdr-sub">
               <span class="hdr-chip">${_esc(shortFw)}</span>
               ${cleanWan ? `<span class="hdr-chip">${_esc(cleanWan.toUpperCase())}</span>` : ""}
               ${uptimeStr ? `<span class="hdr-chip">⏱ ${_esc(uptimeStr)}</span>` : ""}
-              ${pubIp && pubIp !== "unknown" ? `<button class="pill-btn" data-action="copy-ip" data-ip="${_esc(pubIp)}" title="Salin IP Publik">${_esc(pubIp)}</button>` : ""}
+              ${pubIp && pubIp !== "unknown" ? `<button class="pill-btn m3-ripple" data-action="copy-ip" data-ip="${_esc(pubIp)}" title="Salin IP Publik">${_esc(pubIp)}</button>` : ""}
             </div>
           </div>
         </div>
         <div class="hdr-actions">
           <span class="pill ${online ? "online" : "offline"}"><span class="dot"></span>${online ? "Online" : "Offline"}</span>
-          ${refId || data._isPreview ? `<button class="pill-btn ${this._spinning ? "spinning" : ""}" data-action="press" data-entity="${_esc(refId)}" title="Refresh Sekarang"><span class="spin-ico">↻</span> Refresh</button>` : ""}
+          ${refId || data._isPreview ? `<button class="pill-btn m3-ripple ${this._spinning ? "spinning" : ""}" data-action="press" data-entity="${_esc(refId)}" title="Refresh Sekarang"><span class="spin-ico">↻</span> Refresh</button>` : ""}
         </div>
       </div>
     `);
@@ -1699,17 +2197,28 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const speedSec = totalRate > 50 ? "0.7s" : totalRate > 10 ? "1.2s" : "1.8s";
     const upSpeedSec = upRate > 20 ? "1.0s" : upRate > 3 ? "1.7s" : "2.4s";
 
+    const wavePath = `M 0 9 Q 4 5.2 8 9 T 16 9 T 24 9 T 32 9 T 40 9 T 48 9 T 56 9 T 64 9 T 72 9 T 80 9 T 88 9 T 96 9 T 104 9 T 112 9 T 120 9 T 128 9 T 136 9 T 144 9 T 152 9 T 160 9 T 168 9 T 176 9`;
+
     const fp = [downVal, upVal, online, activeWan, speedSec, upSpeedSec, this._downHistory.length, this._peakDown, this._peakUp].join("|");
     this._setSectionHtml("sec-traffic", "traffic", fp, () => `
       <div class="flow-bridge" style="--flow-speed:${speedSec};--flow-up-speed:${upSpeedSec}">
         <span>🌐 ${_esc(activeWan.toUpperCase())}</span>
-        <svg class="bridge-line" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="2" y1="7" x2="118" y2="7" stroke="${online ? "rgba(14,165,233,0.28)" : "rgba(239,68,68,0.28)"}" stroke-width="2" />
+        <svg class="bridge-line" viewBox="0 0 160 18" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <clipPath id="egWaveClip">
+              <rect x="2" y="0" width="156" height="18" rx="2" />
+            </clipPath>
+          </defs>
           ${online ? `
-            <line class="bridge-dash" x1="2" y1="7" x2="118" y2="7" stroke="#14b8a6" stroke-width="1.8" stroke-linecap="round" />
-            <circle class="bridge-photon" cx="4" cy="4.5" r="2.2" fill="#38bdf8" />
-            <circle class="bridge-photon-up" cx="116" cy="9.5" r="1.9" fill="#818cf8" />
-          ` : ""}
+            <g clip-path="url(#egWaveClip)">
+              <line x1="2" y1="9" x2="158" y2="9" stroke="var(--m3-outline-variant)" stroke-width="1.4" opacity="0.45" />
+              <path class="bridge-wave" d="${wavePath}" fill="none" stroke="var(--m3-primary)" stroke-width="2.1" stroke-linecap="round" />
+            </g>
+            <circle class="bridge-photon" cx="6" cy="5.5" r="2.3" fill="var(--m3-down)" />
+            <circle class="bridge-photon-up" cx="154" cy="12.5" r="2.0" fill="var(--m3-up)" />
+          ` : `
+            <line x1="2" y1="9" x2="158" y2="9" stroke="var(--m3-error)" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+          `}
         </svg>
         <span>🛡 EG105G</span>
       </div>
@@ -1719,16 +2228,16 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             <span class="flow-lbl">↓ DOWNLOAD</span>
             <span class="flow-peak">Peak ${this._peakDown.toFixed(1)} Mbps</span>
           </div>
-          <div class="flow-val" style="color:var(--eg-down)">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
-          ${_smoothSparkSvg(this._downHistory, "#06b6d4", "egDownArea")}
+          <div class="flow-val" style="color:var(--m3-down)">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
+          ${_smoothSparkSvg(this._downHistory, "var(--m3-down)", "egDownArea")}
         </div>
         <div class="flow-card up">
           <div class="flow-head">
             <span class="flow-lbl">↑ UPLOAD</span>
             <span class="flow-peak">Peak ${this._peakUp.toFixed(1)} Mbps</span>
           </div>
-          <div class="flow-val" style="color:var(--eg-up)">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
-          ${_smoothSparkSvg(this._upHistory, "#6366f1", "egUpArea")}
+          <div class="flow-val" style="color:var(--m3-up)">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
+          ${_smoothSparkSvg(this._upHistory, "var(--m3-up)", "egUpArea")}
         </div>
       </div>
     `);
@@ -1751,7 +2260,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         ["network", "Jaringan"],
       ];
       return tabs.map(([id, lbl]) => `
-        <button class="tab-btn ${this._activeTab === id ? "active" : ""}" data-action="switch-tab" data-tab="${id}">
+        <button class="tab-btn m3-ripple ${this._activeTab === id ? "active" : ""}" data-action="switch-tab" data-tab="${id}">
           <span class="tab-btn-inner">${_tabIconSvg(id)}<span>${_esc(lbl)}</span></span>
         </button>
       `).join("");
@@ -1835,7 +2344,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         const pid = String(a.port_id || p.entity_id);
         const isUp = p.state === "up";
         const speed = _num(a.speed_mbps, 0);
-        const color = !isUp ? "#64748b" : speed >= 1000 ? "#10b981" : "#f59e0b";
+        const color = !isUp ? "var(--m3-outline)" : speed >= 1000 ? "var(--m3-ok)" : "var(--m3-warn)";
         const speedText = !isUp ? "Off" : speed >= 1000 ? `${speed / 1000}G` : `${speed}M`;
         const panel = a.panel || pid;
         const selected = this._selectedPortId === pid;
@@ -1861,8 +2370,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         ].filter(Boolean).join(" • ");
 
         return `
-          <div class="port-tile ${isUp ? "is-up" : ""} ${selected ? "selected" : ""}" style="color:${color}" data-action="inspect-port" data-port-id="${_esc(pid)}" title="${_esc(tip)}">
-            <div class="port-top" style="color:var(--eg-text)">
+          <div class="port-tile m3-ripple ${isUp ? "is-up" : ""} ${selected ? "selected" : ""}" style="color:${color}" data-action="inspect-port" data-port-id="${_esc(pid)}" title="${_esc(tip)}">
+            <div class="port-top" style="color:${selected ? "var(--m3-on-primary-container)" : "var(--m3-on-surface)"}">
               <span class="port-led ${isUp ? "blink" : ""}" style="background:${color};box-shadow:${isUp ? `0 0 6px ${color}` : "none"}"></span>
               <span class="port-label">${_esc(panel)}</span>
             </div>
@@ -1910,7 +2419,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             specPills.push(`<span class="port-spec-pill">⇄ Duplex: ${_esc(a.duplex)}</span>`);
           }
           if (info.ip && info.ip !== "unknown") {
-            specPills.push(`<button type="button" class="port-spec-pill clickable" data-action="copy-text" data-value="${_esc(info.ip)}" data-label="${_esc(`IP Port ${panel}`)}" title="Klik untuk salin IP">🌐 IP: ${_esc(info.ip)} 📋</button>`);
+            specPills.push(`<button type="button" class="port-spec-pill m3-ripple clickable" data-action="copy-text" data-value="${_esc(info.ip)}" data-label="${_esc(`IP Port ${panel}`)}" title="Klik untuk salin IP">🌐 IP: ${_esc(info.ip)} 📋</button>`);
           }
           if (info.isWan && info.gateway) {
             specPills.push(`<span class="port-spec-pill">🧭 GW: ${_esc(info.gateway)}</span>`);
@@ -1926,7 +2435,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             const chips = info.portVlans.map((v) => {
               const meta = _vlanMeta(v.name);
               return `
-                <button type="button" class="port-vlan-chip vlan-tone-${meta.tone}" data-action="jump-vlan" data-vlan="${_esc(v.name)}" title="Filter client pada VLAN ${_esc(v.name)}">
+                <button type="button" class="port-vlan-chip m3-ripple vlan-tone-${meta.tone}" data-action="jump-vlan" data-vlan="${_esc(v.name)}" title="Filter client pada VLAN ${_esc(v.name)}">
                   <span class="vlan-ico">${_vlanSvgIcon(meta.tone)}</span>
                   <span>${_esc(v.name || "VLAN")}</span>
                   ${v.vlan_id ? `<span class="port-vlan-ip">VLAN ${_esc(v.vlan_id)}</span>` : ""}
@@ -1956,8 +2465,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
                   <span class="port-insp-mode">${_esc(modeBadge)}</span>
                 </div>
                 <div style="display:flex;gap:6px">
-                  <button class="pill-btn" data-action="more-info" data-entity="${_esc(selPort.entity_id)}">Detail HA</button>
-                  <button class="pill-btn" data-action="close-port">✕</button>
+                  <button class="pill-btn m3-ripple" data-action="more-info" data-entity="${_esc(selPort.entity_id)}">Detail HA</button>
+                  <button class="pill-btn m3-ripple" data-action="close-port">✕</button>
                 </div>
               </div>
               <div class="port-kv-box">${kvRows.join("")}</div>
@@ -2008,20 +2517,20 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const fp = [cpu, mem, memSub, uptime, upSub, totalClients, wired, wireless, blocked].join("|");
     this._setSectionHtml("sec-resources", "resources", fp, () => {
-      const gaugeColor = (v, base) => (v === null ? base : v > 80 ? "#ef4444" : v > 60 ? "#f59e0b" : base);
-      const memClr = gaugeColor(mem, "#6366f1");
+      const gaugeColor = (v, base) => (v === null ? base : v > 80 ? "var(--m3-bad)" : v > 60 ? "var(--m3-warn)" : base);
+      const memClr = gaugeColor(mem, "var(--m3-up)");
       const memPct = mem !== null ? Math.max(0, Math.min(100, mem)) : 0;
       let metricsHtml = "";
       if (cpu !== null && mem !== null) {
         metricsHtml = `
           <div class="res-grid">
-            <div class="gauge-card">${_radialGaugeSvg(cpu, "CPU Load", gaugeColor(cpu, "#0ea5e9"))}</div>
+            <div class="gauge-card">${_radialGaugeSvg(cpu, "CPU Load", gaugeColor(cpu, "var(--m3-primary)"))}</div>
             <div class="gauge-card">${_radialGaugeSvg(mem, memSub || "Memory RAM", memClr)}</div>
           </div>`;
       } else if (mem !== null || cpu !== null) {
         const gHtml = mem !== null
           ? `${_radialGaugeSvg(mem, memSub || "Memory RAM", memClr)}<div class="mem-bar"><div class="mem-fill" style="width:${memPct}%;background:${memClr}"></div></div>`
-          : _radialGaugeSvg(cpu, "CPU Load", gaugeColor(cpu, "#0ea5e9"));
+          : _radialGaugeSvg(cpu, "CPU Load", gaugeColor(cpu, "var(--m3-primary)"));
         metricsHtml = `
           <div class="res-banner">
             <div class="gauge-card">${gHtml}</div>
@@ -2041,10 +2550,10 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         </div>
         ${metricsHtml}
         <div class="stat-grid">
-          <div class="stat-tile" data-action="jump-clients" data-filter="all"><div class="stat-num">${totalClients}</div><div class="stat-lbl">● Total Client</div></div>
-          <div class="stat-tile" data-action="jump-clients" data-filter="wired"><div class="stat-num">${wired}</div><div class="stat-lbl" style="color:#0ea5e9">● Kabel (LAN)</div></div>
-          <div class="stat-tile" data-action="jump-clients" data-filter="wireless"><div class="stat-num">${wireless}</div><div class="stat-lbl" style="color:#10b981">● WiFi</div></div>
-          <div class="stat-tile" data-action="jump-clients" data-filter="blocked"><div class="stat-num" style="color:${blocked > 0 ? "var(--eg-bad)" : "inherit"}">${blocked}</div><div class="stat-lbl">● Diblokir</div></div>
+          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="all"><div class="stat-num">${totalClients}</div><div class="stat-lbl">● Total Client</div></div>
+          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="wired"><div class="stat-num">${wired}</div><div class="stat-lbl" style="color:var(--m3-primary)">● Kabel (LAN)</div></div>
+          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="wireless"><div class="stat-num">${wireless}</div><div class="stat-lbl" style="color:var(--m3-ok)">● WiFi</div></div>
+          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="blocked"><div class="stat-num" style="color:${blocked > 0 ? "var(--m3-bad)" : "inherit"}">${blocked}</div><div class="stat-lbl">● Diblokir</div></div>
         </div>
       `;
     });
@@ -2075,7 +2584,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             ? `<span>• ${anyOn ? `<span class="vlan-wifi-dot"></span>` : ""}WiFi ${anyOn ? "On" : "Off"}</span>`
             : `<span>• Kabel</span>`;
           return `
-            <button class="vlan-card vlan-tone-${_esc(meta.tone)}" data-action="jump-vlan" data-vlan="${_esc(v.name)}">
+            <button class="vlan-card m3-ripple vlan-tone-${_esc(meta.tone)}" data-action="jump-vlan" data-vlan="${_esc(v.name)}">
               <div class="vlan-card-top">
                 <span class="vlan-card-name"><span class="vlan-ico">${_vlanSvgIcon(meta.tone)}</span><span>${_esc(v.name)}</span></span>
                 <span class="vlan-card-cnt">${Number(v.count || 0)}</span>
@@ -2096,10 +2605,10 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   _tileHtml(st, label, iconKind) {
     const on = this._isSwitchOn(st);
     return `
-      <button class="ctrl-tile ${on ? "on" : ""}" data-action="toggle-switch" data-entity="${_esc(st.entity_id)}">
+      <button class="ctrl-tile m3-ripple ${on ? "on" : ""}" data-action="toggle-switch" data-entity="${_esc(st.entity_id)}">
         <div class="ctrl-tile-top">
           <div class="ctrl-ico">${_ctrlIconSvg(iconKind)}</div>
-          <span class="tg-track"><span class="tg-thumb"></span></span>
+          ${_m3SwitchHtml()}
         </div>
         <div class="ctrl-tile-body">
           <div class="ctrl-name">${_esc(label)}</div>
@@ -2115,7 +2624,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const label = _cleanLabel(st, `SSID ${a.wlan_id || ""}`, true);
     const vlanTag = a.vlan ? `<span class="vlan-pill">VLAN ${_esc(a.vlan)}</span>` : "";
     return `
-      <button class="ssid-row ${on ? "on" : ""}" data-action="toggle-switch" data-entity="${_esc(st.entity_id)}">
+      <button class="ssid-row m3-ripple ${on ? "on" : ""}" data-action="toggle-switch" data-entity="${_esc(st.entity_id)}">
         <div class="ctrl-tile-left">
           <div class="ctrl-ico">${_ctrlIconSvg("wifi")}</div>
           <div class="ctrl-txt">
@@ -2123,7 +2632,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             <div class="ctrl-state">${on ? "Menyala" : "Dimatikan"}</div>
           </div>
         </div>
-        <span class="tg-track"><span class="tg-thumb"></span></span>
+        ${_m3SwitchHtml()}
       </button>
     `;
   }
@@ -2158,8 +2667,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     this._setSectionHtml("sec-quick-controls", "quickControls", fp, () => {
       const wanHtml = wanOptions.length > 1
-        ? `<div class="seg-row" style="margin-bottom:8px">${wanOptions.map((opt) => `
-            <button class="seg-btn ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
+        ? `<div class="seg-row" style="margin-bottom:10px">${wanOptions.map((opt) => `
+            <button class="seg-btn m3-ripple ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
               WAN: ${_esc(String(opt).toUpperCase())}
             </button>`).join("")}</div>`
         : "";
@@ -2167,7 +2676,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         ? `<div class="ctrl-grid">${sysControls.map((c) => this._tileHtml(c.st, c.label, c.icon)).join("")}</div>`
         : "";
       const ssidsHtml = data.ssids.length > 0
-        ? `<div class="section-title" style="margin-top:12px"><span>Jaringan WiFi (${data.ssids.length})</span></div>
+        ? `<div class="section-title" style="margin-top:14px"><span>Jaringan WiFi (${data.ssids.length})</span></div>
            <div class="ssid-list">${data.ssids.slice(0, 4).map((s) => this._ssidRowHtml(s)).join("")}</div>`
         : "";
 
@@ -2220,7 +2729,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             <span style="font-size:12px;font-weight:600">${_esc(label)}: <strong>${cur === 0 ? "Unlimited" : `${cur} kbps`}</strong></span>
             <div class="preset-row">
               ${presets.map(([val, lbl]) => `
-                <button class="preset-btn ${cur === val ? "active" : ""}" data-action="set-number" data-entity="${_esc(entity.entity_id)}" data-value="${val}">${lbl}</button>
+                <button class="preset-btn m3-ripple ${cur === val ? "active" : ""}" data-action="set-number" data-entity="${_esc(entity.entity_id)}" data-value="${val}">${lbl}</button>
               `).join("")}
             </div>
           </div>
@@ -2233,7 +2742,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             <div class="section-title"><span>Multi-WAN & Failover</span></div>
             <div class="seg-row">
               ${wanOptions.map((opt) => `
-                <button class="seg-btn ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
+                <button class="seg-btn m3-ripple ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
                   Primary: ${_esc(String(opt).toUpperCase())}
                 </button>`).join("")}
             </div>
@@ -2341,7 +2850,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
               ${topoDevs.map((d) => `
                 <div class="kv-row">
                   <span>${_esc(d.name || d.model)} (${_esc(d.ip || "-")})</span>
-                  <strong style="color:${d.online ? "var(--eg-ok)" : "var(--eg-bad)"}">${d.online ? "Online" : "Offline"}</strong>
+                  <strong style="color:${d.online ? "var(--m3-ok)" : "var(--m3-bad)"}">${d.online ? "Online" : "Offline"}</strong>
                 </div>
               `).join("")}
             </div>` : ""}
@@ -2361,19 +2870,19 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
           <div class="ctrl-group" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
             <div>
-              <div style="font-size:12.5px;font-weight:700">Diagnostik API eWeb Router</div>
-              <div style="font-size:11px;color:var(--eg-muted)">Periksa modul JSON yang aktif & kirim hasilnya ke Notifications HA.</div>
+              <div style="font-size:13px;font-weight:700">Diagnostik API eWeb Router</div>
+              <div style="font-size:11px;color:var(--m3-on-surface-variant)">Periksa modul JSON yang aktif & kirim hasilnya ke Notifications HA.</div>
             </div>
-            <button class="pill-btn" data-action="deep-probe">🔍 Deep API Probe</button>
+            <button class="pill-btn m3-ripple" data-action="deep-probe">🔍 Deep API Probe</button>
           </div>
 
           ${rebId || data._isPreview ? `
             <div class="ctrl-group danger-zone" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
               <div>
-                <div style="font-size:12.5px;font-weight:700">Pemeliharaan Router</div>
-                <div style="font-size:11px;color:var(--eg-muted)">Restart EG105G-V3 akan memutus koneksi jaringan sementara (±60 detik).</div>
+                <div style="font-size:13px;font-weight:700">Pemeliharaan Router</div>
+                <div style="font-size:11px;color:var(--m3-on-surface-variant)">Restart EG105G-V3 akan memutus koneksi jaringan sementara (±60 detik).</div>
               </div>
-              <button class="pill-btn danger-btn" data-action="reboot" data-entity="${_esc(rebId)}">⏻ Reboot Router</button>
+              <button class="pill-btn m3-ripple danger-btn" data-action="reboot" data-entity="${_esc(rebId)}">⏻ Reboot Router</button>
             </div>` : ""}
         </div>
       `;
@@ -2389,7 +2898,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     ];
     this._setSectionHtml("client-filters", "clientFilters", this._filter, () =>
       defs.map(([k, lbl]) => `
-        <button class="filter-pill ${this._filter === k ? "active" : ""}" data-action="filter-clients" data-filter="${k}">${lbl}</button>
+        <button class="filter-pill m3-ripple ${this._filter === k ? "active" : ""}" data-action="filter-clients" data-filter="${k}">${lbl}</button>
       `).join("")
     );
 
@@ -2402,9 +2911,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       this._setSectionHtml("client-vlan-filters", "clientVlanFilters", `${this._vlanFilter}|${JSON.stringify(vlansList.map((v) => [v.name, v.count]))}`, () => {
         if (vlansList.length === 0) return "";
         return [
-          `<button class="filter-pill ${this._vlanFilter === "all" ? "active" : ""}" data-action="filter-vlan" data-vlan="all">Semua VLAN</button>`,
+          `<button class="filter-pill m3-ripple ${this._vlanFilter === "all" ? "active" : ""}" data-action="filter-vlan" data-vlan="all">Semua VLAN</button>`,
           ...vlansList.map((v) => `
-            <button class="filter-pill ${this._vlanFilter === v.name ? "active" : ""}" data-action="filter-vlan" data-vlan="${_esc(v.name)}">
+            <button class="filter-pill m3-ripple ${this._vlanFilter === v.name ? "active" : ""}" data-action="filter-vlan" data-vlan="${_esc(v.name)}">
               ${_vlanMeta(v.name).icon} ${_esc(v.name)} (${Number(v.count || 0)})
             </button>
           `),
@@ -2509,7 +3018,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             ${isExpanded ? `
               <div class="client-detail">
                 <span>MAC: <strong>${_esc(c.mac)}</strong>${c.ssid ? ` • SSID: ${_esc(c.ssid)}` : ""}${c.connection ? ` • ${_esc(c.connection)}` : " • ARP Aktif"}</span>
-                <button class="pill-btn" data-action="copy-mac" data-mac="${_esc(c.mac)}">Salin MAC</button>
+                <button class="pill-btn m3-ripple" data-action="copy-mac" data-mac="${_esc(c.mac)}">Salin MAC</button>
               </div>
             ` : ""}
           </div>
@@ -2519,7 +3028,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
               <div>↑ ${_esc(_fmtRate(c.up_kbps))}</div>
             </div>
             <button
-              class="act-btn ${isBlocked ? "unblock" : ""}"
+              class="act-btn m3-ripple ${isBlocked ? "unblock" : ""}"
               data-action="${isBlocked ? "unblock-client" : "block-client"}"
               data-mac="${_esc(c.mac)}"
               data-name="${_esc(c.name || "")}"
@@ -2888,67 +3397,141 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     const devs = this._devices();
     this.shadowRoot.innerHTML = `
       <style>
-        .ed { display: flex; flex-direction: column; gap: 12px; font-family: system-ui, sans-serif; padding: 6px 0; }
-        .row { display: flex; flex-direction: column; gap: 4px; }
+        .ed {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, sans-serif);
+          padding: 8px 0;
+          color: var(--md-sys-color-on-surface, var(--primary-text-color, #e2e6ed));
+        }
+        .ed-card {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          padding: 14px;
+          border-radius: 20px;
+          background: var(--md-sys-color-surface-container-low, var(--secondary-background-color, rgba(148,163,184,0.08)));
+          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(148,163,184,0.2)));
+        }
+        .row { display: flex; flex-direction: column; gap: 5px; }
         .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-        label { font-size: 12px; font-weight: 600; color: var(--primary-text-color, #1f2937); }
+        label {
+          font-size: 11.5px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          color: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #94a3b8));
+        }
         input[type="text"], input[type="number"], select {
-          padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color, #cbd5e1);
-          background: var(--card-background-color, #fff); color: var(--primary-text-color, #1f2937); font-size: 13px;
+          padding: 10px 12px;
+          border-radius: 14px;
+          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, #cbd5e1));
+          background: var(--md-sys-color-surface-container-highest, var(--card-background-color, #fff));
+          color: var(--md-sys-color-on-surface, var(--primary-text-color, #1f2937));
+          font-family: inherit;
+          font-size: 13px;
+          font-weight: 600;
+          outline: none;
+          transition: border-color 0.16s ease;
+        }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus {
+          border-color: var(--md-sys-color-primary, var(--primary-color, #0ea5e9));
         }
         .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-        .chk { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+        .chk {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 9px 12px;
+          border-radius: 14px;
+          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(148,163,184,0.2)));
+          background: var(--md-sys-color-surface-container, rgba(148,163,184,0.06));
+          font-size: 12.5px;
+          font-weight: 600;
+          color: var(--md-sys-color-on-surface, var(--primary-text-color, #1f2937));
+          cursor: pointer;
+        }
+        .chk input[type="checkbox"] {
+          accent-color: var(--md-sys-color-primary, var(--primary-color, #0ea5e9));
+          width: 17px;
+          height: 17px;
+          cursor: pointer;
+        }
       </style>
       <div class="ed">
-        <div class="row">
-          <label for="ed-title">Judul Card (Opsional)</label>
-          <input id="ed-title" type="text" value="${_esc(c.title || "")}" placeholder="Otomatis dari model router" />
-        </div>
-        <div class="row">
-          <label for="ed-dev">Perangkat Router</label>
-          <select id="ed-dev">
-            <option value="">Otomatis (EG105G Pertama)</option>
-            ${devs.map((d) => `<option value="${_esc(d.id)}" ${c.device_id === d.id ? "selected" : ""}>${_esc(d.name)}</option>`).join("")}
-          </select>
-        </div>
-        <div class="grid-2">
+        <div class="ed-card">
           <div class="row">
-            <label for="ed-layout">Mode Tampilan</label>
-            <select id="ed-layout">
-              <option value="tabbed" ${c.layout !== "stacked" ? "selected" : ""}>Tabbed (4 Tab Rapi)</option>
-              <option value="stacked" ${c.layout === "stacked" ? "selected" : ""}>Stacked (Semua Terbuka)</option>
-            </select>
+            <label for="ed-title">Judul Card (Opsional)</label>
+            <input id="ed-title" type="text" value="${_esc(c.title || "")}" placeholder="Otomatis dari model router" />
           </div>
           <div class="row">
-            <label for="ed-tab">Tab Awal</label>
-            <select id="ed-tab">
-              <option value="overview" ${c.default_tab === "overview" ? "selected" : ""}>Overview</option>
-              <option value="clients" ${c.default_tab === "clients" ? "selected" : ""}>Clients</option>
-              <option value="controls" ${c.default_tab === "controls" ? "selected" : ""}>Kontrol</option>
-              <option value="network" ${c.default_tab === "network" ? "selected" : ""}>Jaringan</option>
+            <label for="ed-dev">Perangkat Router</label>
+            <select id="ed-dev">
+              <option value="">Otomatis (EG105G Pertama)</option>
+              ${devs.map((d) => `<option value="${_esc(d.id)}" ${c.device_id === d.id ? "selected" : ""}>${_esc(d.name)}</option>`).join("")}
             </select>
           </div>
+          <div class="grid-2">
+            <div class="row">
+              <label for="ed-layout">Mode Tampilan</label>
+              <select id="ed-layout">
+                <option value="tabbed" ${c.layout !== "stacked" ? "selected" : ""}>Tabbed (4 Tab Rapi)</option>
+                <option value="stacked" ${c.layout === "stacked" ? "selected" : ""}>Stacked (Semua Terbuka)</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="ed-tab">Tab Awal</label>
+              <select id="ed-tab">
+                <option value="overview" ${c.default_tab === "overview" ? "selected" : ""}>Overview</option>
+                <option value="clients" ${c.default_tab === "clients" ? "selected" : ""}>Clients</option>
+                <option value="controls" ${c.default_tab === "controls" ? "selected" : ""}>Kontrol</option>
+                <option value="network" ${c.default_tab === "network" ? "selected" : ""}>Jaringan</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="row">
+              <label for="ed-scheme">Skema Warna M3</label>
+              <select id="ed-scheme">
+                <option value="auto" ${(c.color_scheme || "auto") === "auto" ? "selected" : ""}>Auto (Ikuti Tema HA / M3)</option>
+                <option value="tonal_ocean" ${c.color_scheme === "tonal_ocean" ? "selected" : ""}>Tonal Ocean</option>
+                <option value="expressive_indigo" ${c.color_scheme === "expressive_indigo" ? "selected" : ""}>Expressive Indigo</option>
+                <option value="emerald_sage" ${c.color_scheme === "emerald_sage" ? "selected" : ""}>Emerald Sage</option>
+                <option value="vibrant_violet" ${c.color_scheme === "vibrant_violet" ? "selected" : ""}>Vibrant Violet</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="ed-motion">Gaya Animasi M3</label>
+              <select id="ed-motion">
+                <option value="expressive" ${(c.motion_scheme || "expressive") !== "standard" ? "selected" : ""}>Expressive (Spring Physics)</option>
+                <option value="standard" ${c.motion_scheme === "standard" ? "selected" : ""}>Standard (Halus)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <label for="ed-max">Maksimal Client Ditampilkan</label>
+            <input id="ed-max" type="number" min="1" max="80" value="${Number(c.max_clients || 12)}" />
+          </div>
         </div>
-        <div class="row">
-          <label for="ed-max">Maksimal Client Ditampilkan</label>
-          <input id="ed-max" type="number" min="1" max="80" value="${Number(c.max_clients || 12)}" />
-        </div>
-        <div class="checks">
-          ${[
-            ["animations", "Animasi & Glow"],
-            ["require_confirm", "Konfirmasi Semua Tombol"],
-            ["show_traffic", "Traffic WAN Live"],
-            ["show_ports", "Visual 5 Port RJ45"],
-            ["show_resources", "CPU, RAM & Uptime"],
-            ["show_controls", "Quick Controls"],
-            ["show_clients", "Daftar Client & Blokir"],
-            ["compact", "Mode Ringkas (Compact)"],
-          ].map(([k, lbl]) => `
-            <label class="chk">
-              <input type="checkbox" data-key="${k}" ${c[k] !== false ? (k === "compact" ? (c[k] ? "checked" : "") : "checked") : ""} />
-              <span>${lbl}</span>
-            </label>
-          `).join("")}
+        <div class="ed-card">
+          <div class="checks">
+            ${[
+              ["animations", "Animasi & Glow"],
+              ["require_confirm", "Konfirmasi Semua Tombol"],
+              ["show_traffic", "Traffic WAN Live"],
+              ["show_ports", "Visual 5 Port RJ45"],
+              ["show_resources", "CPU, RAM & Uptime"],
+              ["show_controls", "Quick Controls"],
+              ["show_clients", "Daftar Client & Blokir"],
+              ["compact", "Mode Ringkas (Compact)"],
+            ].map(([k, lbl]) => `
+              <label class="chk">
+                <span>${lbl}</span>
+                <input type="checkbox" data-key="${k}" ${c[k] !== false ? (k === "compact" ? (c[k] ? "checked" : "") : "checked") : ""} />
+              </label>
+            `).join("")}
+          </div>
         </div>
       </div>
     `;
@@ -2965,6 +3548,12 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     });
     root.getElementById("ed-tab").addEventListener("change", (e) => {
       this._emit({ ...this._config, default_tab: e.target.value });
+    });
+    root.getElementById("ed-scheme").addEventListener("change", (e) => {
+      this._emit({ ...this._config, color_scheme: e.target.value });
+    });
+    root.getElementById("ed-motion").addEventListener("change", (e) => {
+      this._emit({ ...this._config, motion_scheme: e.target.value });
     });
     root.getElementById("ed-max").addEventListener("change", (e) => {
       this._emit({ ...this._config, max_clients: Math.max(1, Number(e.target.value || 12)) });
@@ -2993,9 +3582,9 @@ if (typeof window !== "undefined") {
     window.customCards.push({
       type: CARD_TAG,
       name: "Ruijie Reyee EG105G Card",
-      description: "Network Command Center interaktif & bebas glitch untuk Ruijie Reyee EG105G-V3.",
+      description: "Network Command Center Material Design 3 Expressive untuk Ruijie Reyee EG105G-V3.",
       preview: true,
     });
   }
-  console.info(`%c RUIJIE-REYEE-EG105G-CARD %c v${CARD_VERSION} `, "color:#fff;background:#0ea5e9;font-weight:700", "color:#0ea5e9;background:#0f172a;font-weight:700");
+  console.info(`%c RUIJIE-REYEE-EG105G-CARD %c v${CARD_VERSION} `, "color:#00344c;background:#8ecff8;font-weight:700", "color:#8ecff8;background:#111418;font-weight:700");
 }

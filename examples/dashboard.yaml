@@ -8,6 +8,8 @@ views:
         title: Ruijie Reyee EG105G-V3
         layout: tabbed
         default_tab: overview
+        color_scheme: auto
+        motion_scheme: expressive
         animations: true
         show_traffic: true
         show_ports: true
