@@ -148,6 +148,7 @@ assert.ok(editor.shadowRoot.innerHTML.includes("Skema Warna M3"));
 assert.ok(editor.shadowRoot.innerHTML.includes("Gaya Animasi M3"));
 assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-scheme"'));
 assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-motion"'));
+assert.ok(editor.shadowRoot.innerHTML.includes('value="material_light"'));
 
 // 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
 const card = new RuijieReyeeEG105GCard();
@@ -262,7 +263,7 @@ assert.ok(sr.innerHTML.includes("--m3-spring-fast-spatial"));
 assert.ok(sr.innerHTML.includes("linear("));
 assert.ok(sr.innerHTML.includes("m3WaveShift"));
 assert.ok(sr.innerHTML.includes("m3Ripple"));
-assert.ok(sr.getElementById("sec-header").innerHTML.includes("router-scallop"));
+assert.ok(sr.getElementById("sec-header").innerHTML.includes("m3-shape-sunny"));
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon"));
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-wave"));
 assert.ok(sr.getElementById("sec-resources").innerHTML.includes("22%"));
@@ -280,7 +281,18 @@ assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("MyHome WiF
 assert.ok(!sr.getElementById("sec-quick-controls").innerHTML.includes("https://192.168.110.1"));
 assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-track"));
 assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-check"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-close"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-group-list"));
+assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-group-item"));
 assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-ripple"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("m3-group-list"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("m3-lin-track"));
+const renderedHtmlAll = ["sec-header", "sec-traffic", "sec-ports", "sec-resources", "sec-vlans", "sec-quick-controls", "sec-controls-full", "sec-network", "client-list"]
+  .map((id) => sr.getElementById(id).innerHTML)
+  .join("\n");
+for (const emoji of ["🌐", "🛡", "⚡", "🔌", "🔒", "💡", "📹", "👥", "⏱", "🔍", "📶", "⏸"]) {
+  assert.ok(!renderedHtmlAll.includes(emoji), `Unexpected raw emoji left in DOM: ${emoji}`);
+}
 assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Limit Download WiFi"));
 assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Isolate IoT Guest"));
 assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Firewall &amp; Keamanan"));
@@ -432,12 +444,14 @@ assert.equal(serviceCalls[3].domain, "ruijie_reyee_eg");
 assert.equal(serviceCalls[3].service, "deep_probe");
 assert.equal(serviceCalls[3].data.entry_id, "entry1");
 
-// Click VLAN IoT segment card -> jumps to Clients filtered to IoT, shows segment icon & expandable details
+// Click VLAN IoT segment card -> jumps to Clients filtered to IoT, shows Material vector icon & expandable details
 card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-vlan", vlan: "IoT" } }) } });
 assert.equal(card._vlanFilter, "IoT");
 const iotClientHtml = sr.getElementById("client-list").innerHTML;
-assert.ok(iotClientHtml.includes("💡 Smart Plug"));
-assert.ok(!iotClientHtml.includes("⏸ Smart Plug"));
+assert.ok(iotClientHtml.includes("Smart Plug"));
+assert.ok(iotClientHtml.includes("<svg"));
+assert.ok(!iotClientHtml.includes("💡"));
+assert.ok(!iotClientHtml.includes("⏸"));
 assert.ok(!iotClientHtml.includes("User Phone"));
 
 // Expand client row reveals Copy MAC button

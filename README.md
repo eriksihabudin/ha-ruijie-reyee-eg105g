@@ -1,7 +1,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.6.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.0.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -97,17 +97,15 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=1.6.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.0.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.6.0` — Material Design 3 Expressive)
-- **Material 3 Expressive & Material You (`--md-sys-color-*`):** Seluruh elemen UI kini mengadopsi **Material Design 3 Expressive** — mewarisi token warna dinamis tema *Material 3 / Material You Utilities* secara otomatis (`color_scheme: auto`), atau dapat memilih 4 palet kurasi M3E (`tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`) lewat Visual Editor maupun YAML.
-- **Spring Physics Motion (`expressive` / `standard`) & Pointer Ink Ripple:** Transisi berbasis pegas M3E (`linear()` spring curve dengan fallback halus) pada setiap perpindahan tab, *shape morphing* sudut elemen saat hover/dipilih, serta efek riak tinta interaktif saat disentuh/diklik.
-- **Hero Cookie-8 & Status Dinamis:** Ikon router berbentuk 8-lobe scalloped M3E (*Cookie-8*) yang bernafas halus saat Online, pill status tonal, pill Uptime (`⏱`), tombol salin IP Publik, dan tombol Refresh tonal (aman dari sentuhan tak sengaja — **Reboot** tetap di zona Pemeliharaan tab Jaringan).
-- **Wavy WAN Traffic Flow Track & Sparkline Card:** Track indikator bergelombang khas M3 Expressive yang mengalir dua arah + grafik sparkline Download & Upload tonal.
-- **M3 Connected Button Group Tabs & Switch Checkmark Asli:** Navigasi 4 tab bergaya *Connected Button Group* (`border-radius` berubah menjadi pill penuh saat aktif), kontrol cepat & WiFi memakai M3 Switch dengan ikon centang (`✓`) di dalam thumb, serta preset chip batas kecepatan WiFi.
-- **Modal Konfirmasi M3 Expressive (`require_confirm: true`):** Seluruh tombol & switch perintah router (matikan/nyalakan WiFi, Firewall, Flow Control, Forced Failover, Primary WAN, limit speed WiFi, Blokir/Buka client, Deep API Probe, Refresh, hingga Reboot) dilindungi dialog konfirmasi M3E sebelum dieksekusi.
-- **5-Port RJ45 Panel & Real-Time Port Inspector:** Strip 5 port dalam 1 baris sejajar dengan *shape-morph selection* saat diklik; menampilkan status link, mode WAN IP (`Static IP` / `Dynamic IP` / `PPPoE` badge `S`/`D`/`P`), `Interface Alias`, dan **Port Inspector** berisi **Interface Type** (`Access`/`Trunk`/`WAN`), **VLAN**, **Interface Alias**, salin IP, serta chip VLAN interaktif.
-- **Health Strip, Segmen VLAN, Clients & Jaringan:** Gauge M3 RAM/CPU & Uptime bebas `Unknown`, kartu segmen VLAN (klik langsung melompat ke filter client), pencarian client berbentuk pill bar + expand MAC & blokir/buka, serta detail topologi, port forwarding, Deep API Probe, dan zona Reboot di tab Jaringan.
+### Fitur Utama Card (`v2.0.0` — Ground-Up Material Design 3 Expressive)
+- **Zero-Emoji Material Symbols Rounded & Elevasi Tonal Tanpa Border Kaku:** Seluruh ikon UI kini memakai vektor Material Symbols Rounded (`100%` bebas emoji OS yang tidak konsisten), dibalut kartu permukaan tonal *borderless* khas **Material Design 3 Expressive (`m3.material.io`)**.
+- **Material You Dynamic Color Dark & Light (`--md-sys-color-*`):** Otomatis mengikuti palet dinamis **Material 3 Theme / Material You Utilities** Home Assistant (`color_scheme: auto`), atau memilih salah satu dari 5 skema kurasi M3E (**`tonal_ocean`**, **`expressive_indigo`**, **`emerald_sage`**, **`vibrant_violet`**, dan mode terang **`material_light`**).
+- **Editorial Hero Bento & Bahasa 35 Bentuk (Sunny-12 / Cookie-8 / Clover-4):** Header menonjolkan ikon router **Sunny-12** bernapas lembut, bagian traffic mengusung dua *Hero Bento Card* (`primary-container` & `tertiary-container`) + jalur **Wavy WAN Flow Track** & chip salin IP Publik, serta tiap segmen VLAN memiliki bentuk organik berbeda (*Clover-4* untuk IoT, *Cookie-8* untuk CCTV).
+- **Floating Pill Navigation Toolbar & Spring Physics (`linear()`):** Bar navigasi 4 tab melayang berbentuk pill penuh dengan tab aktif `primary` berpegas (`expressive` / `standard`), *shape morphing* sudut di setiap interaksi, dan efek **Pointer Ink Ripple**.
+- **Android 16 Grouped Lists & Switch Material Web Asli (`52×32px`):** Daftar Client, WiFi SSID, WAN Info, Topologi, Port Forwarding, dan Visual Editor tersusun ala *Grouped List* M3E (`22px` luar / `6px` dalam, jarak `3px`); seluruh switch kontrol memakai proporsi Material Web `<md-switch icons>` lengkap dengan ikon **`✓` (ON)** dan **`✕` (OFF)** di dalam thumb.
+- **Track-Gap Gauges, Segmented Linear Bars & Dialog Konfirmasi M3E:** Indikator Circular Progress M3E dengan celah & *stop dot*, progress linear bersegmen tebal (`8px`–`12px`), search bar pill penuh dengan Filter Chip berikon centang, **Port Inspector** real-time (`Interface Type`, `VLAN`, `Interface Alias`, mode WAN `S`/`D`/`P`), serta dialog konfirmasi M3E sebelum perintah router dijalankan (`require_confirm: true`).
 
 ### Opsi Konfigurasi YAML Card
 ```yaml
@@ -134,7 +132,7 @@ max_clients: 12
 | `device_id` | *otomatis* | ID perangkat EG105G (opsional jika hanya ada 1 router). |
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |
-| `color_scheme` | `auto` | `auto` (ikuti `--md-sys-color-*` tema HA/Material You), `tonal_ocean`, `expressive_indigo`, `emerald_sage`, atau `vibrant_violet`. |
+| `color_scheme` | `auto` | `auto` (ikuti `--md-sys-color-*` Material You/tema HA), `tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`, atau `material_light`. |
 | `motion_scheme` | `expressive` | `expressive` (animasi pegas M3E dengan bounce halus) atau `standard` (halus tanpa overshoot). |
 | `animations` | `true` | Aktifkan wavy flow, shape morph, ink ripple, dan transisi spring UI. |
 | `require_confirm` | `true` | Tampilkan dialog konfirmasi sebelum menjalankan perintah router dari tombol/switch mana pun. |
