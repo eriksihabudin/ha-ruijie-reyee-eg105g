@@ -966,6 +966,102 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertIn("***REDACTED***", notif)
         self.assertNotIn("super_secret_ro", notif)
 
+    async def test_cloud_cpu_fallback_only_populates_cpu_and_redacts_probe(self) -> None:
+        from homeassistant.components import persistent_notification as pn
+
+        class _CloudFakeResp:
+            def __init__(self, body: Any, status: int = 200) -> None:
+                self._body = body
+                self.status = status
+
+            async def __aenter__(self) -> _CloudFakeResp:
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def json(self, content_type: Any = None) -> Any:
+                return self._body
+
+        class _CloudFakeSession:
+            def __init__(self, raise_err: bool = False) -> None:
+                self.raise_err = raise_err
+                self.urls: list[str] = []
+
+            def post(self, url: str, **kwargs: Any) -> _CloudFakeResp:
+                self.urls.append(url)
+                if self.raise_err:
+                    raise TimeoutError("cloud unreachable")
+                return _CloudFakeResp({"code": 0, "data": {"access_token": "tok_cloud_secret"}})
+
+            def get(self, url: str, **kwargs: Any) -> _CloudFakeResp:
+                self.urls.append(url)
+                if self.raise_err:
+                    raise TimeoutError("cloud unreachable")
+                return _CloudFakeResp(
+                    {"code": 0, "data": {"cpuRate": 26.8, "memoryRate": 91.5}}
+                )
+
+        class _LocalNoCpuClient(_StubClient):
+            def __init__(self, session: Any = None) -> None:
+                super().__init__()
+                self.session = session
+
+            async def raw_cmd(self, method: str, module: str, data: Any = None, no_parse: bool = False) -> Any:
+                if method == "devSta.get" and module == "overview":
+                    return {"code": 0, "data": {"mem": "42%", "uptime": 3600}}
+                return await super().raw_cmd(method, module, data, no_parse)
+
+        hass = HomeAssistant()
+
+        # 1. Default (disabled): _cloud_client is None and zero cloud requests happen
+        sess_off = _CloudFakeSession()
+        entry_off = ConfigEntry(entry_id="eg_cloud_off", domain=DOMAIN, data={CONF_HOST: "192.168.110.1"}, options={})
+        coord_off = ReyeeEGCoordinator(hass, entry_off, _LocalNoCpuClient(sess_off))
+        self.assertIsNone(coord_off._cloud_client)
+        data_off = await coord_off._async_update_data()
+        self.assertIsNone(data_off["system_metrics"]["cpu_usage"])
+        self.assertEqual(data_off["system_metrics"]["memory_usage"], 42.0)
+        self.assertEqual(sess_off.urls, [])
+
+        # 2. Enabled: ONLY CPU is taken from Cloud; local RAM stays 42.0 (NOT overwritten by cloud memoryRate=91.5)
+        sess_on = _CloudFakeSession()
+        entry_on = ConfigEntry(
+            entry_id="eg_cloud_on",
+            domain=DOMAIN,
+            data={CONF_HOST: "192.168.110.1"},
+            options={
+                "enable_cloud_cpu": True,
+                "cloud_server": "https://cloud-as.ruijienetworks.com",
+                "cloud_app_id": "SECRET_APP_ID_X",
+                "cloud_app_secret": "SECRET_APP_KEY_Y",
+            },
+        )
+        coord_on = ReyeeEGCoordinator(hass, entry_on, _LocalNoCpuClient(sess_on))
+        data_on = await coord_on._async_update_data()
+        self.assertEqual(data_on["system_metrics"]["cpu_usage"], 26.8)
+        self.assertEqual(data_on["system_metrics"]["cpu_source"], "ruijie_cloud")
+        self.assertEqual(data_on["system_metrics"]["memory_usage"], 42.0)
+        self.assertEqual(data_on["system_metrics"]["uptime_seconds"], 3600)
+
+        # Deep probe appends Ruijie Cloud CPU Probe without exposing secrets/serial
+        pn.notifications.clear()
+        await coord_on.async_deep_probe(hass)
+        notif = pn.notifications[-1]["message"]
+        self.assertIn("☁️ Ruijie Cloud CPU Probe", notif)
+        cloud_section = notif.split("### ☁️ Ruijie Cloud CPU Probe", 1)[1]
+        self.assertNotIn("G1SN12345", cloud_section)
+        self.assertNotIn("SECRET_APP_ID_X", notif)
+        self.assertNotIn("SECRET_APP_KEY_Y", notif)
+        self.assertNotIn("tok_cloud_secret", notif)
+
+        # 3. Cloud timeout does not break local polling
+        sess_err = _CloudFakeSession(raise_err=True)
+        coord_err = ReyeeEGCoordinator(hass, entry_on, _LocalNoCpuClient(sess_err))
+        data_err = await coord_err._async_update_data()
+        self.assertIsNone(data_err["system_metrics"]["cpu_usage"])
+        self.assertEqual(data_err["system_metrics"]["memory_usage"], 42.0)
+
 
 if __name__ == "__main__":
     unittest.main()

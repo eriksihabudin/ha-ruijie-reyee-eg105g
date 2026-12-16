@@ -18,6 +18,11 @@ CONF_ENABLE_PORT_SENSORS = "enable_port_sensors"
 CONF_ENABLE_SNMP = "enable_snmp"
 CONF_SNMP_COMMUNITY = "snmp_community"
 CONF_SNMP_PORT = "snmp_port"
+CONF_ENABLE_CLOUD_CPU = "enable_cloud_cpu"
+CONF_CLOUD_SERVER = "cloud_server"
+CONF_CLOUD_APP_ID = "cloud_app_id"
+CONF_CLOUD_APP_SECRET = "cloud_app_secret"
+CONF_CLOUD_ACCESS_TOKEN = "cloud_access_token"
 
 DEFAULT_HOST = "192.168.110.1"
 DEFAULT_USERNAME = "admin"
@@ -29,6 +34,8 @@ DEFAULT_ENABLE_PORT_SENSORS = True
 DEFAULT_ENABLE_SNMP = False
 DEFAULT_SNMP_COMMUNITY = "public"
 DEFAULT_SNMP_PORT = 161
+DEFAULT_ENABLE_CLOUD_CPU = False
+DEFAULT_CLOUD_SERVER = "https://cloud-as.ruijienetworks.com"
 
 MIN_SCAN_INTERVAL = 10
 MAX_SCAN_INTERVAL = 300

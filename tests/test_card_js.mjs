@@ -764,6 +764,20 @@ assert.equal(roleCard.shadowRoot.getElementById("sec-confirm").innerHTML, "");
 assert.equal(roleCalls.length, 1);
 assert.equal(roleCalls[0].s, "toggle");
 
+// 8. CPU source badge renders "CPU • Cloud" when cpu.attributes.source === "ruijie_cloud"
+card.hass = {
+  ...mockHass,
+  states: {
+    ...mockHass.states,
+    "sensor.eg_cpu_usage": {
+      entity_id: "sensor.eg_cpu_usage",
+      state: "27.4",
+      attributes: { source: "ruijie_cloud" },
+    },
+  },
+};
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("CPU • Cloud"));
+
 roleCard.disconnectedCallback();
 card.disconnectedCallback();
 console.log("ALL CARD JS TESTS PASSED");

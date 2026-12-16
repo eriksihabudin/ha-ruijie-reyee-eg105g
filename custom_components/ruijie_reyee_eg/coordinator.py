@@ -12,6 +12,7 @@ from typing import Any
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
@@ -34,13 +35,21 @@ from .api import (
     build_ssid_toggle_payload,
     build_vpn_toggle_payload,
 )
+from .cloud_client import ReyeeCloudCpuClient
 from .const import (
+    CONF_CLOUD_ACCESS_TOKEN,
+    CONF_CLOUD_APP_ID,
+    CONF_CLOUD_APP_SECRET,
+    CONF_CLOUD_SERVER,
     CONF_CONSIDER_HOME,
+    CONF_ENABLE_CLOUD_CPU,
     CONF_ENABLE_SNMP,
     CONF_SCAN_INTERVAL,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_PORT,
+    DEFAULT_CLOUD_SERVER,
     DEFAULT_CONSIDER_HOME,
+    DEFAULT_ENABLE_CLOUD_CPU,
     DEFAULT_ENABLE_SNMP,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SNMP_COMMUNITY,
@@ -1477,6 +1486,18 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self.entry = entry
         self._poll_count = 0
+        self._cloud_client: ReyeeCloudCpuClient | None = None
+        if bool(entry.options.get(CONF_ENABLE_CLOUD_CPU, DEFAULT_ENABLE_CLOUD_CPU)):
+            cloud_session = async_get_clientsession(hass, verify_ssl=True) or getattr(
+                client, "session", None
+            )
+            self._cloud_client = ReyeeCloudCpuClient(
+                cloud_session,
+                base_url=entry.options.get(CONF_CLOUD_SERVER, DEFAULT_CLOUD_SERVER),
+                app_id=str(entry.options.get(CONF_CLOUD_APP_ID, "") or ""),
+                app_secret=str(entry.options.get(CONF_CLOUD_APP_SECRET, "") or ""),
+                access_token=str(entry.options.get(CONF_CLOUD_ACCESS_TOKEN, "") or ""),
+            )
         self._sys_metric_probe_done = False
         self._sys_metric_spec: tuple[str, str, Any, bool] | None = None
         self._cpu_probe_done = False
@@ -1840,6 +1861,9 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if ext and ext.get("cpu_usage") is not None:
                     system_metrics["cpu_usage"] = ext["cpu_usage"]
 
+        if system_metrics.get("cpu_usage") is not None:
+            system_metrics["cpu_source"] = "eweb"
+
         if self.entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP) and any(
             system_metrics.get(k) is None for k in ("cpu_usage", "memory_usage", "uptime_seconds")
         ):
@@ -1851,6 +1875,21 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for k in ("cpu_usage", "memory_usage", "uptime_seconds"):
                 if system_metrics.get(k) is None and snmp_metrics.get(k) is not None:
                     system_metrics[k] = snmp_metrics[k]
+                    if k == "cpu_usage":
+                        system_metrics["cpu_source"] = "snmp"
+
+        if (
+            self._cloud_client is not None
+            and system_metrics.get("cpu_usage") is None
+            and gw_sn
+        ):
+            try:
+                cloud_cpu = await self._cloud_client.async_fetch_cpu_usage(str(gw_sn))
+            except Exception:  # noqa: BLE001
+                cloud_cpu = None
+            if cloud_cpu is not None:
+                system_metrics["cpu_usage"] = cloud_cpu
+                system_metrics["cpu_source"] = "ruijie_cloud"
 
         raw_arp = await self._safe_get("arp")
         arp_list = raw_arp.get("arpList", []) if isinstance(raw_arp, dict) else []
@@ -2704,6 +2743,15 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             lines.append(
                 "\n### 📡 SNMPv2c Probe\n```json\n"
                 + json.dumps(snmp_res, ensure_ascii=False)[:2400]
+                + "\n```\n"
+            )
+
+        if self._cloud_client is not None:
+            gw_sn = (self.data or {}).get("sysinfo", {}).get("serial_num") or self.client.sn
+            cloud_res = await self._cloud_client.async_probe_cpu(gw_sn)
+            lines.append(
+                "\n### ☁️ Ruijie Cloud CPU Probe\n```json\n"
+                + json.dumps(_redact_sensitive(cloud_res), ensure_ascii=False)[:1500]
                 + "\n```\n"
             )
 

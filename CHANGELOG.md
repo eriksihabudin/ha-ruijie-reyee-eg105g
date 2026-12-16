@@ -4,6 +4,20 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.4.0 — Opsi Fallback Ruijie Cloud OpenAPI (Khusus CPU Usage) & Perbaikan Auto-Enable Sensor CPU
+
+### Fitur Baru — Ruijie Cloud OpenAPI CPU-Only Fallback (Opsional, Default Mati)
+- **Khusus CPU Usage (%), Lainnya 100% Tetap Lokal eWeb:** Menambahkan [cloud_client.py](custom_components/ruijie_reyee_eg/cloud_client.py) & opsi opsional di menu **Configure** untuk mengambil **hanya `cpu_usage` (%)** dari Ruijie Cloud OpenAPI (`current_performance`) ketika CPU tidak diekspos oleh eWeb lokal maupun SNMP. Memori/RAM, Uptime, traffic WAN, 5 port fisik, daftar client, segmen VLAN, topologi AP, WiFi SSID, firewall, serta kontrol router **tetap 100% local polling** — dan saat opsi ini dimatikan (**default `false`**), **0 request** dikirim ke Cloud.
+- **Autentikasi Lengkap & Hemat Request:** Mendukung pertukaran token **OAuth2 v2** (`/service/api/oauth20/client/access_token`), fallback login OpenAPI v1, maupun **Access Token** langsung, lengkap dengan cache token hingga mendekati kadaluarsa serta pembaruan otomatis jika token berakhir (`HTTP 401` / kode error token), sementara Serial Number (`sn`) router dideteksi otomatis dari eWeb lokal.
+- **Dukungan Server Regional & Menu Options:** Default server Asia-Pasifik/Indonesia (`https://cloud-as.ruijienetworks.com`) dengan pilihan bebas server regional (`cloud-eu`, `cloud-us`, `cloud`), plus validasi kredensial di `Configure` agar tidak aktif tanpa App ID + Secret atau Access Token.
+
+### Perbaikan & Peningkatan Keamanan
+- **Perbaikan Auto-Enable Entitas `System: CPU Usage` ([`__init__.py`](custom_components/ruijie_reyee_eg/__init__.py)):** Memperbaiki pencocokan `unique_id` registrasi entitas dari `*_cpu_usage` menjadi `*_metric_cpu_usage` sehingga entitas `System: CPU Usage` otomatis aktif baik saat **SNMP fallback** maupun **Cloud CPU fallback** dinyalakan.
+- **Redaksi Opsi Sensitif di Diagnostics ([`diagnostics.py`](custom_components/ruijie_reyee_eg/diagnostics.py)):** Kini `options` ikut disaring dengan `async_redact_data` (`cloud_app_id`, `cloud_app_secret`, `cloud_access_token`, `snmp_community`, `secret`, `token`), dan tombol **`Debug: Deep API Probe`** menyertakan bagian **`Ruijie Cloud CPU Probe`** yang bebas dari rahasia maupun serial number.
+- **Badge Sumber CPU di Card (`ruijie-reyee-eg105g-card` v2.4.0):** Menambahkan atribut `source` pada sensor CPU dan menampilkan pill status sumber (`CPU • Cloud`, `CPU • SNMP`, atau `Beban CPU`) secara jelas pada kartu *Sumber Daya Router*.
+
+---
+
 ## v2.3.1 — Perbaikan Layout Responsif Kolom Sempit (Anti-Potong & Anti-Overflow)
 
 ### Penyempurnaan UI & Proporsi Kolom (`ruijie-reyee-eg105g-card` v2.3.1)

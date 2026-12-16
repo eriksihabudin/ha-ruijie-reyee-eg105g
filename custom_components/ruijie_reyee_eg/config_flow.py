@@ -13,7 +13,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ReyeeAuthError, ReyeeConnectionError, ReyeeEGClient
 from .const import (
+    CONF_CLOUD_ACCESS_TOKEN,
+    CONF_CLOUD_APP_ID,
+    CONF_CLOUD_APP_SECRET,
+    CONF_CLOUD_SERVER,
     CONF_CONSIDER_HOME,
+    CONF_ENABLE_CLOUD_CPU,
     CONF_ENABLE_PORT_SENSORS,
     CONF_ENABLE_SNMP,
     CONF_ENABLE_TRACKERS,
@@ -24,7 +29,9 @@ from .const import (
     CONF_SNMP_PORT,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
+    DEFAULT_CLOUD_SERVER,
     DEFAULT_CONSIDER_HOME,
+    DEFAULT_ENABLE_CLOUD_CPU,
     DEFAULT_ENABLE_PORT_SENSORS,
     DEFAULT_ENABLE_SNMP,
     DEFAULT_ENABLE_TRACKERS,
@@ -208,44 +215,91 @@ class ReyeeEGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class ReyeeEGOptionsFlowHandler(config_entries.OptionsFlow):
-    """Handle options flow for polling and tracker settings."""
+    """Handle options flow for polling, trackers, SNMP, and Cloud CPU fallback."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Manage polling interval, device trackers, and port sensors."""
-        if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-
+        """Manage polling interval, trackers, port sensors, SNMP, and Cloud CPU fallback."""
+        errors: dict[str, str] = {}
         opts = self.config_entry.options
+        src: dict[str, Any] = dict(opts)
+
+        if user_input is not None:
+            cleaned = dict(user_input)
+            for str_key in (
+                CONF_SNMP_COMMUNITY,
+                CONF_CLOUD_SERVER,
+                CONF_CLOUD_APP_ID,
+                CONF_CLOUD_APP_SECRET,
+                CONF_CLOUD_ACCESS_TOKEN,
+            ):
+                if str_key in cleaned and isinstance(cleaned[str_key], str):
+                    cleaned[str_key] = cleaned[str_key].strip()
+
+            if CONF_CLOUD_SERVER in cleaned and not cleaned[CONF_CLOUD_SERVER]:
+                cleaned[CONF_CLOUD_SERVER] = DEFAULT_CLOUD_SERVER
+
+            if bool(cleaned.get(CONF_ENABLE_CLOUD_CPU, False)):
+                has_token = bool(cleaned.get(CONF_CLOUD_ACCESS_TOKEN))
+                has_app = bool(cleaned.get(CONF_CLOUD_APP_ID)) and bool(
+                    cleaned.get(CONF_CLOUD_APP_SECRET)
+                )
+                if not (has_token or has_app):
+                    errors["base"] = "cloud_credentials_required"
+                    src = {**opts, **cleaned}
+
+            if not errors:
+                return self.async_create_entry(title="", data=cleaned)
+
         schema = vol.Schema(
             {
                 vol.Required(
                     CONF_SCAN_INTERVAL,
-                    default=int(opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
+                    default=int(src.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
                 ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL)),
                 vol.Required(
                     CONF_ENABLE_TRACKERS,
-                    default=bool(opts.get(CONF_ENABLE_TRACKERS, DEFAULT_ENABLE_TRACKERS)),
+                    default=bool(src.get(CONF_ENABLE_TRACKERS, DEFAULT_ENABLE_TRACKERS)),
                 ): bool,
                 vol.Required(
                     CONF_CONSIDER_HOME,
-                    default=int(opts.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME)),
+                    default=int(src.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME)),
                 ): vol.All(vol.Coerce(int), vol.Range(min=MIN_CONSIDER_HOME, max=MAX_CONSIDER_HOME)),
                 vol.Required(
                     CONF_ENABLE_PORT_SENSORS,
-                    default=bool(opts.get(CONF_ENABLE_PORT_SENSORS, DEFAULT_ENABLE_PORT_SENSORS)),
+                    default=bool(src.get(CONF_ENABLE_PORT_SENSORS, DEFAULT_ENABLE_PORT_SENSORS)),
                 ): bool,
                 vol.Required(
                     CONF_ENABLE_SNMP,
-                    default=bool(opts.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP)),
+                    default=bool(src.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP)),
                 ): bool,
                 vol.Required(
                     CONF_SNMP_COMMUNITY,
-                    default=str(opts.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY)),
+                    default=str(src.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY)),
                 ): str,
                 vol.Required(
                     CONF_SNMP_PORT,
-                    default=int(opts.get(CONF_SNMP_PORT, DEFAULT_SNMP_PORT)),
+                    default=int(src.get(CONF_SNMP_PORT, DEFAULT_SNMP_PORT)),
                 ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+                vol.Required(
+                    CONF_ENABLE_CLOUD_CPU,
+                    default=bool(src.get(CONF_ENABLE_CLOUD_CPU, DEFAULT_ENABLE_CLOUD_CPU)),
+                ): bool,
+                vol.Optional(
+                    CONF_CLOUD_SERVER,
+                    default=str(src.get(CONF_CLOUD_SERVER, DEFAULT_CLOUD_SERVER) or DEFAULT_CLOUD_SERVER),
+                ): str,
+                vol.Optional(
+                    CONF_CLOUD_APP_ID,
+                    default=str(src.get(CONF_CLOUD_APP_ID, "") or ""),
+                ): str,
+                vol.Optional(
+                    CONF_CLOUD_APP_SECRET,
+                    default=str(src.get(CONF_CLOUD_APP_SECRET, "") or ""),
+                ): str,
+                vol.Optional(
+                    CONF_CLOUD_ACCESS_TOKEN,
+                    default=str(src.get(CONF_CLOUD_ACCESS_TOKEN, "") or ""),
+                ): str,
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

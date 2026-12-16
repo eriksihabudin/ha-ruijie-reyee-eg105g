@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.3.1)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.4.0)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.3.1";
+const CARD_VERSION = "2.4.0";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -2677,6 +2677,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     el.classList.remove("hidden");
 
     const cpuPct = data.cpu ? _num(data.cpu.state) : null;
+    const cpuSource = (data.cpu && data.cpu.attributes && data.cpu.attributes.source) || "";
+    const cpuPillLabel = cpuSource === "ruijie_cloud" ? "CPU • Cloud" : (cpuSource === "snmp" ? "CPU • SNMP" : "Beban CPU");
     const memPct = data.memory ? _num(data.memory.state) : null;
     const memAttrs = (data.memory && data.memory.attributes) || {};
     const memSub = (memAttrs.used_mb !== undefined && memAttrs.total_mb !== undefined)
@@ -2703,7 +2705,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`]);
     chips.push(["hub", `Reyee: ${devLoad.total}/${devLoad.capacity}`]);
 
-    const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
+    const fp = `${cpuPct}|${cpuSource}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
@@ -2717,8 +2719,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       const bentoHtml = cpuPct !== null
         ? `
           <div class="bento-hero-cpu">
-            ${_wavyCircularGaugeSvg(cpuPct, "CPU", "Beban CPU", cpuTone)}
-            <span class="cpu-core-pill">Beban CPU</span>
+            ${_wavyCircularGaugeSvg(cpuPct, "CPU", cpuPillLabel, cpuTone)}
+            <span class="cpu-core-pill">${_esc(cpuPillLabel)}</span>
           </div>
           <div class="bento-stack">
             <div class="bento-metric-card ${memCardCls}">
@@ -3815,7 +3817,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
       const snmpHintHtml = cpuMissing && memMissing ? `
         <div class="group-section">
-          <div class="hint-pill">${_uiIconSvg("info")}<span>CPU/RAM/Uptime belum tersedia via eWeb pada firmware ini. Aktifkan <strong>SNMPv2c fallback</strong> opsional di Configure bila diperlukan.</span></div>
+          <div class="hint-pill">${_uiIconSvg("info")}<span>CPU/RAM/Uptime belum tersedia via eWeb pada firmware ini. Aktifkan <strong>SNMPv2c atau Ruijie Cloud (CPU)</strong> opsional di Configure bila diperlukan.</span></div>
         </div>
       ` : "";
 

@@ -412,6 +412,113 @@ class TestEntitiesAndFlows(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(s2_by_uid["eg_org2_wan_role_wan"]._attr_entity_registry_enabled_default)
         self.assertEqual(_ename(s2_by_uid["eg_org2_wan_role_wan1"]), "WAN1 Line: Role")
 
+    async def test_cloud_cpu_option_entity_auto_enable_and_redaction(self) -> None:
+        import sys
+        import types
+
+        hass = HomeAssistant()
+        entry = ConfigEntry(
+            entry_id="eg_cloud",
+            domain=DOMAIN,
+            data={CONF_HOST: "192.168.110.1", CONF_USERNAME: "admin", CONF_PASSWORD: "secret"},
+            options={
+                "enable_cloud_cpu": True,
+                "cloud_server": "https://cloud-as.ruijienetworks.com",
+                "cloud_app_id": "app_123",
+                "cloud_app_secret": "sec_456",
+                "cloud_access_token": "tok_789",
+                "snmp_community": "priv_comm",
+            },
+        )
+        coord = ReyeeEGCoordinator(hass, entry, _StubClient())
+        coord.data = await coord._async_update_data()
+        coord.data["system_metrics"]["cpu_usage"] = 28.4
+        coord.data["system_metrics"]["cpu_source"] = "ruijie_cloud"
+        entry.runtime_data = coord
+
+        sensors_list: list[Any] = []
+        await sensor.async_setup_entry(hass, entry, lambda new: sensors_list.extend(new))
+        s_by_uid = {e._attr_unique_id: e for e in sensors_list}
+        cpu_sensor = s_by_uid["eg_cloud_metric_cpu_usage"]
+        self.assertTrue(cpu_sensor._attr_entity_registry_enabled_default)
+        self.assertEqual(cpu_sensor.native_value, 28.4)
+        self.assertEqual(cpu_sensor.extra_state_attributes["source"], "ruijie_cloud")
+
+        # Diagnostics redacts cloud & snmp secrets inside options
+        diag_out = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+        self.assertEqual(diag_out["options"]["cloud_app_id"], "**REDACTED**")
+        self.assertEqual(diag_out["options"]["cloud_app_secret"], "**REDACTED**")
+        self.assertEqual(diag_out["options"]["cloud_access_token"], "**REDACTED**")
+        self.assertEqual(diag_out["options"]["snmp_community"], "**REDACTED**")
+        self.assertTrue(diag_out["options"]["enable_cloud_cpu"])
+
+        # Options flow validation for Cloud CPU credentials
+        opt_flow = config_flow.ReyeeEGOptionsFlowHandler()
+        opt_flow.config_entry = ConfigEntry(entry_id="eg_cloud_opt", options={})
+        err_res = await opt_flow.async_step_init(
+            {"enable_cloud_cpu": True, "cloud_app_id": "", "cloud_app_secret": "", "cloud_access_token": ""}
+        )
+        self.assertEqual(err_res["type"], "form")
+        self.assertEqual(err_res["errors"]["base"], "cloud_credentials_required")
+
+        ok_res = await opt_flow.async_step_init(
+            {
+                "enable_cloud_cpu": True,
+                "cloud_server": "  ",
+                "cloud_app_id": "  id_clean  ",
+                "cloud_app_secret": " sec_clean ",
+                "cloud_access_token": "",
+            }
+        )
+        self.assertEqual(ok_res["type"], "create_entry")
+        self.assertEqual(ok_res["data"]["cloud_server"], "https://cloud-as.ruijienetworks.com")
+        self.assertEqual(ok_res["data"]["cloud_app_id"], "id_clean")
+        self.assertEqual(ok_res["data"]["cloud_app_secret"], "sec_clean")
+
+        # Auto-enable uses f"{entry.entry_id}_metric_cpu_usage"
+        class _FakeRegEntry:
+            def __init__(self, disabled_by: Any) -> None:
+                self.disabled_by = disabled_by
+
+        class _FakeEntityReg:
+            def __init__(self) -> None:
+                self.looked_up: list[tuple[str, str, str]] = []
+                self.updated: list[tuple[str, Any]] = []
+
+            def async_get_entity_id(self, platform: str, domain: str, unique_id: str) -> str | None:
+                self.looked_up.append((platform, domain, unique_id))
+                if unique_id == "eg_auto_metric_cpu_usage":
+                    return "sensor.rg_eg105g_v3_system_cpu_usage"
+                return None
+
+            def async_get(self, entity_id: str) -> _FakeRegEntry:
+                return _FakeRegEntry("integration")
+
+            def async_update_entity(self, entity_id: str, **kwargs: Any) -> None:
+                self.updated.append((entity_id, kwargs.get("disabled_by")))
+
+        fake_reg = _FakeEntityReg()
+        fake_er = types.ModuleType("homeassistant.helpers.entity_registry")
+        fake_er.async_get = lambda h: fake_reg
+        fake_er.RegistryEntryDisabler = type("RegistryEntryDisabler", (), {"INTEGRATION": "integration"})
+
+        auto_entry = ConfigEntry(
+            entry_id="eg_auto",
+            domain=DOMAIN,
+            data={CONF_HOST: "192.168.110.1", CONF_USERNAME: "admin", CONF_PASSWORD: "secret"},
+            options={"enable_cloud_cpu": True, "cloud_access_token": "tok"},
+        )
+        helpers_mod = sys.modules["homeassistant.helpers"]
+        with (
+            patch.dict(sys.modules, {"homeassistant.helpers.entity_registry": fake_er}),
+            patch.object(helpers_mod, "entity_registry", fake_er, create=True),
+            patch("custom_components.ruijie_reyee_eg.ReyeeEGClient", return_value=_StubClient()),
+        ):
+            ok = await async_setup_entry(hass, auto_entry)
+        self.assertTrue(ok)
+        self.assertIn(("sensor", DOMAIN, "eg_auto_metric_cpu_usage"), fake_reg.looked_up)
+        self.assertEqual(fake_reg.updated, [("sensor.rg_eg105g_v3_system_cpu_usage", None)])
+
 
 if __name__ == "__main__":
     unittest.main()
