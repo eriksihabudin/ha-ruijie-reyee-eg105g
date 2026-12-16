@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.2)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.3)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.2.2";
+const CARD_VERSION = "2.2.3";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -2520,13 +2520,11 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const activeWanAttr = (data.activeWan && data.activeWan.attributes) || {};
     const activeWanName = ((data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan").toUpperCase();
     const wanProto = activeWanAttr.wan_ip_mode || (activeWanAttr.protocol ? String(activeWanAttr.protocol).toUpperCase() : "");
-    const anyIsolated = vlans.some((v) => v.isolated) || (data.firewallRules || []).some((r) => this._isSwitchOn(r));
     const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
 
     const chips = [];
     chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`]);
     if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`]);
-    if (anyIsolated) chips.push(["shield", "Isolasi VLAN: Aktif"]);
     if (topoDevs.length > 0) chips.push(["hub", `Reyee Hilir: ${topoDevs.length}`]);
 
     const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${upPorts}|${ports.length}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
