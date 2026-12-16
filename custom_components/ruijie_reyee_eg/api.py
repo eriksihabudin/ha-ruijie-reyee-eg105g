@@ -313,9 +313,41 @@ class ReyeeEGClient:
         self.verify_ssl = verify_ssl
         self.sid: str | None = None
         self.sn: str | None = None
+        self.stok: str | None = None
+        self.login_redirect: str | None = None
+        self._auth_cookies: dict[str, str] = {}
         self._base_url: str | None = None
         self._req_id = 0
         self._login_lock = asyncio.Lock()
+
+    def _capture_response_cookies(self, resp: Any) -> None:
+        """Capture Set-Cookie headers / cookies so HTTPS LuCI pages work without CookieJar."""
+        headers = getattr(resp, "headers", None)
+        raw_headers: list[str] = []
+        if headers is not None:
+            getall = getattr(headers, "getall", None)
+            if callable(getall):
+                for h_name in ("Set-Cookie", "set-cookie"):
+                    raw_headers.extend(str(v) for v in (getall(h_name, []) or []))
+            elif callable(getattr(headers, "get", None)):
+                for h_name in ("Set-Cookie", "set-cookie"):
+                    val = headers.get(h_name)
+                    if val:
+                        raw_headers.append(str(val))
+        for raw_sc in raw_headers:
+            first = raw_sc.split(";", 1)[0].strip()
+            if "=" in first:
+                ck, cv = first.split("=", 1)
+                ck = ck.strip()
+                cv = cv.strip()
+                if ck and cv:
+                    self._auth_cookies[ck] = cv
+        cookies_obj = getattr(resp, "cookies", None)
+        if isinstance(cookies_obj, dict):
+            for ck, morsel in cookies_obj.items():
+                cv = getattr(morsel, "value", morsel)
+                if ck and cv:
+                    self._auth_cookies[str(ck).strip()] = str(cv).strip()
 
     @property
     def host(self) -> str:
@@ -400,6 +432,12 @@ class ReyeeEGClient:
                             ssl=self._ssl_arg(),
                         ) as resp:
                             last_body = await resp.json(content_type=None)
+                            if (
+                                isinstance(last_body, dict)
+                                and isinstance(last_body.get("data"), dict)
+                                and last_body["data"].get("sid")
+                            ):
+                                self._capture_response_cookies(resp)
                 except (TimeoutError, asyncio.TimeoutError) as err:
                     raise ReyeeConnectionError(f"Timeout contacting {self.host}") from err
                 except Exception as err:  # noqa: BLE001
@@ -410,6 +448,10 @@ class ReyeeEGClient:
                     if isinstance(data, dict) and data.get("sid"):
                         self.sid = str(data["sid"])
                         self.sn = data.get("sn")
+                        self.stok = str(data.get("stok") or data.get("token") or "") or None
+                        self.login_redirect = (
+                            str(data.get("url") or data.get("redirect") or "") or None
+                        )
                         _LOGGER.debug("Reyee login OK host=%s sn=%s", self.host, self.sn)
                         return self.sid
 
@@ -495,8 +537,15 @@ class ReyeeEGClient:
         base = self._base_url or await self._resolve_base_url()
         base_parts = urlsplit(base)
         deadline = time.monotonic() + 18.0
+        cmap: dict[str, str] = {}
+        if self.sid:
+            for ck in ("auth", "sysauth", "sysauth_https", "sysauth_http", "sid"):
+                cmap[ck] = self.sid
+        cmap.update({k: v for k, v in self._auth_cookies.items() if k and v})
         cookie_hdrs = (
-            {"Cookie": f"auth={self.sid}; sysauth={self.sid}"} if self.sid else None
+            {"Cookie": "; ".join(f"{k}={v}" for k, v in cmap.items())}
+            if cmap
+            else None
         )
 
         def _open_get(target_url: str) -> Any:
@@ -548,21 +597,52 @@ class ReyeeEGClient:
         inline_script_re = re.compile(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", re.I)
         static_theme_re = re.compile(r"/luci-static/([a-zA-Z0-9_-]+)/", re.I)
         post_login_route_re = re.compile(
-            r"""(?:url\s*=\s*["']?|location(?:\.href)?\s*=\s*["']|location\.(?:replace|assign)\(\s*["']|["'])(/(?:cgi-bin/luci/(?!api/)[a-zA-Z0-9_./-]+|luci-static/[a-zA-Z0-9_./-]+\.html|[a-zA-Z0-9_./-]+\.html))""",
+            r"""(?:url\s*=\s*["']?|location(?:\.href)?\s*=\s*["']|location\.(?:replace|assign)\(\s*["']|["'])(/(?:cgi-bin/luci/(?!api/)[a-zA-Z0-9_.;=/-]+|luci-static/[a-zA-Z0-9_./-]+\.html|[a-zA-Z0-9_./-]+\.html))""",
             re.I,
         )
+        stok_path_re = re.compile(r"(;stok=)([^/?#\"']+)", re.I)
+
+        def _scrub_url_path(raw_path: str) -> str:
+            s = stok_path_re.sub(r"\1***", str(raw_path or ""))
+            for secret_tok in (self.sid, self.stok):
+                if secret_tok and len(secret_tok) >= 4:
+                    s = s.replace(secret_tok, "***")
+            return s
 
         if self.sid:
-            primary_entries = [
-                f"{base}/cgi-bin/luci/?auth={self.sid}",
-                f"{base}/cgi-bin/luci/web?auth={self.sid}",
-                f"{base}/cgi-bin/luci/eweb?auth={self.sid}",
-                f"{base}/cgi-bin/luci/index?auth={self.sid}",
-                f"{base}/cgi-bin/luci/main?auth={self.sid}",
-                f"{base}/cgi-bin/luci/home?auth={self.sid}",
-                f"{base}/cgi-bin/luci/",
-                f"{base}/",
-            ]
+            primary_entries: list[str] = []
+            if self.login_redirect:
+                primary_entries.append(urljoin(f"{base}/", self.login_redirect.lstrip("/")))
+            primary_entries.extend(
+                [
+                    f"{base}/cgi-bin/luci/?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/admin/?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/admin/eweb?auth={self.sid}",
+                ]
+            )
+            tokens: list[str] = []
+            for tok in (self.stok, self.sid):
+                if tok and tok not in tokens:
+                    tokens.append(tok)
+            for tok in tokens:
+                primary_entries.extend(
+                    [
+                        f"{base}/cgi-bin/luci/;stok={tok}/",
+                        f"{base}/cgi-bin/luci/;stok={tok}/admin/",
+                        f"{base}/cgi-bin/luci/;stok={tok}/eweb",
+                    ]
+                )
+            primary_entries.extend(
+                [
+                    f"{base}/cgi-bin/luci/web?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/eweb?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/index?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/main?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/home?auth={self.sid}",
+                    f"{base}/cgi-bin/luci/",
+                    f"{base}/",
+                ]
+            )
         else:
             primary_entries = [
                 f"{base}/cgi-bin/luci/",
@@ -601,6 +681,7 @@ class ReyeeEGClient:
                     if theme and theme not in seen_themes:
                         seen_themes.add(theme)
                         _queue_dynamic(f"{base}/luci-static/{theme}/index.html")
+                        _queue_dynamic(f"{base}/luci-static/{theme}/dist/index.html")
                         _queue_dynamic(f"{base}/luci-static/{theme}/")
 
             for raw_route in post_login_route_re.findall(html_text):
@@ -612,13 +693,18 @@ class ReyeeEGClient:
                     continue
                 if "error.html" in low_route or "logout" in low_route:
                     continue
-                discovered_routes.add(route_path)
-                if len(queued_route_paths) < 6 and route_path not in queued_route_paths:
+                discovered_routes.add(_scrub_url_path(route_path))
+                if len(queued_route_paths) < 8 and route_path not in queued_route_paths:
                     queued_route_paths.add(route_path)
-                    q_url = urljoin(f"{base}/", route_path.lstrip("/"))
-                    if route_path.startswith("/cgi-bin/luci/") and self.sid and "?" not in q_url:
-                        q_url = f"{q_url}?auth={self.sid}"
-                    _queue_dynamic(q_url)
+                    tok = self.stok or self.sid
+                    if route_path.endswith("stok=") and tok:
+                        _queue_dynamic(f"{base}{route_path}{tok}/")
+                        _queue_dynamic(f"{base}{route_path}{tok}/admin/")
+                    else:
+                        q_url = urljoin(f"{base}/", route_path.lstrip("/"))
+                        if route_path.startswith("/cgi-bin/luci/") and self.sid and "?" not in q_url:
+                            q_url = f"{q_url}?auth={self.sid}"
+                        _queue_dynamic(q_url)
 
         def _collect_scripts(html_text: str, page_url: str) -> list[str]:
             found: list[str] = []
@@ -646,7 +732,7 @@ class ReyeeEGClient:
                 return
             visited_pages.add(final_url)
             found = _collect_scripts(html, final_url) if html else []
-            safe_path = urlsplit(final_url).path or "/"
+            safe_path = _scrub_url_path(urlsplit(final_url).path or "/")
             entry_pages.append(
                 {
                     "url": safe_path,
@@ -683,7 +769,7 @@ class ReyeeEGClient:
                     r_found = _collect_scripts(html2, r_final) if html2 else []
                     entry_pages.append(
                         {
-                            "url": urlsplit(r_final).path or "/",
+                            "url": _scrub_url_path(urlsplit(r_final).path or "/"),
                             "status": r_status,
                             "len": len(html2),
                             "scripts": len(r_found),
@@ -765,13 +851,16 @@ class ReyeeEGClient:
                 dyn_visits += 1
                 await _visit_entry(dyn_url)
 
-        ro_kw = re.compile(r"(?:cpu|load|perf|stat|sys|device|overview|home|mem)", re.I)
+        ro_kw = re.compile(
+            r"(?:cpu|load|perf|stat|sys|device|overview|home|mem|port|vlan|switch|lan|iface|interface|alias|pvid|trunk)",
+            re.I,
+        )
         mod_kw = re.compile(
-            r"(?:cpu|load|perf|stat|mem|sys|overview|ap_list|dev_list|monitor|info|dev|home|dash|res|flow|session|conntrack|temp|board|hw|run|util|rate|diag|alarm|enet)",
+            r"(?:cpu|load|perf|stat|mem|sys|overview|ap_list|dev_list|monitor|info|dev|home|dash|res|flow|session|conntrack|temp|board|hw|run|util|rate|diag|alarm|enet|port|vlan|switch|lan|iface|interface|alias|pvid|trunk|group)",
             re.I,
         )
         chunk_kw = re.compile(
-            r"(?:overview|home|monitor|dash|status|sys|cpu|device|dev|api|common|admin|alone|index|main)",
+            r"(?:overview|home|monitor|dash|status|sys|cpu|device|dev|api|common|admin|alone|index|main|port|vlan|switch|network|lan|iface|setting|config)",
             re.I,
         )
         ctrl_re = re.compile(r"""(?:cgi-bin/luci/)?api/([a-zA-Z0-9_]+)""", re.I)
@@ -785,10 +874,24 @@ class ReyeeEGClient:
         )
         ctrl_method_re3 = re.compile(r"""["']api/([a-zA-Z0-9_]+)/([a-zA-Z0-9_]+)["']""")
         mod_re1 = re.compile(r"""module["']?\s*[:=]\s*["']([a-zA-Z0-9_]+)["']""", re.I)
-        mod_re2 = re.compile(r"""devSta\.get["']?\s*[,:]\s*["']([a-zA-Z0-9_]+)["']""", re.I)
-        mod_re3 = re.compile(r"""["']([a-zA-Z0-9_]+)["']\s*,\s*["']devSta\.get["']""", re.I)
+        mod_re2 = re.compile(
+            r"""(?:devSta|devConfig|acConfig)\.get["']?\s*[,:]\s*["']([a-zA-Z0-9_]+)["']""",
+            re.I,
+        )
+        mod_re3 = re.compile(
+            r"""["']([a-zA-Z0-9_]+)["']\s*,\s*["'](?:devSta|devConfig|acConfig)\.get["']""",
+            re.I,
+        )
         snip_re = re.compile(
             r"""(?:cpuutil|cpu_usage|cpuUsage|cpuRate|cpu_rate|getCpu|cpuLoad|cpu_load|cpu_info|cpuInfo|cpu_use|cpuUse|cpu_percent|cpuPercent|cpuPct|cpu_ratio|cpu_stat|getDeviceInfo|mem_free_total|mem_used|loadavg|sysload)""",
+            re.I,
+        )
+        port_snip_re = re.compile(
+            r"""(?:port_vlan|vlan_port|portVlan|vlanPort|switch_vlan|switchVlan|port_base|portBase|permitVlan|permit_vlan|interfaceAlias|portAlias|pvid|untagPort|tagPort)""",
+            re.I,
+        )
+        login_flow_re = re.compile(
+            r"""(?:api/auth|window\.location|location\.|;stok=|sysauth|luci-static)""",
             re.I,
         )
         secret_scrub_re = re.compile(
@@ -818,6 +921,14 @@ class ReyeeEGClient:
             "dev",
             "perf",
             "stat",
+            "network",
+            "port",
+            "vlan",
+            "switch",
+            "lan",
+            "wan",
+            "eweb",
+            "interface",
         }
 
         scanned_files: list[str] = []
@@ -826,11 +937,18 @@ class ReyeeEGClient:
         luci_calls: set[tuple[str, str]] = set()
         cmd_modules: set[str] = set()
         snippets: list[str] = []
+        port_snippets: list[str] = []
+        login_flow_snippets: list[str] = []
 
         def _scrub_text(raw_s: str) -> str:
             cleaned = aes_scrub_re.sub("GibberishAES.enc(***)", raw_s)
             cleaned = hex32_scrub_re.sub('"***"', cleaned)
-            return secret_scrub_re.sub(r"\1***", cleaned)
+            cleaned = secret_scrub_re.sub(r"\1***", cleaned)
+            cleaned = stok_path_re.sub(r"\1***", cleaned)
+            for secret_tok in (self.sid, self.stok):
+                if secret_tok and len(secret_tok) >= 4:
+                    cleaned = cleaned.replace(secret_tok, "***")
+            return cleaned
 
         def _extract_clues(txt: str) -> None:
             for ctrl in ctrl_re.findall(txt):
@@ -872,6 +990,16 @@ class ReyeeEGClient:
                     if frag and frag not in snippets:
                         snippets.append(frag)
                         if len(snippets) >= 16:
+                            break
+
+            if len(port_snippets) < 10:
+                for m in port_snip_re.finditer(txt):
+                    w_start = max(0, m.start() - 60)
+                    w_end = min(len(txt), m.end() + 110)
+                    frag = _scrub_text(" ".join(txt[w_start:w_end].split()))[:180]
+                    if frag and frag not in port_snippets:
+                        port_snippets.append(frag)
+                        if len(port_snippets) >= 10:
                             break
 
         for inline_txt in inline_texts:
@@ -936,6 +1064,19 @@ class ReyeeEGClient:
                 break
             await _scan_js_url(js_url, discover_chunks=True)
 
+        if not luci_calls and not cmd_modules and inline_texts:
+            for inline_txt in inline_texts:
+                for m in login_flow_re.finditer(inline_txt):
+                    w_start = max(0, m.start() - 80)
+                    w_end = min(len(inline_txt), m.end() + 100)
+                    frag = _scrub_text(" ".join(inline_txt[w_start:w_end].split()))[:180]
+                    if frag and frag not in login_flow_snippets:
+                        login_flow_snippets.append(frag)
+                        if len(login_flow_snippets) >= 6:
+                            break
+                if len(login_flow_snippets) >= 6:
+                    break
+
         out: dict[str, Any] = {
             "entry_pages": entry_pages,
             "discovered_routes": sorted(discovered_routes)[:20],
@@ -944,7 +1085,10 @@ class ReyeeEGClient:
             "luci_calls": [list(p) for p in sorted(luci_calls)],
             "cmd_modules": sorted(cmd_modules)[:50],
             "cpu_snippets": snippets,
+            "port_snippets": port_snippets,
         }
+        if login_flow_snippets:
+            out["login_flow_snippets"] = login_flow_snippets
         if not scanned_files and first_html:
             out["html_preview"] = _scrub_text(" ".join(first_html.split()))[:280]
         return out

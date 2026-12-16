@@ -151,6 +151,43 @@ assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-motion"'));
 assert.ok(editor.shadowRoot.innerHTML.includes('value="olive_sage"'));
 assert.ok(editor.shadowRoot.innerHTML.includes('value="material_light"'));
 
+// 2b. Visual editor stability: hass updates and config echoes never destroy inputs or steal focus mid-typing
+const editorConfigEvents = [];
+editor.addEventListener("config-changed", (ev) => editorConfigEvents.push(ev.detail.config));
+const titleEl = editor.shadowRoot.getElementById("ed-title");
+const maxEl = editor.shadowRoot.getElementById("ed-max");
+assert.ok(titleEl && maxEl);
+editor.hass = {
+  devices: {
+    dev1: { id: "dev1", identifiers: [["ruijie_reyee_eg", "entry1"]], name: "RG-EG105G-V3" },
+  },
+};
+assert.equal(editor.shadowRoot.getElementById("ed-title"), titleEl);
+
+editor.shadowRoot.activeElement = titleEl;
+titleEl.value = "Router Kantor";
+titleEl.dispatchEvent({ type: "input", target: titleEl });
+assert.equal(editorConfigEvents.at(-1).title, "Router Kantor");
+
+// Simulated HA feedback loop: setConfig + hass update while input stays focused
+editor.setConfig({ ...editorConfigEvents.at(-1), title: "Should Not Clobber Focused" });
+editor.hass = {
+  devices: {
+    dev1: { id: "dev1", identifiers: [["ruijie_reyee_eg", "entry1"]], name: "RG-EG105G-V3" },
+    dev2: { id: "dev2", identifiers: [["ruijie_reyee_eg", "entry2"]], name: "RG-EG105G-Backup" },
+  },
+};
+assert.equal(editor.shadowRoot.getElementById("ed-title"), titleEl);
+assert.equal(titleEl.value, "Router Kantor");
+
+let stoppedKeyC = 0;
+titleEl.dispatchEvent({ type: "keydown", key: "c", stopPropagation: () => { stoppedKeyC += 1; } });
+assert.equal(stoppedKeyC, 1);
+
+let stoppedEsc = 0;
+titleEl.dispatchEvent({ type: "keydown", key: "Escape", stopPropagation: () => { stoppedEsc += 1; } });
+assert.equal(stoppedEsc, 0);
+
 // 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
 const card = new RuijieReyeeEG105GCard();
 card.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });

@@ -11,7 +11,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.1.0";
+const CARD_VERSION = "2.1.1";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -1194,7 +1194,7 @@ const CARD_CSS = `
   .faceplate {
     display: grid;
     grid-template-columns: repeat(var(--port-count, 5), minmax(0, 1fr));
-    gap: 7px;
+    gap: 6px;
   }
   .faceplate.scroll {
     grid-template-columns: repeat(var(--port-count, 5), minmax(54px, 1fr));
@@ -1206,7 +1206,7 @@ const CARD_CSS = `
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding: 10px 4px 10px;
+    padding: 10px 2px 10px;
     min-width: 0;
     overflow: hidden;
     border-radius: 18px;
@@ -1226,9 +1226,9 @@ const CARD_CSS = `
     color: var(--m3-on-primary-container) !important;
     box-shadow: inset 0 0 0 1.5px var(--m3-primary), 0 4px 12px rgba(0, 0, 0, 0.14);
   }
-  .port-top { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 700; white-space: nowrap; width: 100%; max-width: 100%; }
+  .port-top { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 9.5px; letter-spacing: -0.02em; font-weight: 700; white-space: nowrap; width: 100%; max-width: 100%; }
   .port-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .port-led { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .port-led { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
   .port-led.blink { animation: egLedBreath 2.6s ease-in-out infinite; }
   .rj45-svg { width: 30px; height: 25px; }
   .port-speed-row { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
@@ -1413,10 +1413,10 @@ const CARD_CSS = `
 
   /* 6. Expressive VLAN Segment Bento (Distinct M3 Shapes) */
   .res-banner { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-  .res-banner .gauge-card { flex: 1.2; min-width: 185px; flex-direction: column; align-items: stretch; gap: 10px; }
+  .res-banner .gauge-card { flex: 1.2; min-width: 155px; flex-direction: column; align-items: stretch; gap: 10px; }
   .uptime-card {
     flex: 1;
-    min-width: 145px;
+    min-width: 120px;
     background: color-mix(in srgb, var(--m3-secondary-container) 62%, var(--m3-surface-container));
     color: var(--m3-on-secondary-container);
     border-radius: 26px;
@@ -3652,22 +3652,38 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   }
 }
 
+const _EDITOR_CHECKS = [
+  ["animations", "Animasi Pegas & Ink Ripple"],
+  ["require_confirm", "Konfirmasi Semua Tombol"],
+  ["show_traffic", "Traffic WAN Hero & Wavy Flow"],
+  ["show_ports", "Visual 5 Port RJ45"],
+  ["show_resources", "CPU, RAM & Uptime"],
+  ["show_controls", "Quick Controls"],
+  ["show_clients", "Daftar Client & Blokir"],
+  ["compact", "Mode Ringkas (Compact)"],
+];
+
 class RuijieReyeeEG105GCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._config = { ...DEFAULT_CONFIG };
     this._hass = null;
+    this._shellBuilt = false;
+    this._devFp = "";
   }
 
   setConfig(config) {
     this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
-    this._render();
+    this._ensureShell();
+    this._syncDeviceOptions();
+    this._syncValues();
   }
 
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    if (!this._shellBuilt) return;
+    this._syncDeviceOptions();
   }
 
   _emit(updated) {
@@ -3692,9 +3708,8 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     return list;
   }
 
-  _render() {
-    const c = this._config;
-    const devs = this._devices();
+  _ensureShell() {
+    if (this._shellBuilt) return;
     this.shadowRoot.innerHTML = `
       <style>
         .ed {
@@ -3714,7 +3729,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
           background: var(--md-sys-color-surface-container-low, var(--ha-card-background, var(--secondary-background-color, rgba(128, 128, 128, 0.08))));
         }
-        .row { display: flex; flex-direction: column; gap: 5px; }
+        .row { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
         .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         label {
           font-size: 11.5px;
@@ -3723,6 +3738,9 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           color: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #9aa396));
         }
         input[type="text"], input[type="number"], select {
+          width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
           padding: 11px 14px;
           border-radius: 16px;
           border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
@@ -3764,74 +3782,64 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
         <div class="ed-card">
           <div class="row">
             <label for="ed-title">Judul Card (Opsional)</label>
-            <input id="ed-title" type="text" value="${_esc(c.title || "")}" placeholder="Otomatis dari model router" />
+            <input id="ed-title" type="text" placeholder="Otomatis dari model router" />
           </div>
           <div class="row">
             <label for="ed-dev">Perangkat Router</label>
             <select id="ed-dev">
               <option value="">Otomatis (EG105G Pertama)</option>
-              ${devs.map((d) => `<option value="${_esc(d.id)}" ${c.device_id === d.id ? "selected" : ""}>${_esc(d.name)}</option>`).join("")}
             </select>
           </div>
           <div class="grid-2">
             <div class="row">
               <label for="ed-layout">Mode Tampilan</label>
               <select id="ed-layout">
-                <option value="tabbed" ${c.layout !== "stacked" ? "selected" : ""}>Tabbed (4 Tab Rapi)</option>
-                <option value="stacked" ${c.layout === "stacked" ? "selected" : ""}>Stacked (Semua Terbuka)</option>
+                <option value="tabbed">Tabbed (4 Tab Rapi)</option>
+                <option value="stacked">Stacked (Semua Terbuka)</option>
               </select>
             </div>
             <div class="row">
               <label for="ed-tab">Tab Awal</label>
               <select id="ed-tab">
-                <option value="overview" ${c.default_tab === "overview" ? "selected" : ""}>Overview</option>
-                <option value="clients" ${c.default_tab === "clients" ? "selected" : ""}>Clients</option>
-                <option value="controls" ${c.default_tab === "controls" ? "selected" : ""}>Kontrol</option>
-                <option value="network" ${c.default_tab === "network" ? "selected" : ""}>Jaringan</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="row">
-              <label for="ed-scheme">Skema Warna M3</label>
-              <select id="ed-scheme">
-                <option value="auto" ${(c.color_scheme || "auto") === "auto" ? "selected" : ""}>Auto (Material You / Tema HA)</option>
-                <option value="olive_sage" ${c.color_scheme === "olive_sage" ? "selected" : ""}>Material Sage (Dark)</option>
-                <option value="tonal_ocean" ${c.color_scheme === "tonal_ocean" ? "selected" : ""}>Tonal Ocean (Dark)</option>
-                <option value="expressive_indigo" ${c.color_scheme === "expressive_indigo" ? "selected" : ""}>Expressive Indigo (Dark)</option>
-                <option value="emerald_sage" ${c.color_scheme === "emerald_sage" ? "selected" : ""}>Emerald Sage (Dark)</option>
-                <option value="vibrant_violet" ${c.color_scheme === "vibrant_violet" ? "selected" : ""}>Vibrant Violet (Dark)</option>
-                <option value="material_light" ${c.color_scheme === "material_light" ? "selected" : ""}>Material Light (Cerahan Siang)</option>
-              </select>
-            </div>
-            <div class="row">
-              <label for="ed-motion">Gaya Animasi M3</label>
-              <select id="ed-motion">
-                <option value="expressive" ${(c.motion_scheme || "expressive") !== "standard" ? "selected" : ""}>Expressive (Spring Physics)</option>
-                <option value="standard" ${c.motion_scheme === "standard" ? "selected" : ""}>Standard (Halus)</option>
+                <option value="overview">Overview</option>
+                <option value="clients">Clients</option>
+                <option value="controls">Kontrol</option>
+                <option value="network">Jaringan</option>
               </select>
             </div>
           </div>
           <div class="row">
-            <label for="ed-max">Maksimal Client Ditampilkan</label>
-            <input id="ed-max" type="number" min="1" max="80" value="${Number(c.max_clients || 12)}" />
+            <label for="ed-scheme">Skema Warna M3</label>
+            <select id="ed-scheme">
+              <option value="auto">Auto (Material You / Tema HA)</option>
+              <option value="olive_sage">Material Sage (Dark)</option>
+              <option value="tonal_ocean">Tonal Ocean (Dark)</option>
+              <option value="expressive_indigo">Expressive Indigo (Dark)</option>
+              <option value="emerald_sage">Emerald Sage (Dark)</option>
+              <option value="vibrant_violet">Vibrant Violet (Dark)</option>
+              <option value="material_light">Material Light (Cerahan Siang)</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="row">
+              <label for="ed-motion">Gaya Animasi M3</label>
+              <select id="ed-motion">
+                <option value="expressive">Expressive (Spring)</option>
+                <option value="standard">Standard (Halus)</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="ed-max">Maks. Client</label>
+              <input id="ed-max" type="number" min="1" max="80" />
+            </div>
           </div>
         </div>
         <div class="ed-card">
           <div class="checks">
-            ${[
-              ["animations", "Animasi Pegas & Ink Ripple"],
-              ["require_confirm", "Konfirmasi Semua Tombol"],
-              ["show_traffic", "Traffic WAN Hero & Wavy Flow"],
-              ["show_ports", "Visual 5 Port RJ45"],
-              ["show_resources", "CPU, RAM & Uptime"],
-              ["show_controls", "Quick Controls"],
-              ["show_clients", "Daftar Client & Blokir"],
-              ["compact", "Mode Ringkas (Compact)"],
-            ].map(([k, lbl]) => `
+            ${_EDITOR_CHECKS.map(([k, lbl]) => `
               <label class="chk">
                 <span>${lbl}</span>
-                <input type="checkbox" data-key="${k}" ${c[k] !== false ? (k === "compact" ? (c[k] ? "checked" : "") : "checked") : ""} />
+                <input id="ed-chk-${k}" type="checkbox" data-key="${k}" />
               </label>
             `).join("")}
           </div>
@@ -3840,33 +3848,113 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     `;
 
     const root = this.shadowRoot;
-    root.getElementById("ed-title").addEventListener("change", (e) => {
-      this._emit({ ...this._config, title: e.target.value });
-    });
+    for (const id of ["ed-title", "ed-max"]) {
+      const inp = root.getElementById(id);
+      if (inp) {
+        for (const evName of ["keydown", "keyup", "keypress"]) {
+          inp.addEventListener(evName, (e) => {
+            if (e.key !== "Escape" && typeof e.stopPropagation === "function") {
+              e.stopPropagation();
+            }
+          });
+        }
+      }
+    }
+
+    const titleEl = root.getElementById("ed-title");
+    const onTitleUpdate = (e) => {
+      this._emit({ ...this._config, title: e.target ? e.target.value : titleEl.value });
+    };
+    titleEl.addEventListener("input", onTitleUpdate);
+    titleEl.addEventListener("change", onTitleUpdate);
+
     root.getElementById("ed-dev").addEventListener("change", (e) => {
-      this._emit({ ...this._config, device_id: e.target.value });
+      this._emit({ ...this._config, device_id: e.target ? e.target.value : "" });
     });
     root.getElementById("ed-layout").addEventListener("change", (e) => {
-      this._emit({ ...this._config, layout: e.target.value });
+      this._emit({ ...this._config, layout: e.target ? e.target.value : "tabbed" });
     });
     root.getElementById("ed-tab").addEventListener("change", (e) => {
-      this._emit({ ...this._config, default_tab: e.target.value });
+      this._emit({ ...this._config, default_tab: e.target ? e.target.value : "overview" });
     });
     root.getElementById("ed-scheme").addEventListener("change", (e) => {
-      this._emit({ ...this._config, color_scheme: e.target.value });
+      this._emit({ ...this._config, color_scheme: e.target ? e.target.value : "auto" });
     });
     root.getElementById("ed-motion").addEventListener("change", (e) => {
-      this._emit({ ...this._config, motion_scheme: e.target.value });
+      this._emit({ ...this._config, motion_scheme: e.target ? e.target.value : "expressive" });
     });
-    root.getElementById("ed-max").addEventListener("change", (e) => {
-      this._emit({ ...this._config, max_clients: Math.max(1, Number(e.target.value || 12)) });
+
+    const maxEl = root.getElementById("ed-max");
+    maxEl.addEventListener("input", (e) => {
+      const raw = e.target ? e.target.value : maxEl.value;
+      if (raw === "" || raw === null || raw === undefined) return;
+      const n = Number(raw);
+      if (Number.isFinite(n)) {
+        this._emit({ ...this._config, max_clients: Math.max(1, n) });
+      }
     });
-    root.querySelectorAll("input[type='checkbox']").forEach((el) => {
-      el.addEventListener("change", (e) => {
-        const key = e.target.dataset.key;
-        this._emit({ ...this._config, [key]: Boolean(e.target.checked) });
-      });
+    maxEl.addEventListener("change", (e) => {
+      const raw = e.target ? e.target.value : maxEl.value;
+      const n = Number(raw);
+      this._emit({ ...this._config, max_clients: Math.max(1, Number.isFinite(n) && raw !== "" ? n : 12) });
     });
+
+    for (const [k] of _EDITOR_CHECKS) {
+      const chkEl = root.getElementById(`ed-chk-${k}`);
+      if (chkEl) {
+        chkEl.addEventListener("change", (e) => {
+          this._emit({ ...this._config, [k]: Boolean(e.target ? e.target.checked : chkEl.checked) });
+        });
+      }
+    }
+
+    this._shellBuilt = true;
+  }
+
+  _syncDeviceOptions() {
+    if (!this._shellBuilt) return;
+    const devs = this._devices();
+    const fp = JSON.stringify(devs);
+    if (fp === this._devFp) return;
+    const devEl = this.shadowRoot.getElementById("ed-dev");
+    if (!devEl) return;
+    const active = this.shadowRoot.activeElement || null;
+    if (active && active === devEl) return;
+    this._devFp = fp;
+    devEl.innerHTML = `
+      <option value="">Otomatis (EG105G Pertama)</option>
+      ${devs.map((d) => `<option value="${_esc(d.id)}">${_esc(d.name)}</option>`).join("")}
+    `;
+    devEl.value = this._config.device_id || "";
+  }
+
+  _syncValues() {
+    if (!this._shellBuilt) return;
+    const c = this._config;
+    const root = this.shadowRoot;
+    const active = root.activeElement || null;
+
+    const assignIfIdle = (id, val) => {
+      const el = root.getElementById(id);
+      if (el && el !== active && el.value !== val) {
+        el.value = val;
+      }
+    };
+
+    assignIfIdle("ed-title", c.title || "");
+    assignIfIdle("ed-dev", c.device_id || "");
+    assignIfIdle("ed-layout", c.layout === "stacked" ? "stacked" : "tabbed");
+    assignIfIdle("ed-tab", c.default_tab || "overview");
+    assignIfIdle("ed-scheme", c.color_scheme || "auto");
+    assignIfIdle("ed-motion", c.motion_scheme === "standard" ? "standard" : "expressive");
+    assignIfIdle("ed-max", String(Number(c.max_clients || 12)));
+
+    for (const [k] of _EDITOR_CHECKS) {
+      const chkEl = root.getElementById(`ed-chk-${k}`);
+      if (chkEl) {
+        chkEl.checked = k === "compact" ? Boolean(c[k]) : c[k] !== false;
+      }
+    }
   }
 }
 

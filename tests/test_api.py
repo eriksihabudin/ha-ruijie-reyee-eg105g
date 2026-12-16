@@ -473,6 +473,90 @@ class TestReyeeEGClientAsync(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("super_secret_sid_999" in str(x) for x in clues["entry_pages"]))
         self.assertFalse(any("super_secret_sid_999" in str(x) for x in clues["discovered_routes"]))
 
+    async def test_login_captures_cookies_and_scan_follows_stok_port_clues(self) -> None:
+        import unittest.mock
+
+        class _Headers:
+            def getall(self, name: str, default: Any = None) -> list[str]:
+                if name.lower() == "set-cookie":
+                    return ["sysauth_https=cookie_val_88; path=/; HttpOnly"]
+                return default or []
+
+        class _AuthResp:
+            def __init__(self, body: Any, status: int = 200, url: str = "") -> None:
+                self._body = body
+                self.status = status
+                self.url = url
+                self.headers = _Headers()
+
+            async def __aenter__(self) -> _AuthResp:
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def read(self) -> bytes:
+                return b"{}"
+
+            async def json(self, content_type: Any = None) -> Any:
+                return self._body
+
+            async def text(self) -> str:
+                return str(self._body)
+
+        login_html = (
+            '<html><head><script src="/luci-static/eweb-egw/static/aes.js"></script></head>'
+            '<body><script>location.href="/cgi-bin/luci/;stok=" + tok;</script></body></html>'
+        )
+        spa_html = (
+            '<!doctype html><html><head>'
+            '<script src="/luci-static/eweb-egw/js/port.1234.js"></script>'
+            '</head><body></body></html>'
+        )
+        port_js = (
+            'rpc("devConfig.get","eg_port_vlan");'
+            'fetch("/cgi-bin/luci/api/port",{method:"getPortStatus"});'
+            'const p={permitVlan:"1,20",interfaceAlias:"NAS"};'
+        )
+        seen_cookies: list[str] = []
+
+        class _StokSession:
+            def post(self, url: str, json: dict[str, Any] | None = None, ssl: Any = None) -> _AuthResp:
+                if not (json or {}).get("params"):
+                    return _AuthResp({})
+                return _AuthResp({"data": {"sid": "sid_https_42", "stok": "stok_99", "sn": "SN1"}})
+
+            def get(self, url: str, ssl: Any = None, headers: Any = None) -> _AuthResp:
+                if headers and headers.get("Cookie"):
+                    seen_cookies.append(headers["Cookie"])
+                if url == "https://192.168.110.1/cgi-bin/luci/":
+                    return _AuthResp(login_html, 200, url)
+                if url == "https://192.168.110.1/cgi-bin/luci/;stok=stok_99/":
+                    return _AuthResp(spa_html, 200, url)
+                if url == "https://192.168.110.1/luci-static/eweb-egw/js/port.1234.js":
+                    return _AuthResp(port_js, 200, url)
+                return _AuthResp("", 404, url)
+
+        client = ReyeeEGClient("https://192.168.110.1", "pw", _StokSession())
+        with unittest.mock.patch(
+            "custom_components.ruijie_reyee_eg.api.encrypt_eweb_password",
+            side_effect=lambda p, newline=True: p,
+        ):
+            await client.login()
+
+        self.assertEqual(client.stok, "stok_99")
+        self.assertEqual(client._auth_cookies.get("sysauth_https"), "cookie_val_88")
+
+        clues = await client.scan_eweb_frontend_api_clues()
+        self.assertTrue(any("sysauth_https=cookie_val_88" in c for c in seen_cookies))
+        self.assertTrue(any("auth=sid_https_42" in c for c in seen_cookies))
+        self.assertIn("/luci-static/eweb-egw/js/port.1234.js", clues["scanned_files"])
+        self.assertIn("eg_port_vlan", clues["cmd_modules"])
+        self.assertIn(["port", "getPortStatus"], clues["luci_calls"])
+        self.assertTrue(any("interfaceAlias" in s for s in clues["port_snippets"]))
+        self.assertFalse(any("stok_99" in str(x) or "sid_https_42" in str(x) for x in clues["entry_pages"]))
+        self.assertFalse(any("stok_99" in str(x) or "sid_https_42" in str(x) for x in clues["discovered_routes"]))
+
 
 if __name__ == "__main__":
     unittest.main()

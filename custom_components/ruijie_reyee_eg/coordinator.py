@@ -162,31 +162,77 @@ _PORT_CONFIG_CMD_CANDIDATES: tuple[tuple[str, str, Any, bool], ...] = (
         for mod in (
             "port_vlan",
             "vlan_port",
+            "portVlan",
+            "vlanPort",
             "port_info",
+            "portInfo",
             "port_alias",
+            "portAlias",
             "port_desc",
+            "portDesc",
             "port_cfg",
+            "portCfg",
             "port_config",
+            "portConfig",
             "port_manage",
+            "portManage",
             "port_base",
+            "portBase",
             "phy_port",
+            "phyPort",
             "switch_vlan",
+            "switchVlan",
             "lan_port",
+            "lanPort",
             "switch_port",
+            "switchPort",
             "interface",
             "port",
             "vlan",
             "vlan_cfg",
+            "vlanCfg",
+            "vlan_config",
+            "vlanConfig",
+            "network_group",
+            "port_group",
+            "portGroup",
         )
     ],
     *[
-        ("devSta.get", mod, None, False)
-        for mod in ("port_vlan", "vlan_port", "port_info", "port_alias", "phy_port", "vlan")
+        ("devSta.get", mod, None, use_np)
+        for mod, use_np in (
+            ("vlan_port", True),
+            ("vlan_port", False),
+            ("port_base", True),
+            ("port_base", False),
+            ("port_vlan", True),
+            ("port_vlan", False),
+            ("vlanPort", True),
+            ("portVlan", True),
+            ("port_info", False),
+            ("portInfo", False),
+            ("port_alias", False),
+            ("portAlias", False),
+            ("phy_port", False),
+            ("phyPort", False),
+            ("switch_vlan", True),
+            ("switch_port", False),
+            ("lan_port", False),
+            ("vlan", False),
+        )
     ],
-    ("acConfig.get", "port_vlan", {"groupId": "0"}, False),
+    *[
+        ("acConfig.get", mod, {"groupId": "0"}, False)
+        for mod in ("port_vlan", "vlan_port", "vlanPort", "portVlan", "lan_port", "switch_port")
+    ],
 )
 
 _LUCI_PORT_CANDIDATES: tuple[tuple[str, str, Any], ...] = (
+    ("overview", "getPortStatus", None),
+    ("overview", "getPortInfo", None),
+    ("common", "getPortInfo", None),
+    ("diagnose", "getPortInfo", None),
+    ("eweb", "getPortInfo", None),
     ("network", "getPort", None),
     ("network", "getPortInfo", None),
     ("network", "getPortList", None),
@@ -384,6 +430,22 @@ def extract_list(reply: Any) -> list[Any]:
     return []
 
 
+_EMPTY_STUB_KEYS: set[str] = {
+    "version",
+    "configId",
+    "configTime",
+    "currentTime",
+    "subConfigId",
+    "groupId",
+    "networkId",
+}
+
+
+def _is_empty_config_stub(payload: Any) -> bool:
+    """Return True if a reply only contains firmware config version/timestamp boilerplate."""
+    return isinstance(payload, dict) and bool(payload) and set(payload.keys()) <= _EMPTY_STUB_KEYS
+
+
 def is_error_reply(reply: Any) -> bool:
     """Return True if an eWeb RPC reply represents an error or empty response."""
     if reply is None:
@@ -403,6 +465,19 @@ def is_error_reply(reply: Any) -> bool:
             return True
         if set(reply.keys()) <= {"code", "id", "error", "data"} and data in (None, "", [], {}):
             return True
+        inner = peel_wrapper(reply)
+        if isinstance(inner, dict) and inner is not reply:
+            if "_error" in inner or inner.get("error"):
+                return True
+            ircode = inner.get("rcode")
+            if ircode and str(ircode) != "00000000":
+                return True
+            if (
+                inner.get("rmsg")
+                and not inner.get("data")
+                and set(inner.keys()) <= {"rcode", "rmsg", "msg", "modelNam", "moduleName"}
+            ):
+                return True
     return False
 
 
@@ -825,6 +900,53 @@ _GENERIC_PORT_LABELS = {
 }
 
 
+def _split_port_tokens(val: Any, force_tagged: bool | None = None) -> list[tuple[str, bool]]:
+    """Parse OpenWrt/Reyee VLAN port member tokens such as '1 2 3t' or ['LAN1', 'LAN2']."""
+    out_tokens: list[tuple[str, bool]] = []
+    if val in (None, "", False):
+        return out_tokens
+    raw_items = (
+        list(val)
+        if isinstance(val, (list, tuple, set))
+        else [t for t in re.split(r"[\s,;]+", str(val).strip()) if t]
+    )
+    for item in raw_items:
+        if isinstance(item, dict):
+            p_val = (
+                item.get("portId")
+                if item.get("portId") is not None
+                else item.get("port_id")
+                if item.get("port_id") is not None
+                else item.get("port")
+                if item.get("port") is not None
+                else item.get("panel_name") or item.get("panel") or item.get("id")
+            )
+            if p_val is None:
+                continue
+            s_tok = str(p_val).strip()
+            t_flag = (
+                force_tagged
+                if force_tagged is not None
+                else str(item.get("tagged") or item.get("tag") or "").lower()
+                in ("1", "true", "t", "yes")
+            )
+        else:
+            s_tok = str(item).strip()
+            t_flag = bool(force_tagged)
+        m_tok = re.fullmatch(r"(.+?)([tTuU*])$", s_tok)
+        if m_tok and re.search(r"\d", m_tok.group(1)):
+            base_tok = m_tok.group(1).strip()
+            suf = m_tok.group(2).lower()
+            if force_tagged is None:
+                t_flag = suf == "t"
+            s_tok = base_tok
+        low = s_tok.lower()
+        if low in ("", "cpu", "none", "null"):
+            continue
+        out_tokens.append((s_tok, t_flag))
+    return out_tokens
+
+
 def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
     """Parse per-port Interface Type, VLAN, Alias, and WAN IP mode from firmware payloads."""
     unwrapped = peel_wrapper(raw) if isinstance(raw, dict) else raw
@@ -842,11 +964,22 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             "port_list",
             "vlanPort",
             "vlan_port",
+            "vlanPortList",
+            "vlan_port_list",
+            "switchVlan",
+            "switch_vlan",
+            "lanPort",
+            "lan_port",
+            "portBase",
+            "port_base",
+            "vlanList",
+            "vlan_list",
             "interfaces",
             "portInfo",
             "port_info",
             "portCfg",
             "port_cfg",
+            "data",
         ):
             if key in unwrapped and isinstance(unwrapped[key], (list, dict)):
                 container = unwrapped[key]
@@ -855,7 +988,10 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             items = [(None, x) for x in container if isinstance(x, dict)]
         elif isinstance(container, dict):
             items = [(str(k), v) for k, v in container.items() if isinstance(v, dict)]
-        elif any(k in unwrapped for k in ("portId", "port_id", "lport", "panel_name", "pvid", "portAlias")):
+        elif any(
+            k in unwrapped
+            for k in ("portId", "port_id", "lport", "panel_name", "pvid", "portAlias", "untagPort", "tagPort")
+        ):
             items = [(None, unwrapped)]
         else:
             items = [(str(k), v) for k, v in unwrapped.items() if isinstance(v, dict)]
@@ -871,7 +1007,52 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             elif fv not in (None, "") and existing.get(fk) in (None, ""):
                 existing[fk] = fv
 
+    untag_fields = ("untagPort", "untag_port", "untagged", "untag", "untagPorts", "untag_ports", "accessPorts", "access_ports")
+    tag_fields = ("tagPort", "tag_port", "tagged", "tag", "tagPorts", "tag_ports", "trunkPorts", "trunk_ports")
+    mixed_fields = ("ports", "portList", "port_list", "member", "members", "portMembers")
+    vlan_port_acc: dict[str, dict[str, list[str]]] = {}
+
     for fb_key, d in items:
+        has_single_port = any(
+            d.get(k) not in (None, "")
+            for k in ("portId", "port_id", "lport", "port", "panel_name", "panel", "portName")
+        ) or bool(fb_key and re.fullmatch(r"(?:port[_-]?)?\d+", fb_key.strip(), re.IGNORECASE))
+        raw_vid = (
+            d.get("vlanid")
+            if d.get("vlanid") is not None
+            else d.get("vlanId")
+            if d.get("vlanId") is not None
+            else d.get("vlan_id")
+            if d.get("vlan_id") is not None
+            else d.get("vid")
+            if d.get("vid") is not None
+            else (
+                d.get("vlan")
+                if d.get("vlan") is not None and str(d.get("vlan")).strip().isdigit()
+                else None
+            )
+        )
+        has_member_lists = any(d.get(k) not in (None, "", [], {}) for k in (*untag_fields, *tag_fields, *mixed_fields))
+        if not has_single_port and raw_vid is not None and str(raw_vid).strip() and has_member_lists:
+            vid_s = str(raw_vid).strip()
+            for uf in untag_fields:
+                for ptok, _ in _split_port_tokens(d.get(uf), force_tagged=False):
+                    slot = vlan_port_acc.setdefault(ptok, {"untagged": [], "tagged": []})
+                    if vid_s not in slot["untagged"]:
+                        slot["untagged"].append(vid_s)
+            for tf in tag_fields:
+                for ptok, _ in _split_port_tokens(d.get(tf), force_tagged=True):
+                    slot = vlan_port_acc.setdefault(ptok, {"untagged": [], "tagged": []})
+                    if vid_s not in slot["tagged"]:
+                        slot["tagged"].append(vid_s)
+            for mf in mixed_fields:
+                for ptok, is_tagged in _split_port_tokens(d.get(mf), force_tagged=None):
+                    slot = vlan_port_acc.setdefault(ptok, {"untagged": [], "tagged": []})
+                    bucket = "tagged" if is_tagged else "untagged"
+                    if vid_s not in slot[bucket]:
+                        slot[bucket].append(vid_s)
+            continue
+
         pid_raw = (
             d.get("portId")
             if d.get("portId") is not None
@@ -942,19 +1123,31 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             "intfAlias",
             "portAlias",
             "port_alias",
+            "portDesc",
+            "port_desc",
+            "portRemark",
+            "port_remark",
             "desc",
             "description",
             "remark",
             "comment",
             "label",
+            "name",
         ):
+            if ak == "name" and not (pid or panel):
+                continue
             av = d.get(ak)
             if av in (None, ""):
                 continue
             s = str(av).strip()
             if not s:
                 continue
-            if s.lower() in _GENERIC_PORT_LABELS or (panel and s.lower() == panel.lower()):
+            low_s = s.lower()
+            if (
+                low_s in _GENERIC_PORT_LABELS
+                or (panel and low_s == panel.lower())
+                or re.fullmatch(r"(?:lan|wan|vlan|br-lan|eth|port)[-_./ ]?\d*(?:/wan\d+)?", low_s)
+            ):
                 continue
             alias = s
             break
@@ -978,7 +1171,7 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
                 continue
             s = str(pv).strip()
             low = s.lower()
-            if low in ("null", "none", "true"):
+            if low in ("null", "none", "true", "0"):
                 continue
             pvid = "default" if low in ("default", "default vlan", "default_vlan") else s
             break
@@ -1033,6 +1226,43 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             _merge(pid, cfg)
         if panel:
             _merge(f"panel:{panel.lower()}", cfg)
+
+    for ptok, slot in vlan_port_acc.items():
+        all_vids: list[str] = []
+        for v in (*slot["untagged"], *slot["tagged"]):
+            if v not in all_vids:
+                all_vids.append(v)
+        if not all_vids:
+            continue
+        p_id: str | None = None
+        p_panel: str | None = None
+        pm = re.fullmatch(r"(?:port[_-]?)?(\d+)", ptok.strip(), re.IGNORECASE)
+        if pm:
+            p_id = pm.group(1)
+        else:
+            p_panel = ptok.strip()
+        is_hybrid = len(slot["untagged"]) > 1 or (slot["tagged"] and slot["untagged"] and len(all_vids) > 1)
+        if slot["tagged"] or len(all_vids) > 1:
+            v_itype = "hybrid" if is_hybrid else "trunk"
+            v_pvid = slot["untagged"][0] if slot["untagged"] else all_vids[0]
+            v_allowed = all_vids
+        else:
+            v_itype = "access"
+            v_pvid = slot["untagged"][0]
+            v_allowed = list(slot["untagged"])
+        cfg = {
+            "port_id": p_id,
+            "panel": p_panel,
+            "interface_type": v_itype,
+            "alias": None,
+            "pvid": v_pvid,
+            "allowed_vlans": v_allowed,
+            "wan_proto": None,
+        }
+        if p_id:
+            _merge(p_id, cfg)
+        if p_panel:
+            _merge(f"panel:{p_panel.lower()}", cfg)
 
     return out
 
@@ -1136,6 +1366,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._dhcp_module: str | None = None
         self._port_cfg_probe_done = False
         self._port_cfg_specs: list[tuple[Any, ...]] = []
+        self._js_clues_cache: dict[str, Any] | None = None
         self._last_seen: dict[str, float] = {}
         self._client_cache: dict[str, dict[str, Any]] = {}
         self._slow_cache: dict[str, Any] = {
@@ -1200,6 +1431,21 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         except Exception:  # noqa: BLE001
             return None
+
+    async def _get_js_clues(self) -> dict[str, Any]:
+        """Inspect router eWeb frontend bundles once and cache discovered clues."""
+        if self._js_clues_cache is not None:
+            return self._js_clues_cache
+        scan_fn = getattr(self.client, "scan_eweb_frontend_api_clues", None)
+        if not callable(scan_fn):
+            self._js_clues_cache = {}
+            return {}
+        try:
+            res = await scan_fn()
+            self._js_clues_cache = res if isinstance(res, dict) else {}
+        except Exception:  # noqa: BLE001
+            self._js_clues_cache = {}
+        return self._js_clues_cache
 
     async def _safe_luci(self, controller: str, method: str, params: Any = None) -> Any:
         call_fn = getattr(self.client, "call_luci_api", None)
@@ -1423,12 +1669,8 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             found_cpu = ext
                             break
 
-                scan_fn = getattr(self.client, "scan_eweb_frontend_api_clues", None)
-                if found_cpu is None and callable(scan_fn):
-                    try:
-                        clues = await scan_fn()
-                    except Exception:  # noqa: BLE001
-                        clues = {}
+                if found_cpu is None and callable(getattr(self.client, "scan_eweb_frontend_api_clues", None)):
+                    clues = await self._get_js_clues()
                     for pair in clues.get("luci_calls") or []:
                         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
                             continue
@@ -1556,7 +1798,10 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self._port_cfg_probe_done:
             self._port_cfg_probe_done = True
             seen_port_specs: set[tuple[str, str]] = set()
+            tried_port_raw: set[tuple[str, str, bool]] = set()
+            tried_port_luci: set[tuple[str, str]] = set()
             for method, mod, params, use_np in _PORT_CONFIG_CMD_CANDIDATES:
+                tried_port_raw.add((method, mod, bool(use_np)))
                 reply = await self._safe_raw(method, mod, params, no_parse=use_np)
                 parsed = parse_port_configs(reply)
                 if parsed:
@@ -1567,6 +1812,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self._port_cfg_specs.append(("cmd", method, mod, params, use_np))
             if callable(getattr(self.client, "call_luci_api", None)):
                 for ctrl, lmethod, params in _LUCI_PORT_CANDIDATES:
+                    tried_port_luci.add((ctrl.lower(), lmethod.lower()))
                     reply = await self._safe_luci(ctrl, lmethod, params)
                     parsed = parse_port_configs(reply)
                     if parsed:
@@ -1575,6 +1821,49 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         if spec_key not in seen_port_specs:
                             seen_port_specs.add(spec_key)
                             self._port_cfg_specs.append(("luci", ctrl, lmethod, params))
+            if callable(getattr(self.client, "scan_eweb_frontend_api_clues", None)):
+                port_clues = await self._get_js_clues()
+                for mod in port_clues.get("cmd_modules") or []:
+                    smod = str(mod)
+                    if not re.search(r"port|vlan|switch|lan|iface|interface|group", smod, re.I):
+                        continue
+                    for method, params, use_np in (
+                        ("devConfig.get", None, False),
+                        ("devSta.get", None, False),
+                        ("devSta.get", None, True),
+                        ("acConfig.get", {"groupId": "0"}, False),
+                    ):
+                        if (method, smod, use_np) in tried_port_raw:
+                            continue
+                        tried_port_raw.add((method, smod, use_np))
+                        reply = await self._safe_raw(method, smod, params, no_parse=use_np)
+                        parsed = parse_port_configs(reply)
+                        if parsed:
+                            _merge_port_configs(parsed)
+                            spec_key = (method, smod)
+                            if spec_key not in seen_port_specs:
+                                seen_port_specs.add(spec_key)
+                                self._port_cfg_specs.append(("cmd", method, smod, params, use_np))
+                            break
+                if callable(getattr(self.client, "call_luci_api", None)):
+                    for pair in port_clues.get("luci_calls") or []:
+                        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                            continue
+                        ctrl, lmethod = str(pair[0]), str(pair[1])
+                        if not re.search(r"port|vlan|switch|lan|iface|interface", f"{ctrl} {lmethod}", re.I):
+                            continue
+                        lkey = (ctrl.lower(), lmethod.lower())
+                        if lkey in tried_port_luci or not _is_safe_readonly_luci(ctrl, lmethod):
+                            continue
+                        tried_port_luci.add(lkey)
+                        reply = await self._safe_luci(ctrl, lmethod, None)
+                        parsed = parse_port_configs(reply)
+                        if parsed:
+                            _merge_port_configs(parsed)
+                            spec_key = (f"luci:{ctrl}", lmethod)
+                            if spec_key not in seen_port_specs:
+                                seen_port_specs.add(spec_key)
+                                self._port_cfg_specs.append(("luci", ctrl, lmethod, None))
         else:
             for spec in self._port_cfg_specs:
                 reply = (
@@ -2109,20 +2398,24 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         empties: list[str] = []
         errors: list[str] = []
         probed_cmd_mods: set[str] = set()
-        probed_cmd_pairs: set[tuple[str, str]] = set()
+        probed_cmd_pairs: set[tuple[str, str, bool]] = set()
         probed_luci_pairs: set[tuple[str, str]] = set()
+
+        def _append_unique(target: list[str], label: str) -> None:
+            if label not in target:
+                target.append(label)
 
         for method, module, data, no_parse in (
             *_PROBE_SPECS,
             *_PROBE_EXTRA_CPU_SPECS,
             *_PORT_CONFIG_CMD_CANDIDATES,
         ):
-            cmd_key = (method, module)
+            cmd_key = (method, module, bool(no_parse))
             if cmd_key in probed_cmd_pairs and data is None:
                 continue
             probed_cmd_pairs.add(cmd_key)
-            if method == "devSta.get":
-                probed_cmd_mods.add(module)
+            if method in ("devSta.get", "devConfig.get"):
+                probed_cmd_mods.add(f"{method}:{module}")
             try:
                 body = await self.client.raw_cmd(method, module, data=data, no_parse=no_parse)
             except Exception as err:  # noqa: BLE001
@@ -2133,11 +2426,11 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 label += f" {json.dumps(data, ensure_ascii=False)}"
 
             if is_error_reply(body):
-                errors.append(label)
+                _append_unique(errors, label)
             else:
                 payload = peel_wrapper(body)
-                if payload in (None, {}, [], ""):
-                    empties.append(label)
+                if payload in (None, {}, [], "") or _is_empty_config_stub(payload):
+                    _append_unique(empties, label)
                 else:
                     safe_payload = _redact_sensitive(payload)
                     hits.append((label, json.dumps(safe_payload, ensure_ascii=False)[:1500]))
@@ -2158,11 +2451,11 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     label += f" {json.dumps(params, ensure_ascii=False)}"
 
                 if is_error_reply(body):
-                    errors.append(label)
+                    _append_unique(errors, label)
                 else:
                     payload = peel_wrapper(body)
-                    if payload in (None, {}, [], "") and payload != 0:
-                        empties.append(label)
+                    if (payload in (None, {}, [], "") and payload != 0) or _is_empty_config_stub(payload):
+                        _append_unique(empties, label)
                     else:
                         safe_payload = _redact_sensitive(payload)
                         hits.append((label, json.dumps(safe_payload, ensure_ascii=False)[:1500]))
@@ -2173,13 +2466,15 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if callable(scan_fn):
             try:
                 clues = await scan_fn()
+                if isinstance(clues, dict):
+                    self._js_clues_cache = clues
             except Exception:  # noqa: BLE001
                 clues = {}
 
         if callable(call_luci) and clues.get("luci_calls"):
             luci_extra_count = 0
             for pair in clues["luci_calls"]:
-                if luci_extra_count >= 15:
+                if luci_extra_count >= 20:
                     break
                 if not isinstance(pair, (list, tuple)) or len(pair) != 2:
                     continue
@@ -2195,11 +2490,11 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     body = {"_error": str(err)}
                 label = f"api/{ctrl} {luci_method} [JS]"
                 if is_error_reply(body):
-                    errors.append(label)
+                    _append_unique(errors, label)
                 else:
                     payload = peel_wrapper(body)
-                    if payload in (None, {}, [], "") and payload != 0:
-                        empties.append(label)
+                    if (payload in (None, {}, [], "") and payload != 0) or _is_empty_config_stub(payload):
+                        _append_unique(empties, label)
                     else:
                         safe_payload = _redact_sensitive(payload)
                         hits.append((label, json.dumps(safe_payload, ensure_ascii=False)[:1500]))
@@ -2207,39 +2502,43 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if clues.get("cmd_modules"):
             cmd_extra_count = 0
             for mod in clues["cmd_modules"]:
-                if cmd_extra_count >= 15:
+                if cmd_extra_count >= 20:
                     break
                 smod = str(mod)
-                if smod in probed_cmd_mods:
-                    continue
-                probed_cmd_mods.add(smod)
-                cmd_extra_count += 1
-                try:
-                    body = await self.client.raw_cmd("devSta.get", smod, no_parse=False)
-                except Exception as err:  # noqa: BLE001
-                    body = {"_error": str(err)}
-                if not is_error_reply(body) and peel_wrapper(body) in (None, {}, [], ""):
+                is_port_mod = bool(re.search(r"port|vlan|switch|lan|iface|interface|group", smod, re.I))
+                methods_to_try = ("devConfig.get", "devSta.get") if is_port_mod else ("devSta.get",)
+                for rpc_m in methods_to_try:
+                    mkey = f"{rpc_m}:{smod}"
+                    if mkey in probed_cmd_mods:
+                        continue
+                    probed_cmd_mods.add(mkey)
+                    cmd_extra_count += 1
                     try:
-                        body_np = await self.client.raw_cmd("devSta.get", smod, no_parse=True)
-                        if not is_error_reply(body_np) and peel_wrapper(body_np) not in (
-                            None,
-                            {},
-                            [],
-                            "",
-                        ):
-                            body = body_np
-                    except Exception:  # noqa: BLE001
-                        pass
-                label = f"devSta.get {smod} [JS]"
-                if is_error_reply(body):
-                    errors.append(label)
-                else:
-                    payload = peel_wrapper(body)
-                    if payload in (None, {}, [], ""):
-                        empties.append(label)
+                        body = await self.client.raw_cmd(rpc_m, smod, no_parse=False)
+                    except Exception as err:  # noqa: BLE001
+                        body = {"_error": str(err)}
+                    if not is_error_reply(body) and peel_wrapper(body) in (None, {}, [], ""):
+                        try:
+                            body_np = await self.client.raw_cmd(rpc_m, smod, no_parse=True)
+                            if not is_error_reply(body_np) and peel_wrapper(body_np) not in (
+                                None,
+                                {},
+                                [],
+                                "",
+                            ):
+                                body = body_np
+                        except Exception:  # noqa: BLE001
+                            pass
+                    label = f"{rpc_m} {smod} [JS]"
+                    if is_error_reply(body):
+                        _append_unique(errors, label)
                     else:
-                        safe_payload = _redact_sensitive(payload)
-                        hits.append((label, json.dumps(safe_payload, ensure_ascii=False)[:1500]))
+                        payload = peel_wrapper(body)
+                        if payload in (None, {}, [], "") or _is_empty_config_stub(payload):
+                            _append_unique(empties, label)
+                        else:
+                            safe_payload = _redact_sensitive(payload)
+                            hits.append((label, json.dumps(safe_payload, ensure_ascii=False)[:1500]))
 
         if clues:
             scan_section = (
@@ -2260,6 +2559,15 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             lines.append(f"\n**Unavailable/Error:** {', '.join(errors)}\n")
         if scan_section:
             lines.append(scan_section)
+        port_diag = {
+            "specs": [list(s) for s in self._port_cfg_specs],
+            "port_configs": _redact_sensitive((self.data or {}).get("port_configs", {})),
+        }
+        lines.append(
+            "\n### 🔌 Port Config Auto-Discovery\n```json\n"
+            + json.dumps(port_diag, ensure_ascii=False)[:1200]
+            + "\n```\n"
+        )
         if self.entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP):
             snmp_res = await async_probe_ruijie_snmp(
                 self.client.host,

@@ -23,6 +23,8 @@ from custom_components.ruijie_reyee_eg.const import (  # noqa: E402
 )
 from custom_components.ruijie_reyee_eg.coordinator import (  # noqa: E402
     ReyeeEGCoordinator,
+    _is_empty_config_stub,
+    is_error_reply,
     normalize_mac,
     parse_port_configs,
     parse_system_metrics,
@@ -807,6 +809,78 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         d2 = await coord._async_update_data()
         self.assertEqual(d2["port_configs"]["2"]["alias"], "NAS Server")
         self.assertEqual(client.port_cfg_calls, 2)
+
+    async def test_nested_rcode_error_filtering_vlan_membership_and_js_port_discovery(self) -> None:
+        from homeassistant.components import persistent_notification as pn
+
+        self.assertTrue(
+            is_error_reply(
+                {"code": 0, "data": {"rcode": "03510001", "modelNam": "line_detection", "rmsg": "UF:get config fail"}}
+            )
+        )
+        self.assertFalse(is_error_reply({"rcode": "00000000", "connnected": "true", "message": ""}))
+        self.assertTrue(
+            _is_empty_config_stub({"version": "1.0.0", "configId": "0", "configTime": "0", "currentTime": "0"})
+        )
+        self.assertFalse(_is_empty_config_stub({"list": [], "version": "1.0.0"}))
+
+        vlan_tbl = parse_port_configs(
+            {
+                "list": [
+                    {"vlanId": "1", "ports": "1 2 3t"},
+                    {"vlanId": "20", "ports": "3t"},
+                ]
+            }
+        )
+        self.assertEqual(vlan_tbl["2"]["interface_type"], "access")
+        self.assertEqual(vlan_tbl["2"]["pvid"], "1")
+        self.assertEqual(vlan_tbl["2"]["allowed_vlans"], ["1"])
+        self.assertEqual(vlan_tbl["3"]["interface_type"], "trunk")
+        self.assertEqual(vlan_tbl["3"]["pvid"], "1")
+        self.assertEqual(vlan_tbl["3"]["allowed_vlans"], ["1", "20"])
+
+        class _JsPortClient(_StubClient):
+            async def raw_cmd(self, method: str, module: str, data: Any = None, no_parse: bool = False) -> Any:
+                if method == "devConfig.get" and module == "line_detection":
+                    return {"code": 0, "data": {"rcode": "03510001", "modelNam": "line_detection", "rmsg": "UF:get config fail"}}
+                if method == "devConfig.get" and module == "stub_empty_mod":
+                    return {"code": 0, "data": {"version": "1.0.0", "configId": "0"}}
+                if method == "devConfig.get" and module == "custom_port_cfg":
+                    return {
+                        "code": 0,
+                        "data": {
+                            "list": [
+                                {"portId": "2", "panel_name": "LAN1", "interfaceType": "access", "pvid": "1", "interfaceAlias": "Home Server"}
+                            ]
+                        },
+                    }
+                return await super().raw_cmd(method, module, data, no_parse)
+
+            async def scan_eweb_frontend_api_clues(self) -> dict[str, Any]:
+                return {
+                    "entry_pages": [{"url": "/cgi-bin/luci/", "status": 200, "len": 120, "scripts": 1}],
+                    "scanned_files": ["/luci-static/eweb-egw/js/app.js"],
+                    "api_controllers": ["auth"],
+                    "luci_calls": [],
+                    "cmd_modules": ["custom_port_cfg"],
+                    "cpu_snippets": [],
+                    "port_snippets": ['devConfig.get "custom_port_cfg"'],
+                }
+
+        hass = HomeAssistant()
+        entry = ConfigEntry(entry_id="eg_js_port", domain=DOMAIN, data={CONF_HOST: "192.168.110.1"})
+        coord = ReyeeEGCoordinator(hass, entry, _JsPortClient())
+
+        data = await coord._async_update_data()
+        self.assertEqual(data["port_configs"]["2"]["alias"], "Home Server")
+        self.assertIn(("cmd", "devConfig.get", "custom_port_cfg", None, False), coord._port_cfg_specs)
+
+        pn.notifications.clear()
+        await coord.async_deep_probe(hass)
+        notif = pn.notifications[-1]["message"]
+        self.assertIn("Port Config Auto-Discovery", notif)
+        self.assertIn("devConfig.get custom_port_cfg [JS]", notif)
+        self.assertNotIn("✅ `devConfig.get line_detection`", notif)
 
 
 if __name__ == "__main__":
