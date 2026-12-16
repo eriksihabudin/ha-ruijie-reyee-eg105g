@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.3.0)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.3.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.3.0";
+const CARD_VERSION = "2.3.1";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -617,7 +617,7 @@ function _m3ProgressBarHtml(pct, tone = "primary", wavy = true) {
   const showRest = safe < 97;
   const clipStyle = safe <= 0
     ? "width:0;display:none"
-    : (showRest ? `width:calc(${safe.toFixed(1)}% - 3px);min-width:6px` : "width:100%");
+    : (showRest ? `width:calc(${safe.toFixed(1)}% - 3px);min-width:14px` : "width:100%");
   const activeInner = wavy
     ? `<svg class="m3-wave-svg" viewBox="0 0 540 14" preserveAspectRatio="none" aria-hidden="true">
          <path d="${_WAVY_LINEAR_PATH}" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" />
@@ -1066,17 +1066,19 @@ const CARD_CSS = `
   ha-card {
     position: relative;
     overflow: hidden;
+    container-type: inline-size;
+    container-name: egcard;
     background: var(--md-sys-color-surface);
     color: var(--md-sys-color-on-surface);
     border-radius: var(--ha-card-border-radius, var(--md-sys-shape-corner-extra-large));
-    padding: 18px;
+    padding: 15px;
     border: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
     box-sizing: border-box;
     font-variant-numeric: tabular-nums;
     font-family: "Roboto Flex", "Google Sans Flex", "Google Sans", var(--paper-font-body1_-_font-family, Roboto, "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif);
   }
-  .compact { padding: 14px; }
+  .compact { padding: 12px; }
   .hidden { display: none !important; }
   .section { margin-top: 16px; position: relative; }
   .compact .section { margin-top: 12px; }
@@ -1151,8 +1153,8 @@ const CARD_CSS = `
    * ------------------------------------------------------------------ */
   .hero-card {
     position: relative;
-    border-radius: 28px;
-    padding: 18px 20px;
+    border-radius: 24px;
+    padding: 15px 16px;
     background: linear-gradient(
       135deg,
       color-mix(in srgb, var(--md-sys-color-primary) 15%, var(--md-sys-color-surface-container-low)) 0%,
@@ -1167,9 +1169,9 @@ const CARD_CSS = `
     border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
     color: var(--md-sys-color-on-error-container);
   }
-  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .hero-meta { flex: 1; min-width: 0; }
-  .hero-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .hero-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
     border-radius: var(--md-sys-shape-corner-full); font-size: 11px; font-weight: 800;
@@ -1182,25 +1184,26 @@ const CARD_CSS = `
   .pill.online .dot { animation: egM3Pulse 2.4s ease-in-out infinite; }
 
   .hdr-title {
-    font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
+    font-size: 20px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
     color: var(--md-sys-color-on-surface);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .hdr-sub { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hdr-sub { margin-top: 6px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .hdr-chip {
     display: inline-flex; align-items: center; gap: 4px;
-    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-small); font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: var(--md-sys-shape-corner-small); font-size: 10.5px; font-weight: 700;
     background: var(--md-sys-color-surface-container-lowest);
     color: var(--md-sys-color-on-surface-variant);
     border: none;
     font-family: inherit;
+    white-space: nowrap;
   }
   .hdr-chip.pill-shape { border-radius: var(--md-sys-shape-corner-full); }
   .hdr-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial); }
   .hdr-chip.clickable:hover { color: var(--md-sys-color-on-surface); }
   .hdr-chip.clickable:active { transform: scale(0.95); }
 
-  .nas-badge { width: 62px; height: 62px; flex-shrink: 0; overflow: visible; }
+  .nas-badge { width: 54px; height: 54px; flex-shrink: 0; overflow: visible; }
   .nas-cookie-bg { transform-origin: 31px 31px; animation: egM3CookieSpin 30s linear infinite; }
 
   /* ------------------------------------------------------------------
@@ -1245,30 +1248,32 @@ const CARD_CSS = `
    * Asymmetric M3 Expressive Compute Bento Grid
    * ------------------------------------------------------------------ */
   .bento-compute {
-    display: grid; grid-template-columns: 1.02fr 1fr; gap: 10px;
+    display: grid; grid-template-columns: minmax(120px, 0.84fr) minmax(0, 1.16fr); gap: 9px;
   }
   .bento-hero-cpu {
-    border-radius: 28px; padding: 14px;
+    border-radius: 24px; padding: 12px 10px;
     background: var(--md-sys-color-surface-container-low);
     border: 1px solid var(--md-sys-color-outline-variant);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    position: relative;
+    position: relative; min-width: 0; overflow: hidden;
   }
-  .wavy-ring-wrap { position: relative; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
-  .wavy-ring-svg { width: 112px; height: 112px; display: block; }
+  .wavy-ring-wrap { position: relative; width: 108px; height: 108px; display: flex; align-items: center; justify-content: center; }
+  .wavy-ring-svg { width: 108px; height: 108px; display: block; }
   .wavy-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-  .wavy-ring-val { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
-  .wavy-ring-lbl { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; }
+  .wavy-ring-val { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
+  .wavy-ring-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; }
   .cpu-core-pill {
-    padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
+    padding: 3px 8px; border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
-    font-size: 11px; font-weight: 700; white-space: nowrap;
+    font-size: 10px; font-weight: 700; white-space: nowrap;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
 
-  .bento-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .bento-stack { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
   .bento-metric-card {
-    flex: 1; border-radius: 24px; padding: 13px 15px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0;
+    flex: 1; border-radius: 22px; padding: 11px 13px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 7px;
+    min-width: 0; overflow: hidden;
   }
   .bento-metric-card.mem,
   .bento-metric-card.st {
@@ -1278,21 +1283,25 @@ const CARD_CSS = `
   }
   .bento-metric-card.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
   .bento-metric-card.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
-  .bento-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .bento-metric-title { font-size: 13px; font-weight: 800; color: var(--md-sys-color-on-surface); }
-  .bento-metric-sub { font-size: 11px; font-weight: 600; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bento-metric-pct { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); flex-shrink: 0; }
-  .bento-metric-cap { font-size: 13px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 1px; }
+  .bento-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+  .bento-metric-info { min-width: 0; flex: 1; }
+  .bento-metric-title {
+    font-size: 12px; font-weight: 800; line-height: 1.2; color: var(--md-sys-color-on-surface);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bento-metric-sub { font-size: 10.5px; font-weight: 600; opacity: 0.88; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento-metric-pct { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); flex-shrink: 0; white-space: nowrap; }
+  .bento-metric-cap { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 1px; }
 
-  .hw-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .hw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
   .hw-chip {
-    display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px;
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
     border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-surface-container);
     color: var(--md-sys-color-on-surface);
     border: none;
     font-family: inherit;
-    font-size: 11px; font-weight: 700;
+    font-size: 10.5px; font-weight: 700; white-space: nowrap;
   }
   .hw-chip.clickable { cursor: pointer; position: relative; overflow: hidden; }
   .hw-chip.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
@@ -1335,7 +1344,7 @@ const CARD_CSS = `
    * Unified M3 Network Telemetry Bento & 6-Style Flow Bridge
    * ------------------------------------------------------------------ */
   .net-shell {
-    border-radius: 28px; padding: 14px;
+    border-radius: 24px; padding: 12px;
     background: var(--md-sys-color-surface-container-low);
     border: 1px solid var(--md-sys-color-outline-variant);
   }
@@ -1473,22 +1482,22 @@ const CARD_CSS = `
   }
   .spark-dot-halo { transform-box: fill-box; transform-origin: center; animation: egM3DotPing 2s ease-in-out infinite; }
 
-  .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .flow-card {
-    border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+    border-radius: 18px; padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; min-width: 0;
   }
   .flow-card.down,
   .flow-card.up {
     background: var(--md-sys-color-surface-container);
     border: 1px solid var(--md-sys-color-outline-variant);
   }
-  .flow-card.down .flow-lbl .ui-ico { color: var(--md-sys-color-primary); }
-  .flow-card.up .flow-lbl .ui-ico { color: var(--md-sys-color-tertiary); }
-  .flow-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; white-space: nowrap; }
-  .flow-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  .flow-peak { font-size: 10px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flow-val { font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
-  .flow-unit { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 4px; }
+  .flow-card.down .flow-lbl .ui-ico { width: 13px; height: 13px; color: var(--md-sys-color-primary); }
+  .flow-card.up .flow-lbl .ui-ico { width: 13px; height: 13px; color: var(--md-sys-color-tertiary); }
+  .flow-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+  .flow-lbl { font-size: 10.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+  .flow-peak { font-size: 9.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); opacity: 0.88; white-space: nowrap; flex-shrink: 0; }
+  .flow-val { font-size: 20px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
+  .flow-unit { font-size: 10.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 3px; }
   .spark { width: 100%; height: 38px; display: block; margin-top: 2px; }
 
   /* ------------------------------------------------------------------
@@ -1697,23 +1706,26 @@ const CARD_CSS = `
   .m3-seg-item.dev-row:hover {
     background: var(--md-sys-color-surface-container-high);
   }
+  .m3-seg-item.dev-row .row-title {
+    flex-wrap: wrap; white-space: normal; row-gap: 4px;
+  }
 
   /* Managed Access Point & Mini Topology Strip */
   .topo-mini {
     display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;
   }
   .topo-edge {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    padding: 9px 12px; border-radius: 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    padding: 8px 10px; border-radius: 18px;
     background: var(--md-sys-color-surface-container);
     border: 1px solid var(--md-sys-color-outline-variant);
   }
   .topo-node {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-full);
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-surface-container-highest);
     color: var(--md-sys-color-on-surface);
-    font-size: 11px; font-weight: 800; max-width: 100%;
+    font-size: 10.5px; font-weight: 800; max-width: 100%;
   }
   .topo-node.ap {
     background: var(--md-sys-color-primary-container);
@@ -1724,19 +1736,19 @@ const CARD_CSS = `
     color: var(--md-sys-color-on-error-container);
   }
   .topo-link {
-    flex: 1 1 110px; min-width: 90px;
-    display: flex; align-items: center; gap: 6px; justify-content: center;
+    flex: 1 1 64px; min-width: 54px;
+    display: flex; align-items: center; gap: 4px; justify-content: center;
   }
   .topo-wire {
     flex: 1; height: 2px; border-radius: 999px;
     background: linear-gradient(90deg, var(--md-sys-color-primary), color-mix(in srgb, var(--md-sys-color-primary) 45%, var(--md-sys-color-tertiary)));
   }
   .topo-link-lbl {
-    padding: 2px 8px; border-radius: var(--md-sys-shape-corner-full);
+    padding: 2px 7px; border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-surface-container-lowest);
     border: 1px solid var(--md-sys-color-outline-variant);
     color: var(--md-sys-color-on-surface-variant);
-    font-size: 10px; font-weight: 700; white-space: nowrap;
+    font-size: 9.5px; font-weight: 700; white-space: nowrap;
   }
   .ap-model-chip {
     padding: 2px 7px; border-radius: var(--md-sys-shape-corner-full);
@@ -1981,9 +1993,29 @@ const CARD_CSS = `
 
   .empty-msg { font-size: 12px; color: var(--md-sys-color-on-surface-variant); padding: 16px; text-align: center; background: var(--md-sys-color-surface-container); border-radius: 24px; }
 
-  @media (max-width: 500px) {
+  @container egcard (max-width: 395px) {
+    .bento-compute { grid-template-columns: minmax(110px, 0.78fr) minmax(0, 1.22fr); gap: 8px; }
+    .wavy-ring-wrap, .wavy-ring-svg { width: 94px; height: 94px; }
+    .wavy-ring-val { font-size: 21px; }
+    .bento-metric-card { padding: 10px 11px; border-radius: 20px; }
+    .bento-metric-title { font-size: 11.5px; }
+    .bento-metric-pct { font-size: 17px; }
+    .bento-metric-cap { font-size: 10.5px; }
+    .flow-card { padding: 10px 10px; }
+    .flow-head { flex-wrap: wrap; row-gap: 2px; }
+    .flow-val { font-size: 18px; }
+    .flow-unit { font-size: 10px; }
+    .dev-meta-grid { grid-template-columns: 1fr; }
+  }
+  @container egcard (max-width: 380px) {
+    .vlan-card-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container egcard (max-width: 315px) {
     .bento-compute { grid-template-columns: 1fr; }
     .traffic-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 500px) {
     .vlan-card-grid { grid-template-columns: 1fr; }
     .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -2669,7 +2701,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const chips = [];
     chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`]);
     if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`]);
-    chips.push(["hub", `Perangkat Reyee: ${devLoad.total}/${devLoad.capacity}`]);
+    chips.push(["hub", `Reyee: ${devLoad.total}/${devLoad.capacity}`]);
 
     const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
@@ -2691,7 +2723,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           <div class="bento-stack">
             <div class="bento-metric-card ${memCardCls}">
               <div class="bento-metric-head">
-                <div>
+                <div class="bento-metric-info">
                   <div class="bento-metric-title">Memori</div>
                   ${memSub ? `<div class="bento-metric-sub">${_esc(memSub)}</div>` : ""}
                 </div>
@@ -2701,7 +2733,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             </div>
             <div class="bento-metric-card st">
               <div class="bento-metric-head">
-                <div>
+                <div class="bento-metric-info">
                   <div class="bento-metric-title">Beban Client</div>
                   <div class="bento-metric-sub">Kabel ${wired} • WiFi ${wireless}</div>
                 </div>
@@ -2719,7 +2751,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           <div class="bento-stack">
             <div class="bento-metric-card mem">
               <div class="bento-metric-head">
-                <div>
+                <div class="bento-metric-info">
                   <div class="bento-metric-title">Beban Client</div>
                   <div class="bento-metric-sub">Kabel ${wired} • WiFi ${wireless}</div>
                 </div>
@@ -2729,7 +2761,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             </div>
             <div class="bento-metric-card st">
               <div class="bento-metric-head">
-                <div>
+                <div class="bento-metric-info">
                   <div class="bento-metric-title">Beban Perangkat</div>
                   <div class="bento-metric-sub">${_esc(devSub)}</div>
                 </div>
@@ -2879,12 +2911,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const fp = `${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
     this._setSectionHtml("sec-traffic", "traffic", fp, () => `
       <div class="flow-card down">
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Maks ${this._peakDown.toFixed(1)}</span></div>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Max ${this._peakDown.toFixed(1)}</span></div>
         <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "egDownGrad")}
       </div>
       <div class="flow-card up">
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Maks ${this._peakUp.toFixed(1)}</span></div>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Max ${this._peakUp.toFixed(1)}</span></div>
         <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
         ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "egUpGrad")}
       </div>

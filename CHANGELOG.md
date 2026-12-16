@@ -4,6 +4,17 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.3.1 — Perbaikan Layout Responsif Kolom Sempit (Anti-Potong & Anti-Overflow)
+
+### Penyempurnaan UI & Proporsi Kolom (`ruijie-reyee-eg105g-card` v2.3.1)
+- **Atasi Angka Keluar Batas (`29/100`) & Judul Terbungkus di Bento:** Menambahkan CSS *Container Queries* (`container-type: inline-size; container-name: egcard`) pada `ha-card`, menyeimbangkan rasio kolom `.bento-compute`, menambahkan `.bento-metric-info` (`min-width: 0; flex: 1`) serta `overflow: hidden` agar `Beban Client` (`29/100`) dan `Beban Perangkat` (`2/32`) tetap muat presisi dalam 1 baris tanpa meluber keluar batas kartu pada kolom dashboard sempit.
+- **Progress Bar Kecil Lebih Tegas:** Memperlebar batas minimum bar aktif dari `6px` menjadi `14px` agar persentase kecil seperti `2/32` tetap tampil berbentuk kapsul bar yang jelas.
+- **Chip Ringkasan Satu Baris Rapi:** Memadatkan spasi chip `.hw-chips` serta menyederhanakan label `Perangkat Reyee: 2/32` menjadi **`Reyee: 2/32`** sehingga `WAN: STATIC`, `WiFi: 4/4 SSID`, dan `Reyee: 2/32` sejajar dalam satu baris.
+- **Traffic WAN Live Tanpa Potong (`Max`):** Mengganti label `Maks` menjadi `Max` tanpa ellipsis (`flex-shrink: 0`) dan merapikan ukuran font kartu flow & header hero agar `ROUTER` + versi firmware serta angka puncak traffic tampil utuh tanpa terpotong `...`.
+- **Polishing Kartu Access Point di Kolom Sempit:** Menyesuaikan ukuran pill topologi mini dan izin bungkus rapi pada judul baris AP.
+
+---
+
 ## v2.3.0 — Kartu Access Point & Topologi Reyee + Peningkatan Mesin SNMP CPU
 
 ### Fitur Baru di Dashboard Card (`ruijie-reyee-eg105g-card` v2.3.0)

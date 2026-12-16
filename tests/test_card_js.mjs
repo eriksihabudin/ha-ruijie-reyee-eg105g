@@ -386,11 +386,14 @@ assert.ok(resHtml.includes("CPU"));
 assert.ok(resHtml.includes("Uptime 2j 0m"));
 assert.ok(resHtml.includes("m3-wavy-bar"));
 assert.ok(!resHtml.includes("Isolasi VLAN"));
-assert.ok(resHtml.includes("Perangkat Reyee: 2/32"));
+assert.ok(resHtml.includes("bento-metric-info"));
+assert.ok(resHtml.includes("Reyee: 2/32"));
 assert.ok(!resHtml.includes("Reyee Hilir:"));
 
 // Default fiber bridge, live traffic & clickable WAN meta badge
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
+assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("Max "));
+assert.ok(!sr.getElementById("sec-traffic").innerHTML.includes("Maks "));
 assert.ok(sr.getElementById("net-bridge-slot").innerHTML.includes("fiber-comet"));
 const netMetaEl = sr.getElementById("net-iface-meta");
 assert.equal(netMetaEl.textContent, "WAN • 203.0.113.10");
@@ -421,6 +424,8 @@ assert.ok(sr.innerHTML.includes("--md-sys-color-primary"));
 assert.ok(sr.innerHTML.includes("--ha-card-background"));
 assert.ok(sr.innerHTML.includes("--md-sys-motion-spring-fast-spatial"));
 assert.ok(sr.innerHTML.includes("m3-seg-list"));
+assert.ok(sr.innerHTML.includes("container-type: inline-size"));
+assert.ok(sr.innerHTML.includes("@container egcard"));
 
 // VLAN Cards
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("m3-shape-badge"));
@@ -693,8 +698,8 @@ assert.ok(!noCpuRes.includes("calc(58.0% - 3px)"));
 assert.ok(noCpuRes.includes("Beban Perangkat"));
 assert.ok(noCpuRes.includes("Router + 1 Hilir"));
 assert.ok(noCpuRes.includes('2<span class="bento-metric-cap">/32</span>'));
-assert.ok(noCpuRes.includes("calc(6.3% - 3px);min-width:6px"));
-assert.ok(noCpuRes.includes("Perangkat Reyee: 2/32"));
+assert.ok(noCpuRes.includes("calc(6.3% - 3px);min-width:14px"));
+assert.ok(noCpuRes.includes("Reyee: 2/32"));
 assert.ok(!noCpuRes.includes("Port &amp; WiFi"));
 assert.ok(!noCpuRes.includes("Isolasi VLAN"));
 assert.ok(!noCpuRes.includes("Unknown"));
