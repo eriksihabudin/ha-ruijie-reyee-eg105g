@@ -10,6 +10,18 @@ Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk r
 
 ---
 
+## 📸 Tampilan Dashboard Card
+
+| Overview & Hybrid Port Inspector | Manajemen Client & Filter VLAN |
+| :---: | :---: |
+| ![Overview & Hybrid Port Inspector](docs/screenshots/overview-port-inspector.png) | ![Manajemen Client & Filter VLAN](docs/screenshots/tab-clients.png) |
+| **Kontrol Cepat, WiFi SSID & Firewall** | **Detail Jaringan, VLAN & Topologi** |
+| ![Kontrol Cepat, WiFi SSID & Firewall](docs/screenshots/tab-controls.png) | ![Detail Jaringan, VLAN & Topologi](docs/screenshots/tab-network.png) |
+
+> *Seluruh tangkapan layar dirender langsung dari komponen `ruijie-reyee-eg105g-card` dengan data simulasi (`RFC 1918 / RFC 5737`).*
+
+---
+
 ## 🔒 Privasi & Koneksi Lokal
 
 - Semua polling berjalan langsung di LAN antara Home Assistant dan IP lokal router Anda (contoh: `192.168.110.1`) — tidak ada data yang dikirim ke server eksternal maupun Ruijie Cloud.

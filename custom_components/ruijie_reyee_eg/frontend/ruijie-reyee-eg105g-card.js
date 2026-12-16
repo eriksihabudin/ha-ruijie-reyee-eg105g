@@ -342,6 +342,7 @@ const CARD_CSS = `
     --eg-muted: var(--secondary-text-color, #64748b);
     --eg-border: var(--divider-color, rgba(148, 163, 184, 0.22));
     --eg-surface: var(--secondary-background-color, rgba(148, 163, 184, 0.08));
+    --eg-surface-2: rgba(148, 163, 184, 0.11);
     --eg-accent: var(--primary-color, #0ea5e9);
     --eg-down: #06b6d4;
     --eg-up: #6366f1;
@@ -403,6 +404,7 @@ const CARD_CSS = `
   }
 
   ha-card {
+    display: block;
     position: relative;
     overflow: hidden;
     background: var(--eg-bg);
