@@ -363,6 +363,8 @@ assert.ok(resHtml.includes("CPU"));
 assert.ok(resHtml.includes("Uptime 2j 0m"));
 assert.ok(resHtml.includes("m3-wavy-bar"));
 assert.ok(!resHtml.includes("Isolasi VLAN"));
+assert.ok(resHtml.includes("Perangkat Reyee: 2/32"));
+assert.ok(!resHtml.includes("Reyee Hilir:"));
 
 // Default fiber bridge, live traffic & clickable WAN meta badge
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
@@ -638,7 +640,12 @@ assert.ok(noCpuRes.includes("Beban Client"));
 assert.ok(noCpuRes.includes('29<span class="bento-metric-cap">/100</span>'));
 assert.ok(noCpuRes.includes("calc(29.0% - 3px)"));
 assert.ok(!noCpuRes.includes("calc(58.0% - 3px)"));
-assert.ok(noCpuRes.includes("Port &amp; WiFi"));
+assert.ok(noCpuRes.includes("Beban Perangkat"));
+assert.ok(noCpuRes.includes("Router + 1 Hilir"));
+assert.ok(noCpuRes.includes('2<span class="bento-metric-cap">/32</span>'));
+assert.ok(noCpuRes.includes("calc(6.3% - 3px);min-width:6px"));
+assert.ok(noCpuRes.includes("Perangkat Reyee: 2/32"));
+assert.ok(!noCpuRes.includes("Port &amp; WiFi"));
 assert.ok(!noCpuRes.includes("Isolasi VLAN"));
 assert.ok(!noCpuRes.includes("Unknown"));
 

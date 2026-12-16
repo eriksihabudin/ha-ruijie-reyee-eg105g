@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.2.4 — Kartu Beban Perangkat Reyee (2/32) & Chip Perangkat Reyee
+
+### Peningkatan Telemetri & Tampilan Kartu (`v2.2.4`)
+- **Kartu `Beban Perangkat` di Sumber Daya Router:** Menggantikan kartu `Port & WiFi` pada kolom kanan bawah *Sumber Daya Router* (saat metrik CPU lokal belum aktif) menjadi **`Beban Perangkat`** dengan format `<total>/<kapasitas>` (mis. `2/32`), subjudul status (`Router + 1 Hilir` atau `Router Standalone`), serta progress bar akurat lengkap dengan `min-width: 6px` agar persentase kecil tetap terlihat tegas.
+- **Chip `Perangkat Reyee: 2/32`:** Memperbarui chip `.hw-chips` dari `Reyee Hilir: 1` menjadi **`Perangkat Reyee: 2/32`** yang menghitung Router utama bersama perangkat Reyee hilir sesuai metrik resmi *Device Load* di eWeb / Ruijie Cloud dan kapasitas `max_ap_num` tiap model (`32` untuk EG105G-V3).
+- **Atribut Sensor Topologi Diperkaya:** Menambahkan atribut `total_reyee_devices`, `online_reyee_devices`, `downstream_count`, dan `device_capacity` pada sensor `Info: Downstream Devices` ([sensor.py](custom_components/ruijie_reyee_eg/sensor.py)).
+
+---
+
 ## v2.2.3 — Penghapusan Chip Isolasi VLAN di Sumber Daya Router
 
 ### Perbaikan Tampilan (`ruijie-reyee-eg105g-card` v2.2.3)

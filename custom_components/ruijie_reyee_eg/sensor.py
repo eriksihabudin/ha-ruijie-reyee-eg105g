@@ -42,6 +42,15 @@ _RECOMMENDED_CLIENT_BY_MODEL: tuple[tuple[str, int], ...] = (
     ("EG3230", 600),
 )
 
+_RECOMMENDED_DEVICE_BY_MODEL: tuple[tuple[str, int], ...] = (
+    ("EG105", 32),
+    ("EG209", 150),
+    ("EG210", 150),
+    ("EG305", 300),
+    ("EG310", 300),
+    ("EG3230", 500),
+)
+
 
 def _positive_int(value: Any) -> int | None:
     s = str(value or "").strip()
@@ -61,6 +70,18 @@ def _recommended_client_capacity(sysinfo: dict[str, Any]) -> int:
     if max_sta is not None:
         return max_sta // 2 if max_sta >= 200 else max_sta
     return 100
+
+
+def _recommended_device_capacity(sysinfo: dict[str, Any]) -> int:
+    """Return managed Reyee device capacity (max_ap_num or model default)."""
+    max_ap = _positive_int(sysinfo.get("max_ap_num"))
+    if max_ap is not None:
+        return max_ap
+    model = str(sysinfo.get("model") or sysinfo.get("product_class") or "").upper()
+    for prefix, cap in _RECOMMENDED_DEVICE_BY_MODEL:
+        if prefix in model:
+            return cap
+    return 32
 
 
 def _wan_line_label(ifname: str) -> str:
@@ -618,9 +639,17 @@ class ReyeeTopologyCountSensor(ReyeeGatewayEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        topo = [n for n in (self.coordinator.data or {}).get("topology", []) if n.get("depth", 0) > 0]
+        data = self.coordinator.data or {}
+        all_topo = [n for n in data.get("topology", []) if isinstance(n, dict)]
+        topo = [n for n in all_topo if n.get("depth", 0) > 0]
+        total_reyee = len(all_topo) if all_topo else 1
+        online_reyee = sum(1 for n in all_topo if n.get("online", True)) if all_topo else 1
         return {
             "entity_role": "downstream_devices",
+            "total_reyee_devices": total_reyee,
+            "online_reyee_devices": online_reyee,
+            "downstream_count": len(topo),
+            "device_capacity": _recommended_device_capacity(data.get("sysinfo", {})),
             "devices": [
                 {
                     "name": n.get("name"),

@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.3)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.4)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.2.3";
+const CARD_VERSION = "2.2.4";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -211,6 +211,10 @@ const PREVIEW_STATES = {
     entity_id: "sensor.rg_eg105g_v3_downstream_reyee_devices",
     state: "2",
     attributes: {
+      total_reyee_devices: 3,
+      online_reyee_devices: 3,
+      downstream_count: 2,
+      device_capacity: 32,
       devices: [
         { name: "AP Ruang Tamu", type: "EAP", model: "RG-RAP2260", ip: "192.168.0.2", online: true },
         { name: "Switch Ruang Kerja", type: "ES", model: "RG-ES209GC-P", ip: "192.168.0.3", online: true },
@@ -582,7 +586,7 @@ function _m3ProgressBarHtml(pct, tone = "primary", wavy = true) {
   const showRest = safe < 97;
   const clipStyle = safe <= 0
     ? "width:0;display:none"
-    : (showRest ? `width:calc(${safe.toFixed(1)}% - 3px)` : "width:100%");
+    : (showRest ? `width:calc(${safe.toFixed(1)}% - 3px);min-width:6px` : "width:100%");
   const activeInner = wavy
     ? `<svg class="m3-wave-svg" viewBox="0 0 540 14" preserveAspectRatio="none" aria-hidden="true">
          <path d="${_WAVY_LINEAR_PATH}" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" />
@@ -2490,6 +2494,39 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     return 100;
   }
 
+  _resolveDeviceLoad(data) {
+    const topoAttr = (data && data.topology && data.topology.attributes) || {};
+    const gwAttr = (data && data.gateway && data.gateway.attributes) || {};
+    const downstreamDevs = Array.isArray(topoAttr.devices) ? topoAttr.devices : [];
+    const downstreamRaw = _num(topoAttr.downstream_count, null)
+      ?? (data && data.topology ? _num(data.topology.state, downstreamDevs.length) : downstreamDevs.length);
+    const downstream = Math.max(0, Math.round(downstreamRaw || 0));
+
+    const explicitTotal = _num(topoAttr.online_reyee_devices, null) ?? _num(topoAttr.total_reyee_devices, null);
+    const total = explicitTotal !== null && explicitTotal > 0 ? Math.round(explicitTotal) : 1 + downstream;
+
+    let capacity = _num(topoAttr.device_capacity, null) ?? _num(gwAttr.max_ap_num, null);
+    if (capacity === null || capacity <= 0) {
+      const model = String((data && data.gateway && data.gateway.state) || "").toUpperCase();
+      const modelCaps = [
+        ["EG105", 32],
+        ["EG209", 150],
+        ["EG210", 150],
+        ["EG305", 300],
+        ["EG310", 300],
+        ["EG3230", 500],
+      ];
+      for (const [prefix, cap] of modelCaps) {
+        if (model.includes(prefix)) {
+          capacity = cap;
+          break;
+        }
+      }
+    }
+    if (capacity === null || capacity <= 0) capacity = 32;
+    return { total, downstream, capacity: Math.max(1, Math.round(capacity)) };
+  }
+
   _renderResources(data) {
     const el = this.shadowRoot.getElementById("sec-resources");
     if (this._config.show_resources === false) {
@@ -2512,29 +2549,29 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const wired = data.wired ? _num(data.wired.state, 0) : _num(clientAttrs.wired, 0);
     const wireless = data.wireless ? _num(data.wireless.state, 0) : _num(clientAttrs.wireless, 0);
     const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
-    const ports = data.ports || [];
-    const upPorts = ports.filter((p) => p.state === "up").length;
     const onSsids = (data.ssids || []).filter((s) => this._isSwitchOn(s)).length;
     const totalSsids = (data.ssids || []).length;
+    const devLoad = this._resolveDeviceLoad(data);
 
     const activeWanAttr = (data.activeWan && data.activeWan.attributes) || {};
     const activeWanName = ((data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan").toUpperCase();
     const wanProto = activeWanAttr.wan_ip_mode || (activeWanAttr.protocol ? String(activeWanAttr.protocol).toUpperCase() : "");
-    const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
 
     const chips = [];
     chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`]);
     if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`]);
-    if (topoDevs.length > 0) chips.push(["hub", `Reyee Hilir: ${topoDevs.length}`]);
+    chips.push(["hub", `Perangkat Reyee: ${devLoad.total}/${devLoad.capacity}`]);
 
-    const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${upPorts}|${ports.length}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
+    const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
       const memCardCls = memTone === "bad" ? "bad" : (memTone === "warn" ? "warn" : "mem");
       const clientCapPct = Math.min(100, Math.round((totalClients / clientCapacity) * 100));
       const clientTone = clientCapPct > 85 ? "bad" : (clientCapPct > 70 ? "warn" : (cpuPct !== null ? "tertiary" : "primary"));
-      const portActivePct = ports.length > 0 ? Math.round((upPorts / ports.length) * 100) : 0;
+      const devCapPct = Math.min(100, Number(((devLoad.total / devLoad.capacity) * 100).toFixed(1)));
+      const devTone = devCapPct > 85 ? "bad" : (devCapPct > 70 ? "warn" : "tertiary");
+      const devSub = devLoad.downstream > 0 ? `Router + ${devLoad.downstream} Hilir` : "Router Standalone";
 
       const bentoHtml = cpuPct !== null
         ? `
@@ -2584,12 +2621,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             <div class="bento-metric-card st">
               <div class="bento-metric-head">
                 <div>
-                  <div class="bento-metric-title">Port &amp; WiFi</div>
-                  <div class="bento-metric-sub">${onSsids}/${totalSsids || 0} SSID • ${vlans.length} VLAN</div>
+                  <div class="bento-metric-title">Beban Perangkat</div>
+                  <div class="bento-metric-sub">${_esc(devSub)}</div>
                 </div>
-                <div class="bento-metric-pct">${upPorts}/${ports.length || 5}</div>
+                <div class="bento-metric-pct">${devLoad.total}<span class="bento-metric-cap">/${devLoad.capacity}</span></div>
               </div>
-              ${_m3ProgressBarHtml(portActivePct, "tertiary", false)}
+              ${_m3ProgressBarHtml(devCapPct, devTone, false)}
             </div>
           </div>
         `;

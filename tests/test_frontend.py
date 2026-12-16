@@ -112,10 +112,16 @@ class TestFrontendAndEnrichedSensors(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gw_attrs_eg105["max_sta_num"], 200)
         self.assertEqual(gw_attrs_eg105["max_ap_num"], 32)
         self.assertEqual(by_uid["eg_card_attr_clients_all"].extra_state_attributes["client_capacity"], 100)
+        ds_attrs_eg105 = by_uid["eg_card_attr_downstream_devices"].extra_state_attributes
+        self.assertEqual(ds_attrs_eg105["total_reyee_devices"], 2)
+        self.assertEqual(ds_attrs_eg105["online_reyee_devices"], 2)
+        self.assertEqual(ds_attrs_eg105["downstream_count"], 1)
+        self.assertEqual(ds_attrs_eg105["device_capacity"], 32)
 
         coord.data["sysinfo"] = {"model": "EG210G-P", "max_sta_num": "400", "max_ap_num": "64"}
         self.assertEqual(by_uid["eg_card_attr_gateway_model"].extra_state_attributes["recommended_clients"], 200)
         self.assertEqual(by_uid["eg_card_attr_clients_all"].extra_state_attributes["client_capacity"], 200)
+        self.assertEqual(by_uid["eg_card_attr_downstream_devices"].extra_state_attributes["device_capacity"], 64)
 
         blocked_attrs = by_uid["eg_card_attr_blocked_clients"].extra_state_attributes
         self.assertEqual(blocked_attrs["rules"][0]["uuid"], "rule1")
