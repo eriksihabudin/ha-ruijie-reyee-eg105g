@@ -1,36 +1,136 @@
 /**
- * Ruijie Reyee EG105G-V3 Command Center Card & Visual Editor
- * Ground-up Material Design 3 Expressive (m3.material.io) & Material Web architecture:
- * - Acyclic Material You (--md-sys-color-*) dynamic color inheritance + Light/Dark presets
- * - Zero-emoji Material Symbols Rounded inline vector iconography
- * - M3 Expressive Shape Language (Sunny-12, Cookie-8, Clover-4, Pill Morphing)
- * - Spring Physics Motion (CSS linear() springs), State Layers & Pointer Ink Ripples
- * - Android 16 / M3E Grouped Settings Lists, Track-Gap Gauges & Segmented Progress
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.0)
+ * Complete Material Design 3 Expressive (m3.material.io) &
+ * Material Web (material-components/material-web) ground-up architecture:
+ * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
+ * - 8 Color Themes (Auto HA, Reyee Blue, Teal, Violet, Amber, Rose, Emerald Sage, Monochrome)
+ *   + Theme Mode (Auto, Dark, Light) & Legacy color_scheme backward compatibility
+ * - 6 Selectable Network Flow Bridge styles with Stutter-Free Realtime playbackRate motion
+ * - Asymmetric Editorial Bento layout, Wavy Circular & Linear Progress indicators,
+ *   M3 Navigation Bar, 1-Row 5-Port RJ45 Inspector, Segmented Lists & Filled M3 Editor
  */
+
+(() => {
+  "use strict";
 
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.1.1";
+const CARD_VERSION = "2.2.0";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
   title: "",
   device_id: "",
+  color_theme: "auto",
+  theme_mode: "auto",
+  network_style: "fiber",
+  network_speed_mode: "realtime",
   layout: "tabbed",
   default_tab: "overview",
-  color_scheme: "auto",
-  motion_scheme: "expressive",
   animations: true,
   require_confirm: true,
-  show_ports: true,
-  show_traffic: true,
   show_resources: true,
-  show_controls: true,
+  show_traffic: true,
+  show_ports: true,
   show_clients: true,
+  show_controls: true,
   compact: false,
   max_clients: 12,
 };
+
+const COLOR_THEMES = {
+  auto: { label: "Auto (HA)", swatch: "" },
+  blue: { label: "Reyee Blue", swatch: "#2563eb" },
+  teal: { label: "Teal Ocean", swatch: "#0d9488" },
+  violet: { label: "Violet", swatch: "#7c3aed" },
+  amber: { label: "Warm Amber", swatch: "#d97706" },
+  rose: { label: "Rose Coral", swatch: "#e11d48" },
+  sage: { label: "Emerald Sage", swatch: "#16a34a" },
+  monochrome: { label: "Monochrome", swatch: "#475569" },
+};
+
+const NETWORK_STYLES = {
+  fiber: "Fiber-Optic",
+  ethernet: "Ethernet",
+  spectrum: "Spectrum",
+  rail: "Rail + Pill",
+  wavy: "Wavy M3",
+  none: "Sembunyikan",
+};
+
+const NETWORK_SPEED_MODES = {
+  realtime: "Realtime",
+  constant: "Konstan",
+  off: "Statis",
+};
+
+function _normalizeThemeConfig(rawCfg) {
+  const cfg = { ...DEFAULT_CONFIG, ...(rawCfg || {}) };
+  const legacyMap = {
+    reyee_blue: "blue",
+    tonal_ocean: "teal",
+    expressive_indigo: "violet",
+    vibrant_violet: "violet",
+    olive_sage: "sage",
+    emerald_sage: "sage",
+  };
+  const explicitColor = rawCfg && rawCfg.color_theme;
+  const legacyScheme = rawCfg && rawCfg.color_scheme;
+  if (!explicitColor && legacyScheme) {
+    if (legacyScheme === "material_light") {
+      if (!rawCfg.theme_mode || rawCfg.theme_mode === "auto") {
+        cfg.theme_mode = "light";
+      }
+      cfg.color_theme = "auto";
+    } else if (legacyMap[legacyScheme]) {
+      cfg.color_theme = legacyMap[legacyScheme];
+    } else if (COLOR_THEMES[legacyScheme]) {
+      cfg.color_theme = legacyScheme;
+    }
+  }
+  if (!COLOR_THEMES[cfg.color_theme]) cfg.color_theme = "auto";
+  if (!["auto", "dark", "light"].includes(cfg.theme_mode)) cfg.theme_mode = "auto";
+  if (!NETWORK_STYLES[cfg.network_style]) cfg.network_style = "fiber";
+  if (!NETWORK_SPEED_MODES[cfg.network_speed_mode]) cfg.network_speed_mode = "realtime";
+  if (rawCfg && rawCfg.show_traffic === undefined && rawCfg.show_network !== undefined) {
+    cfg.show_traffic = Boolean(rawCfg.show_network);
+  }
+  if (rawCfg && rawCfg.animations === undefined && rawCfg.motion_scheme === "off") {
+    cfg.animations = false;
+  }
+  return cfg;
+}
+
+function _parseColorLuminance(cssColor) {
+  const s = String(cssColor || "").trim().toLowerCase();
+  if (!s) return null;
+  let r;
+  let g;
+  let b;
+  if (s.startsWith("#")) {
+    const hex = s.slice(1);
+    if (hex.length === 3) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (hex.length === 6 || hex.length === 8) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    } else {
+      return null;
+    }
+  } else {
+    const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+    if (!m) return null;
+    r = Number(m[1]);
+    g = Number(m[2]);
+    b = Number(m[3]);
+  }
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null;
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
 
 const PREVIEW_STATES = {
   _isPreview: true,
@@ -43,7 +143,7 @@ const PREVIEW_STATES = {
       hardware_version: "V3.0",
       serial_number: "PREVIEW001",
       mac: "00:74:9c:11:22:33",
-      forward_mode: "router",
+      forward_mode: "ROUTER",
     },
   },
   internet: {
@@ -72,52 +172,53 @@ const PREVIEW_STATES = {
   wanDown: { entity_id: "sensor.rg_eg105g_v3_wan_download", state: "84.62", attributes: { raw_bytes_per_sec: 10577500 }, last_updated: "p1" },
   wanUp: { entity_id: "sensor.rg_eg105g_v3_wan_upload", state: "19.35", attributes: { raw_bytes_per_sec: 2418750 }, last_updated: "p1" },
   cpu: { entity_id: "sensor.rg_eg105g_v3_cpu_usage", state: "18", attributes: {} },
-  memory: { entity_id: "sensor.rg_eg105g_v3_memory_usage", state: "44", attributes: { used_mb: 56.3, total_mb: 128.0 } },
+  memory: { entity_id: "sensor.rg_eg105g_v3_memory_usage", state: "42", attributes: { used_mb: 65.7, total_mb: 156.5 } },
   uptime: { entity_id: "sensor.rg_eg105g_v3_uptime", state: "361420", attributes: { local_time: "2026/12/15 00:35:00" } },
   clients: {
     entity_id: "sensor.rg_eg105g_v3_connected_clients",
-    state: "18",
+    state: "17",
     attributes: {
-      wired: 5,
-      wireless: 13,
-      by_vlan: { Main: 12, IoT: 4, CCTV: 2, Guest: 0 },
+      wired: 6,
+      wireless: 11,
+      by_vlan: { Main: 8, IoT: 4, CCTV: 3, Guest: 2 },
       vlans: [
-        { name: "Main", vlan_id: "10", cidr: "192.168.0.0/24", gateway: "192.168.0.1", count: 12, isolated: false, ssids: [{ name: "MyHome WiFi", enabled: true }] },
+        { name: "Main", vlan_id: "10", cidr: "192.168.0.0/24", gateway: "192.168.0.1", count: 8, isolated: false, ssids: [{ name: "MyHome WiFi", enabled: true }] },
         { name: "IoT", vlan_id: "20", cidr: "192.168.20.0/24", gateway: "192.168.20.1", count: 4, isolated: true, ssids: [{ name: "MyHome IoT", enabled: true }] },
-        { name: "CCTV", vlan_id: "30", cidr: "192.168.30.0/24", gateway: "192.168.30.1", count: 2, isolated: true, ssids: [{ name: "MyHome CCTV", enabled: true }] },
-        { name: "Guest", vlan_id: "40", cidr: "192.168.40.0/24", gateway: "192.168.40.1", count: 0, isolated: true, ssids: [{ name: "MyHome Guest", enabled: true }] },
+        { name: "CCTV", vlan_id: "30", cidr: "192.168.30.0/24", gateway: "192.168.30.1", count: 3, isolated: true, ssids: [{ name: "MyHome CCTV", enabled: true }] },
+        { name: "Guest", vlan_id: "40", cidr: "192.168.40.0/24", gateway: "192.168.40.1", count: 2, isolated: true, ssids: [{ name: "MyHome Guest", enabled: false }] },
       ],
       clients: [
-        { name: "Home Server", ip: "192.168.110.10", mac: "00:11:22:33:44:10", vlan: "Main", connection: "wired", down_kbps: 4200, up_kbps: 850, blocked: false },
-        { name: "User Phone", ip: "192.168.110.51", mac: "aa:bb:cc:dd:ee:02", vlan: "Main", connection: "wireless", ssid: "MyHome WiFi", rssi: "-52", down_kbps: 1450, up_kbps: 310, blocked: false },
-        { name: "Tablet Anak", ip: "192.168.110.65", mac: "aa:bb:cc:dd:ee:09", vlan: "Main", connection: "wireless", ssid: "MyHome WiFi", rssi: "-61", down_kbps: 0, up_kbps: 0, blocked: true },
+        { name: "Home Server", ip: "192.168.0.10", mac: "02:00:00:00:10:10", vlan: "Main", connection: "wired", down_kbps: 4280, up_kbps: 920, blocked: false },
+        { name: "User Phone", ip: "192.168.0.51", mac: "02:00:00:00:10:51", vlan: "Main", connection: "wireless", ssid: "MyHome WiFi", rssi: "-49", down_kbps: 1850, up_kbps: 410, blocked: false },
+        { name: "Camera-01", ip: "192.168.30.101", mac: "02:00:00:00:30:01", vlan: "CCTV", connection: "wired", down_kbps: 3120, up_kbps: 320, blocked: false },
+        { name: "Tablet Anak", ip: "192.168.0.65", mac: "02:00:00:00:10:65", vlan: "Main", connection: "wireless", ssid: "MyHome WiFi", rssi: "-61", down_kbps: 0, up_kbps: 0, blocked: true },
       ],
     },
   },
-  wired: { entity_id: "sensor.rg_eg105g_v3_wired_clients", state: "5", attributes: {} },
-  wireless: { entity_id: "sensor.rg_eg105g_v3_wireless_clients", state: "13", attributes: {} },
-  blocked: { entity_id: "sensor.rg_eg105g_v3_blocked_clients", state: "1", attributes: { rules: [{ uuid: "prev1", name: "Tablet Anak", mac: "aa:bb:cc:dd:ee:09", enabled: true }] } },
+  wired: { entity_id: "sensor.rg_eg105g_v3_wired_clients", state: "6", attributes: {} },
+  wireless: { entity_id: "sensor.rg_eg105g_v3_wireless_clients", state: "11", attributes: {} },
+  blocked: { entity_id: "sensor.rg_eg105g_v3_blocked_clients", state: "1", attributes: { rules: [{ uuid: "prev1", name: "Tablet Anak", mac: "02:00:00:00:10:65", enabled: true }] } },
   portForwards: {
     entity_id: "sensor.rg_eg105g_v3_port_forwards",
     state: "1",
-    attributes: { rules: [{ name: "Home Assistant", protocol: "TCP", wan_port: "8123", lan_ip: "192.168.110.10", lan_port: "8123" }] },
+    attributes: { rules: [{ name: "Home Assistant", protocol: "TCP", wan_port: "8123", lan_ip: "192.168.0.10", lan_port: "8123" }] },
   },
   topology: {
     entity_id: "sensor.rg_eg105g_v3_downstream_reyee_devices",
     state: "2",
     attributes: {
       devices: [
-        { name: "AP Ruang Tamu", type: "EAP", model: "RG-RAP2260", ip: "192.168.110.2", online: true },
-        { name: "Switch Ruang Kerja", type: "ES", model: "RG-ES209GC-P", ip: "192.168.110.3", online: true },
+        { name: "AP Ruang Tamu", type: "EAP", model: "RG-RAP2260", ip: "192.168.0.2", online: true },
+        { name: "Switch Ruang Kerja", type: "ES", model: "RG-ES209GC-P", ip: "192.168.0.3", online: true },
       ],
     },
   },
   ports: [
-    { entity_id: "sensor.port_wan0", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", interface_type: "WAN", speed_mbps: 1000, duplex: "full", ip: "203.0.113.45", gateway: "203.0.113.1", protocol: "static", wan_ip_mode: "Static IP", wan_mode_code: "S", vlan_mode: null, vlan_label: null, vlans: [] } },
+    { entity_id: "sensor.port_lan0", state: "down", attributes: { port_id: "1", panel: "LAN0", role: "LAN", speed_mbps: 0, ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [] } },
     { entity_id: "sensor.port_lan1", state: "up", attributes: { port_id: "2", panel: "LAN1", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "Default VLAN", alias: "Home Server", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }] } },
-    { entity_id: "sensor.port_lan2", state: "up", attributes: { port_id: "3", panel: "LAN2", role: "LAN", interface_type: "Trunk", vlan_mode: "trunk", vlan_label: "Trunk (4 VLAN)", alias: "AP Uplink", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }, { name: "IoT", vlan_id: "20", gateway: "192.168.20.1", cidr: "192.168.20.0/24", count: 4, isolated: true }, { name: "CCTV", vlan_id: "30", gateway: "192.168.30.1", cidr: "192.168.30.0/24", count: 2, isolated: true }, { name: "Guest", vlan_id: "40", gateway: "192.168.40.1", cidr: "192.168.40.0/24", count: 0, isolated: true }] } },
-    { entity_id: "sensor.port_lan3", state: "down", attributes: { port_id: "4", panel: "LAN3", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "Default VLAN", speed_mbps: 0, vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }] } },
-    { entity_id: "sensor.port_lan4", state: "up", attributes: { port_id: "5", panel: "LAN4", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "CCTV (VLAN 30)", alias: "NVR CCTV", speed_mbps: 1000, duplex: "full", ip: "192.168.30.1", cidr: "192.168.30.0/24", vlans: [{ name: "CCTV", vlan_id: "30", gateway: "192.168.30.1", cidr: "192.168.30.0/24", count: 2, isolated: true }] } },
+    { entity_id: "sensor.port_lan2", state: "up", attributes: { port_id: "3", panel: "LAN2", role: "LAN", interface_type: "Trunk", vlan_mode: "trunk", vlan_label: "Trunk (4 VLAN)", alias: "AP Uplink", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }, { name: "IoT", vlan_id: "20", gateway: "192.168.20.1", cidr: "192.168.20.0/24", count: 4, isolated: true }, { name: "CCTV", vlan_id: "30", gateway: "192.168.30.1", cidr: "192.168.30.0/24", count: 3, isolated: true }, { name: "Guest", vlan_id: "40", gateway: "192.168.40.1", cidr: "192.168.40.0/24", count: 2, isolated: true }] } },
+    { entity_id: "sensor.port_lan3", state: "down", attributes: { port_id: "4", panel: "LAN3/WAN1", role: "LAN", speed_mbps: 0, ip: "192.168.0.1", vlans: [] } },
+    { entity_id: "sensor.port_wan0", state: "up", attributes: { port_id: "5", panel: "WAN", role: "WAN", interface_type: "WAN", speed_mbps: 1000, duplex: "full", ip: "203.0.113.45", gateway: "203.0.113.1", protocol: "static", wan_ip_mode: "Static IP", wan_mode_code: "S", vlan_mode: null, vlan_label: null, vlans: [] } },
   ],
   wanRoles: [
     { entity_id: "sensor.wan_wan_role", state: "primary", attributes: { ifname: "wan", is_active: true, weight: "1" } },
@@ -136,16 +237,18 @@ const PREVIEW_STATES = {
   ssids: [
     { entity_id: "switch.rg_eg105g_v3_wifi_home", state: "on", attributes: { wlan_id: "1", ssid_name: "MyHome WiFi", vlan: "1" } },
     { entity_id: "switch.rg_eg105g_v3_wifi_iot", state: "on", attributes: { wlan_id: "2", ssid_name: "MyHome IoT", vlan: "20" } },
+    { entity_id: "switch.rg_eg105g_v3_wifi_cctv", state: "on", attributes: { wlan_id: "3", ssid_name: "MyHome CCTV", vlan: "30" } },
+    { entity_id: "switch.rg_eg105g_v3_wifi_guest", state: "off", attributes: { wlan_id: "4", ssid_name: "MyHome Guest", vlan: "40" } },
   ],
   deviceLeds: [{ entity_id: "switch.rg_eg105g_v3_led_gateway", state: "on", attributes: { device_label: "Gateway" } }],
   features: [{ entity_id: "switch.rg_eg105g_v3_hardware_nat", state: "on", attributes: { feature_name: "Hardware NAT" } }],
   firewallRules: [
-    { entity_id: "switch.rg_eg105g_v3_firewall_isolate", state: "on", attributes: { rule_type: "firewall", rule_name: "Isolate IoT Guest", src: "vlan20,vlan30,vlan40", dest: "wan" } },
+    { entity_id: "switch.rg_eg105g_v3_firewall_isolate", state: "on", attributes: { rule_type: "firewall", rule_name: "Isolate IoT & CCTV", src: "vlan20,vlan30,vlan40", dest: "wan" } },
   ],
   vpns: [{ entity_id: "switch.rg_eg105g_v3_openvpn_server", state: "off", attributes: { vpn_name: "OpenVPN Server" } }],
   blockRules: [],
-  refreshButton: null,
-  rebootButton: null,
+  refreshButton: { entity_id: "button.rg_eg105g_v3_refresh_data", state: "unknown", attributes: { entity_role: "refresh" } },
+  rebootButton: { entity_id: "button.rg_eg105g_v3_reboot_router", state: "unknown", attributes: { entity_role: "reboot" } },
 };
 
 function _esc(val) {
@@ -168,7 +271,7 @@ function _num(val, fallback = null) {
 
 function _fmtDuration(secVal) {
   const sec = _num(secVal);
-  if (sec === null) return "--";
+  if (sec === null || sec < 0) return null;
   const d = Math.floor(sec / 86400);
   const h = Math.floor((sec % 86400) / 3600);
   const m = Math.floor((sec % 3600) / 60);
@@ -201,10 +304,10 @@ function _fmtDns(raw) {
 
 function _vlanMeta(name) {
   const low = String(name || "").toLowerCase();
-  if (low.includes("iot")) return { icon: "lightbulb", tone: "iot" };
-  if (low.includes("cctv") || low.includes("cam")) return { icon: "videocam", tone: "cctv" };
-  if (low.includes("guest") || low.includes("tamu")) return { icon: "group", tone: "guest" };
-  return { icon: "home", tone: "main" };
+  if (low.includes("iot")) return { icon: "lightbulb", tone: "iot", shape: "clover4_40" };
+  if (low.includes("cctv") || low.includes("cam")) return { icon: "videocam", tone: "cctv", shape: "cookie12_40" };
+  if (low.includes("guest") || low.includes("tamu")) return { icon: "group", tone: "guest", shape: "squircle_40" };
+  return { icon: "home", tone: "main", shape: "squircle_40" };
 }
 
 function _cleanLabel(st, fallback = "", stripWifiPrefix = false) {
@@ -219,45 +322,107 @@ function _cleanLabel(st, fallback = "", stripWifiPrefix = false) {
   return raw.trim() || fallback;
 }
 
+function _cleanDeviceLabel(rawName, fallbackModel = "Ruijie Reyee EG105G") {
+  const raw = String(rawName || "").trim();
+  if (!raw) return fallbackModel;
+  const hostMatch = raw.match(/(\s*\([^)]+\))\s*$/);
+  const hostSuffix = hostMatch ? hostMatch[1].trimStart() : "";
+  const base = hostMatch ? raw.slice(0, hostMatch.index).trim() : raw;
+  const low = base.toLowerCase();
+  const dirty = (
+    !base
+    || /[\r\n]/.test(base)
+    || low.includes("cat:")
+    || low.includes("no such file")
+    || low.includes("permission denied")
+    || low.includes("command not found")
+  );
+  if (dirty) {
+    const fb = String(fallbackModel || "Ruijie Reyee EG105G").trim() || "Ruijie Reyee EG105G";
+    return hostSuffix ? `${fb} ${hostSuffix}` : fb;
+  }
+  return raw;
+}
+
+/* --------------------------------------------------------------------------
+ * Material 3 Expressive Shape Library (cookie12, clover4, burst8, squircle)
+ * -------------------------------------------------------------------------- */
+
+function _m3ShapePath(kind, cx = 24, cy = 24, r = 20) {
+  const steps = kind === "cookie12" ? 72 : 64;
+  const pts = [];
+  for (let i = 0; i < steps; i += 1) {
+    const theta = (i / steps) * Math.PI * 2;
+    let rad = r;
+    if (kind === "cookie12") {
+      rad = r * (0.89 + 0.11 * Math.cos(12 * theta));
+    } else if (kind === "clover4") {
+      rad = r * (0.81 + 0.19 * Math.cos(4 * theta));
+    } else if (kind === "burst8") {
+      rad = r * (0.85 + 0.15 * Math.cos(8 * theta));
+    } else {
+      const c = Math.abs(Math.cos(theta));
+      const s = Math.abs(Math.sin(theta));
+      rad = (r * 0.94) / Math.pow(Math.pow(c, 4.2) + Math.pow(s, 4.2), 1 / 4.2);
+    }
+    pts.push([cx + rad * Math.cos(theta), cy + rad * Math.sin(theta)]);
+  }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const start = mid(pts[steps - 1], pts[0]);
+  let d = `M ${start[0].toFixed(2)},${start[1].toFixed(2)}`;
+  for (let i = 0; i < steps; i += 1) {
+    const curr = pts[i];
+    const next = pts[(i + 1) % steps];
+    const m = mid(curr, next);
+    d += ` Q ${curr[0].toFixed(2)},${curr[1].toFixed(2)} ${m[0].toFixed(2)},${m[1].toFixed(2)}`;
+  }
+  return `${d} Z`;
+}
+
+const _SHAPE_CACHE = {
+  cookie12_62: _m3ShapePath("cookie12", 31, 31, 27),
+  cookie12_40: _m3ShapePath("cookie12", 20, 20, 17.5),
+  clover4_40: _m3ShapePath("clover4", 20, 20, 17.5),
+  burst8_28: _m3ShapePath("burst8", 14, 14, 12.2),
+  squircle_40: _m3ShapePath("squircle", 20, 20, 17.5),
+};
+
 /* Material Symbols Rounded Vector Paths (Zero OS Emojis) */
 const _M3_ICON_PATHS = {
   router: "M20.2 5.9l.8-.8C19.6 3.7 17.8 3 16 3s-3.6.7-5 2.1l.8.8C13 4.8 14.5 4.2 16 4.2s3 .6 4.2 1.7zm-.9.8c-.9-.9-2.1-1.4-3.3-1.4s-2.4.5-3.3 1.4l.8.8c.7-.7 1.6-1 2.5-1s1.8.3 2.5 1l.8-.8zM19 13h-2V9h-2v4H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zM8 18H6v-2h2v2zm3.5 0h-2v-2h2v2zm3.5 0h-2v-2h2v2z",
   wifi: "M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.237 4.237 0 0 0-6 0zm-4-4l2 2a7.074 7.074 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13z",
   wifi_off: "M22.99 9C19.15 5.16 13.8 3.76 8.84 4.78l2.52 2.52c3.47-.17 6.99 1.05 9.63 3.7l2-2zm-4 4a9.793 9.793 0 0 0-4.49-2.56l3.53 3.53.96-.97zM2 3.05L5.07 6.1C3.6 6.82 2.22 7.78 1 9l2 2c1.23-1.23 2.65-2.16 4.17-2.78l2.24 2.24A9.876 9.876 0 0 0 5 13l2 2a7.043 7.043 0 0 1 4.58-2.06l1.95 1.95A4.19 4.19 0 0 0 9 17l3 3 3-3c-.54-.54-1.21-.91-1.92-1.1l6.15 6.15L20.5 20.8 3.27 3.57 2 3.05z",
   cable: "M20 5V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v1h-1v4c0 .55.45 1 1 1h1v7c0 1.1-.9 2-2 2s-2-.9-2-2V7c0-2.21-1.79-4-4-4S3 4.79 3 7v7H2v4c0 .55.45 1 1 1h1v1c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-1h1v-4c0-.55-.45-1-1-1h-1V7c0-1.1.9-2 2-2s2 .9 2 2v10c0 2.21 1.79 4 4 4s4-1.79 4-4v-7h1c.55 0 1-.45 1-1V5h-1z",
-  settings_ethernet: "M7.77 6.76L6.23 5.48.82 12l5.41 6.52 1.54-1.28L3.42 12l4.35-5.24zM7 13h2v-2H7v2zm10-2h-2v2h2v-2zm-6 2h2v-2h-2v2zm6.77-7.52l-1.54 1.28L20.58 12l-4.35 5.24 1.54 1.28L23.18 12l-5.41-6.52z",
-  public: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z",
+  rj45: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 4v8h3v3h4v-3h3V8H7zm2 1.5h1.5v3.5H9V9.5zm2.5 0H13v3.5h-1.5V9.5zm2.5 0h1.5v3.5H14V9.5z",
+  globe: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.81 2h2.95a15.65 15.65 0 0 0 1.38 3.56A8.03 8.03 0 0 1 5.07 16zm2.95-8H5.07a8.03 8.03 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.02 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z",
   shield: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z",
   lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
   bolt: "M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21z",
-  swap_horiz: "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z",
-  content_copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
-  check: "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
-  close: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
-  refresh: "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
-  power: "M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.05.88-3.89 2.29-5.17L5.88 5.42A8.957 8.957 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z",
-  search: "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+  swap: "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z",
+  copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+  check: "M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z",
+  off: "M7 11h10v2H7v-2z",
+  close: "M18.3 5.71 12 12l6.3 6.29-1.41 1.41L10.59 13.41 4.29 19.7 2.88 18.29 9.17 12 2.88 5.71 4.29 4.3l6.3 6.29 6.29-6.3 1.42 1.42Z",
+  refresh: "M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+  power: "M11 3h2v9h-2V3zm4.9 2.6l-1.4 1.4A5 5 0 1 1 9.5 7L8.1 5.6a7 7 0 1 0 7.8 0z",
+  restart: "M12 5V2L8 6l4 4V7a5 5 0 1 1-4.9 6H5.02A7 7 0 1 0 12 5z",
+  probe: "M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z",
   tune: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
-  dashboard: "M4 13h6c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1zm0 8h6c.55 0 1-.45 1-1v-4c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1zm10 0h6c.55 0 1-.45 1-1v-8c0-.55-.45-1-1-1h-6c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1zM13 4v4c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1h-6c-.55 0-1 .45-1 1z",
   devices: "M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z",
   hub: "M8.4 14.3L5.6 17.1c-.4-.2-.9-.3-1.4-.3-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3c0-.5-.1-1-.3-1.4l2.8-2.8c.9.7 2.1 1.2 3.3 1.2v2.4c-1.2.4-2 1.5-2 2.8 0 1.7 1.3 3 3 3s3-1.3 3-3c0-1.3-.8-2.4-2-2.8v-2.4c2.8-.5 5-2.9 5-5.8 0-3.3-2.7-6-6-6-1.3 0-2.5.4-3.5 1.1L7.7 5.3c.2-.4.3-.9.3-1.4 0-1.7-1.3-3-3-3S2 2.2 2 3.9s1.3 3 3 3c.5 0 1-.1 1.4-.3l1.9 1.9C7.5 9.5 7 10.7 7 12c0 .9.5 1.7 1.4 2.3z",
-  schedule: "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
+  clock: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.4l3.2 1.9-.8 1.4L11 13V7h2v5.4z",
   speed: "M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z",
   block: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z",
-  check_circle: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
   warning: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
   home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
   lightbulb: "M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z",
   videocam: "M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z",
   group: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
-  memory: "M15 9H9v6h6V9zm-2 4h-2v-2h2v2zm8-2V9h-2V7c0-1.1-.9-2-2-2h-2V3h-2v2h-2V3H9v2H7c-1.1 0-2 .9-2 2v2H3v2h2v2H3v2h2v2c0 1.1.9 2 2 2h2v2h2v-2h2v2h2v-2h2c1.1 0 2-.9 2-2v-2h2v-2h-2v-2h2zm-4 6H7V7h10v10z",
-  arrow_down: "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z",
-  arrow_up: "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
-  arrow_forward: "M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z",
+  down: "M11 4h2v10.2l3.6-3.6L18 12l-6 6-6-6 1.4-1.4 3.6 3.6V4z",
+  up: "M11 20h2V9.8l3.6 3.6L18 12l-6-6-6 6 1.4 1.4 3.6-3.6V20z",
   sort: "M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z",
   dns: "M20 13H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
-  open_in_new: "M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z",
-  bug_report: "M20 8h-2.81c-.45-.78-1.07-1.45-1.82-1.96L17 4.41 15.59 3l-2.17 2.17C12.96 5.06 12.49 5 12 5s-.96.06-1.41.17L8.41 3 7 4.41l1.62 1.63C7.88 6.55 7.26 7.22 6.81 8H4v2h2.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H4v2h2.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H20v-2h-2.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H20V8zm-6 8h-4v-2h4v2zm0-4h-4v-2h4v2z",
+  open: "M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z",
   alt_route: "M9.78 11.16l-1.42 1.42a7.177 7.177 0 0 1-1.36-1.4L8.4 9.75c.41.52.87.99 1.38 1.41zM11 6.01L11 2l-4 4 4 4V8h.12c1.1 0 1.99.9 1.99 2v10h2V10c0-2.21-1.79-4-4-4zm6 4L13 6l4-4v3.01c2.21 0 4 1.79 4 4V11h-2V9c0-1.1-.89-2-2-2z",
   lan: "M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3v7z",
   info: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
@@ -265,86 +430,314 @@ const _M3_ICON_PATHS = {
   led: "M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1l-.85.6V16h-4v-2.3l-.85-.6A4.997 4.997 0 0 1 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z",
   failover: "M16 3h5v5h-2V6.4l-5.3 5.3V21h-2v-9.3L6.4 6.4V8H4V3h5v2H7.8l4.2 4.2L16.2 5H16V3z",
   p2p: "M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z",
+  arrow_forward: "M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z",
 };
 
-function _m3Icon(name, cls = "m3-ico") {
+function _uiIconSvg(name, cls = "") {
   const d = _M3_ICON_PATHS[name] || _M3_ICON_PATHS.info;
-  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+  return `<svg class="ui-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
 }
-
-function _buildOrganicLobePath(cx, cy, rBase, rAmp, lobes, phase = 0) {
-  const steps = lobes * 2;
-  const h = Math.PI / lobes;
-  const pts = [];
-  for (let i = 0; i < steps; i += 1) {
-    const t = phase + i * h;
-    const r = rBase + rAmp * Math.cos(lobes * (t - phase));
-    pts.push({
-      x: cx + r * Math.cos(t),
-      y: cy + r * Math.sin(t),
-      tx: -r * Math.sin(t),
-      ty: r * Math.cos(t),
-      h: h * 0.40,
-    });
-  }
-  let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
-  for (let i = 0; i < steps; i += 1) {
-    const p0 = pts[i];
-    const p1 = pts[(i + 1) % steps];
-    const c1x = p0.x + p0.tx * p0.h;
-    const c1y = p0.y + p0.ty * p0.h;
-    const c2x = p1.x - p1.tx * p1.h;
-    const c2y = p1.y - p1.ty * p1.h;
-    d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
-  }
-  return `${d} Z`;
-}
-
-const _SUNNY_12_PATH = _buildOrganicLobePath(27, 27, 23.4, 2.5, 12, 0);
-const _COOKIE_8_PATH = _buildOrganicLobePath(18, 18, 15.2, 1.8, 8, 0);
-const _CLOVER_4_PATH = _buildOrganicLobePath(18, 18, 13.8, 3.1, 4, Math.PI / 4);
 
 function _ctrlIconName(kind) {
   const map = { flow: "speed", failover: "failover", led: "led", p2p: "p2p", wifi: "wifi", shield: "shield" };
   return map[kind] || "shield";
 }
 
-function _m3SwitchHtml() {
+function _tabIconSvg(tabId) {
+  const svgs = {
+    overview: '<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6c.6 0 1-.4 1-1V4c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v8c0 .6.4 1 1 1zm0 8h6c.6 0 1-.4 1-1v-4c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v4c0 .6.4 1 1 1zm10 0h6c.6 0 1-.4 1-1v-8c0-.6-.4-1-1-1h-6c-.6 0-1 .4-1 1v8c0 .6.4 1 1 1zM13 4v4c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V4c0-.6-.4-1-1-1h-6c-.6 0-1 .4-1 1z" fill="currentColor"/></svg>',
+    clients: `<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${_M3_ICON_PATHS.devices}" fill="currentColor"/></svg>`,
+    controls: `<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${_M3_ICON_PATHS.tune}" fill="currentColor"/></svg>`,
+    network: `<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${_M3_ICON_PATHS.hub}" fill="currentColor"/></svg>`,
+  };
+  return svgs[tabId] || "";
+}
+
+function _routerBadgeSvg(online) {
+  const gradId = online ? "egHeroCookieGradOn" : "egHeroCookieGradOff";
+  const cStart = online ? "var(--md-sys-color-primary-filled)" : "var(--md-sys-color-error)";
+  const cEnd = online ? "var(--md-sys-color-primary-accent-end)" : "var(--md-sys-color-error)";
+  const glyphStroke = "var(--md-sys-color-on-primary)";
+  const statusDot = online ? "var(--md-sys-color-success)" : "var(--md-sys-color-error)";
   return `
-    <span class="tg-track">
-      <span class="tg-thumb">
-        <svg class="tg-check" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6.4 11.4 3.2 8.2l1.1-1.1 2.1 2.1 5.3-5.3 1.1 1.1-6.4 6.4z" fill="currentColor"/>
-        </svg>
-        <svg class="tg-close" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M11.6 5.2 10.8 4.4 8 7.2 5.2 4.4 4.4 5.2 7.2 8 4.4 10.8 5.2 11.6 8 8.8 10.8 11.6 11.6 10.8 8.8 8z" fill="currentColor"/>
-        </svg>
-      </span>
-    </span>
+    <svg class="nas-badge m3-shape-sunny" viewBox="0 0 62 62" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gradId}" x1="10%" y1="5%" x2="90%" y2="95%">
+          <stop offset="0%" stop-color="${cStart}" />
+          <stop offset="100%" stop-color="${cEnd}" />
+        </linearGradient>
+      </defs>
+      <g class="nas-cookie-bg">
+        <path d="${_SHAPE_CACHE.cookie12_62}" fill="url(#${gradId})" />
+        <path d="${_SHAPE_CACHE.cookie12_62}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />
+      </g>
+      <g class="router-glyph">
+        <path d="M21 23 A13.5 13.5 0 0 1 41 23" fill="none" stroke="${glyphStroke}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M25.2 26.8 A7.6 7.6 0 0 1 36.8 26.8" fill="none" stroke="${glyphStroke}" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="17" y="31.5" width="28" height="10" rx="5" fill="${glyphStroke}"/>
+        <circle cx="22.0" cy="36.5" r="1.35" fill="${cStart}"/>
+        <circle cx="26.0" cy="36.5" r="1.35" fill="${cStart}"/>
+        <circle cx="30.0" cy="36.5" r="1.35" fill="${cStart}"/>
+        <circle cx="34.0" cy="36.5" r="1.35" fill="${cStart}"/>
+        <rect x="37.2" y="34.8" width="4.4" height="3.4" rx="1.7" fill="${statusDot}"/>
+      </g>
+      <circle cx="50" cy="12" r="6" fill="var(--md-sys-color-surface-container-low)" />
+      <circle cx="50" cy="12" r="3.9" fill="${statusDot}" />
+      <circle cx="48.8" cy="10.8" r="1.1" fill="rgba(255,255,255,0.5)" />
+    </svg>
   `;
 }
 
-function _m3LinearProgressHtml(pct, color = "var(--m3-primary)", height = 10) {
-  const safe = pct === null || pct === undefined ? 0 : Math.max(0, Math.min(100, Number(pct)));
+function _wavyCircularGaugeSvg(pct, label, sub, tone) {
+  const cx = 56;
+  const cy = 56;
+  const R = 43.5;
+  const amp = 2.1;
+  const waves = 12;
+  const strokeVar = `var(--tone-${tone}, var(--md-sys-color-primary))`;
+  const trackVar = `color-mix(in srgb, ${strokeVar} 22%, transparent)`;
+
+  let trackSvg = "";
+  let activeSvg = "";
+
+  if (pct === null) {
+    trackSvg = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${trackVar}" stroke-width="6.5" />`;
+  } else {
+    const safe = Math.max(0, Math.min(100, pct));
+    const startTheta = -Math.PI / 2;
+    const endTheta = startTheta + (safe / 100) * Math.PI * 2;
+    const gapAng = 0.25;
+
+    if (safe <= 1.5) {
+      activeSvg = `<circle class="wavy-ring-arc" cx="${cx}" cy="${cy - R}" r="3.25" fill="${strokeVar}" />`;
+      const tStart = startTheta + gapAng;
+      const tEnd = startTheta + Math.PI * 2 - gapAng;
+      const x0 = cx + R * Math.cos(tStart);
+      const y0 = cy + R * Math.sin(tStart);
+      const x1 = cx + R * Math.cos(tEnd);
+      const y1 = cy + R * Math.sin(tEnd);
+      trackSvg = `<path d="M ${x0.toFixed(2)},${y0.toFixed(2)} A ${R},${R} 0 1 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${trackVar}" stroke-width="6.5" stroke-linecap="round" />`;
+    } else {
+      const spanDeg = (safe / 100) * 360;
+      const steps = Math.max(12, Math.round(spanDeg / 2.5));
+      let d = "";
+      for (let i = 0; i <= steps; i += 1) {
+        const theta = startTheta + (i / steps) * (endTheta - startTheta);
+        const rad = R + amp * Math.sin(waves * (theta - startTheta));
+        const x = cx + rad * Math.cos(theta);
+        const y = cy + rad * Math.sin(theta);
+        d += i === 0 ? `M ${x.toFixed(2)},${y.toFixed(2)}` : ` L ${x.toFixed(2)},${y.toFixed(2)}`;
+      }
+      activeSvg = `<path class="wavy-ring-arc" d="${d}" fill="none" stroke="${strokeVar}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />`;
+
+      if (safe < 91) {
+        const tStart = endTheta + gapAng;
+        const tEnd = startTheta + Math.PI * 2 - gapAng;
+        if (tEnd > tStart + 0.08) {
+          const largeArc = (tEnd - tStart) > Math.PI ? 1 : 0;
+          const x0 = cx + R * Math.cos(tStart);
+          const y0 = cy + R * Math.sin(tStart);
+          const x1 = cx + R * Math.cos(tEnd);
+          const y1 = cy + R * Math.sin(tEnd);
+          trackSvg = `<path d="M ${x0.toFixed(2)},${y0.toFixed(2)} A ${R},${R} 0 ${largeArc} 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${trackVar}" stroke-width="6.5" stroke-linecap="round" />`;
+        }
+      }
+    }
+  }
+
   return `
-    <div class="m3-lin-track" style="height:${height}px">
-      ${safe > 0 ? `<div class="m3-lin-fill" style="width:${Math.max(4, safe).toFixed(1)}%;background:${color}"></div>` : ""}
-      <div class="m3-lin-rest">
-        ${safe < 96 ? `<span class="m3-lin-stop" style="background:${color}"></span>` : ""}
+    <div class="wavy-ring-wrap tone-${_esc(tone)}">
+      <svg class="wavy-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
+        ${trackSvg}
+        ${activeSvg}
+      </svg>
+      <div class="wavy-ring-center">
+        <div class="wavy-ring-val">${pct !== null ? `${Math.round(pct)}%` : "--"}</div>
+        <div class="wavy-ring-lbl">${_esc(label)}</div>
       </div>
     </div>
+  `;
+}
+
+function _buildWavePath(totalW = 540, cy = 7, amp = 2.6, halfPeriod = 10) {
+  let d = `M 0,${cy}`;
+  const count = Math.ceil(totalW / halfPeriod);
+  for (let i = 0; i < count; i += 1) {
+    const xEnd = (i + 1) * halfPeriod;
+    const xCtrl = i * halfPeriod + halfPeriod / 2;
+    const yCtrl = i % 2 === 0 ? cy - amp : cy + amp;
+    d += ` Q ${xCtrl},${yCtrl} ${xEnd},${cy}`;
+  }
+  return d;
+}
+
+const _WAVY_LINEAR_PATH = _buildWavePath(540, 7, 2.5, 10);
+
+function _m3ProgressBarHtml(pct, tone = "primary", wavy = true) {
+  const safe = Math.max(0, Math.min(100, _num(pct, 0)));
+  const showRest = safe < 97;
+  const clipStyle = safe <= 0
+    ? "width:0;display:none"
+    : (showRest ? `width:calc(${safe.toFixed(1)}% - 3px)` : "width:100%");
+  const activeInner = wavy
+    ? `<svg class="m3-wave-svg" viewBox="0 0 540 14" preserveAspectRatio="none" aria-hidden="true">
+         <path d="${_WAVY_LINEAR_PATH}" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" />
+       </svg>`
+    : `<div class="m3-flat-fill"></div>`;
+  return `
+    <div class="m3-wavy-bar ${wavy ? "" : "flat"} tone-${_esc(tone)}">
+      <div class="m3-wave-clip" style="${clipStyle}">
+        ${activeInner}
+      </div>
+      ${showRest ? `<div class="m3-track-rest"><span class="m3-stop-dot"></span></div>` : ""}
+    </div>
+  `;
+}
+
+function _calcFlowMetrics(mbps, speedMode = "realtime") {
+  const v = Math.max(0, _num(mbps, 0) || 0);
+  if (speedMode === "off") {
+    return { rate: 0, amp: 0.48, op: 0.72, idle: false, dur: "2.20s" };
+  }
+  if (speedMode === "constant") {
+    return { rate: 1.0, amp: 0.68, op: 0.92, idle: false, dur: "2.20s" };
+  }
+  if (v < 0.05) {
+    return { rate: 0.22, amp: 0.22, op: 0.34, idle: true, dur: "6.40s" };
+  }
+  const norm = Math.min(1, Math.log10(1 + v * 2.5) / 3.4);
+  const rate = Number((0.45 + norm * 3.15).toFixed(2));
+  const amp = Number((0.34 + norm * 0.66).toFixed(2));
+  const op = Number((0.52 + norm * 0.48).toFixed(2));
+  const dur = `${(2.2 / rate).toFixed(2)}s`;
+  return { rate, amp, op, idle: false, dur };
+}
+
+const _SPECTRUM_WEIGHTS = [
+  0.24, 0.36, 0.54, 0.72, 0.88, 0.96, 0.80, 0.60, 0.42, 0.32, 0.50,
+  0.70, 0.92, 1.00, 0.84, 0.62, 0.44, 0.34, 0.54, 0.76, 0.86, 0.48,
+];
+
+function _networkBridgeHtml(style, wanLabel = "WAN") {
+  if (style === "none") return "";
+  const leftPill = `<span class="bridge-pill">${_uiIconSvg("router", "bridge-ico")} Router</span>`;
+  const rightPill = `<span class="bridge-pill alt">${_uiIconSvg("globe", "bridge-ico")} <span class="bridge-wan-lbl">${_esc(wanLabel)}</span></span>`;
+
+  if (style === "ethernet") {
+    return `
+      <span class="bridge-pill"><span class="bridge-led down"></span> Router</span>
+      <div class="bridge-track fade-mask">
+        <svg class="eth-svg" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true">
+          <line class="eth-dash down" x1="0" y1="6" x2="320" y2="6" stroke="var(--md-sys-color-primary)" stroke-opacity="0.34" stroke-width="1.5" stroke-dasharray="4 6" />
+          <line class="eth-dash up" x1="0" y1="16" x2="320" y2="16" stroke="var(--md-sys-color-tertiary)" stroke-opacity="0.34" stroke-width="1.5" stroke-dasharray="4 6" />
+          <g class="eth-chev down" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,3 L 148,6 L 152,9" opacity="1.0" />
+            <path d="M 160,3 L 156,6 L 160,9" opacity="0.65" />
+            <path d="M 168,3 L 164,6 L 168,9" opacity="0.32" />
+          </g>
+          <g class="eth-chev down lag" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,3 L 148,6 L 152,9" opacity="1.0" />
+            <path d="M 160,3 L 156,6 L 160,9" opacity="0.65" />
+            <path d="M 168,3 L 164,6 L 168,9" opacity="0.32" />
+          </g>
+          <g class="eth-chev up" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,13 L 156,16 L 152,19" opacity="0.32" />
+            <path d="M 160,13 L 164,16 L 160,19" opacity="0.65" />
+            <path d="M 168,13 L 172,16 L 168,19" opacity="1.0" />
+          </g>
+          <g class="eth-chev up lag" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,13 L 156,16 L 152,19" opacity="0.32" />
+            <path d="M 160,13 L 164,16 L 160,19" opacity="0.65" />
+            <path d="M 168,13 L 172,16 L 168,19" opacity="1.0" />
+          </g>
+        </svg>
+      </div>
+      <span class="bridge-pill alt"><span class="bridge-wan-lbl">${_esc(wanLabel)}</span> <span class="bridge-led up"></span></span>
+    `;
+  }
+
+  if (style === "spectrum") {
+    const n = _SPECTRUM_WEIGHTS.length;
+    const barsHtml = _SPECTRUM_WEIGHTS.map((w, idx) => {
+      const edge = Math.min(idx, n - 1 - idx);
+      const edgeOp = edge === 0 ? 0.48 : (edge === 1 ? 0.72 : 0.94);
+      const barMin = (w * 0.28).toFixed(2);
+      const barMax = Math.min(1, w * 0.95).toFixed(2);
+      const delay = `${(-idx * 0.14).toFixed(2)}s`;
+      const toneCls = idx % 2 === 0 ? "down" : "up";
+      return `<span class="sp-bar ${toneCls}" style="--bar-rest:${w};--bar-min:${barMin};--bar-max:${barMax};--bar-delay:${delay};opacity:${edgeOp}"></span>`;
+    }).join("");
+    return `
+      ${leftPill}
+      <div class="bridge-track">
+        <div class="sp-wrap">${barsHtml}</div>
+      </div>
+      ${rightPill}
+    `;
+  }
+
+  if (style === "rail") {
+    return `
+      ${leftPill}
+      <div class="mid-track">
+        <div class="mid-side fade-mask">
+          <div class="fiber-rail"><span class="rail-bead down"></span></div>
+          <div class="fiber-rail"><span class="rail-bead up"></span></div>
+        </div>
+        <span class="mid-pill"><span class="mid-accent">&harr;</span><span class="mid-pill-val">${_esc(wanLabel)}</span></span>
+        <div class="mid-side fade-mask">
+          <div class="fiber-rail"><span class="rail-bead down lag"></span></div>
+          <div class="fiber-rail"><span class="rail-bead up lag"></span></div>
+        </div>
+      </div>
+      ${rightPill}
+    `;
+  }
+
+  if (style === "wavy") {
+    const topWave = _buildWavePath(540, 6.5, 1.5, 13);
+    const botWave = _buildWavePath(540, 14.5, 1.5, 13);
+    return `
+      <span class="bridge-pill">Router</span>
+      <div class="bridge-track fade-mask">
+        <svg class="bridge-line" viewBox="0 0 540 20" preserveAspectRatio="none" aria-hidden="true">
+          <path d="${topWave}" fill="none" stroke="var(--md-sys-color-primary)" stroke-opacity="0.46" stroke-width="1.9" stroke-linecap="round" class="bridge-wave down"/>
+          <path d="${botWave}" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-opacity="0.46" stroke-width="1.9" stroke-linecap="round" class="bridge-wave-rev up"/>
+        </svg>
+        <span class="wavy-cap down"></span>
+        <span class="wavy-cap up"></span>
+      </div>
+      <span class="bridge-pill alt bridge-wan-lbl">${_esc(wanLabel)}</span>
+    `;
+  }
+
+  return `
+    ${leftPill}
+    <div class="bridge-track fade-mask">
+      <div class="fiber-lanes">
+        <div class="fiber-rail">
+          <span class="fiber-comet down"><span class="comet-head"></span></span>
+          <span class="fiber-comet down lag"><span class="comet-head"></span></span>
+        </div>
+        <div class="fiber-rail">
+          <span class="fiber-comet up"><span class="comet-head"></span></span>
+          <span class="fiber-comet up lag"><span class="comet-head"></span></span>
+        </div>
+      </div>
+    </div>
+    ${rightPill}
   `;
 }
 
 function _smoothSparkSvg(values, stroke, fillId) {
   const pts = values.length >= 2 ? values : [0, ...(values.length ? values : [0])];
   const w = 160;
-  const h = 42;
+  const h = 38;
   const max = Math.max(1, ...pts);
   const step = w / Math.max(1, pts.length - 1);
   const coords = pts.map((v, i) => ({
     x: i * step,
-    y: h - 5 - (Math.max(0, v) / max) * (h - 10),
+    y: h - 6 - (Math.max(0, v) / max) * (h - 12),
   }));
 
   let linePath = `M ${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
@@ -361,1585 +754,1112 @@ function _smoothSparkSvg(values, stroke, fillId) {
     <svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.28" />
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.30" />
           <stop offset="100%" stop-color="${stroke}" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       <path d="${areaPath}" fill="url(#${fillId})" />
-      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-linecap="round" />
-      <circle class="spark-dot-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="5.5" fill="${stroke}" opacity="0.25" />
-      <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.1" fill="${stroke}" />
+      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" />
+      <circle class="spark-dot-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="6" fill="${stroke}" opacity="0.24" />
+      <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.2" fill="${stroke}" />
     </svg>
   `;
 }
 
-function _radialGaugeSvg(pct, label, color) {
-  const r = 23;
-  const circ = 2 * Math.PI * r;
-  const safe = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-  const activeLen = safe <= 0 ? 0 : safe >= 99.5 ? circ : Math.max(3, (safe / 100) * circ - 4);
-  const gapTotal = 12;
-  const remLen = safe >= 98 ? 0 : safe <= 0 ? circ : Math.max(0, circ - activeLen - gapTotal);
-  const remOffset = safe <= 0 ? 0 : -(activeLen + gapTotal / 2);
-
+function _shapeIconBadgeHtml(shapeKey, iconHtml, toneClass = "primary") {
+  const path = _SHAPE_CACHE[shapeKey] || _SHAPE_CACHE.squircle_40;
   return `
-    <div class="gauge-wrap">
-      <svg class="gauge-svg" viewBox="0 0 60 60" aria-hidden="true">
-        ${remLen > 0 ? `<circle cx="30" cy="30" r="${r}" fill="none" stroke="var(--m3-surface-container-highest)" stroke-width="6"
-          stroke-linecap="round" stroke-dasharray="${remLen.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${remOffset.toFixed(2)}"
-          transform="rotate(-90 30 30)" />` : ""}
-        ${activeLen > 0 ? `<circle class="gauge-arc" cx="30" cy="30" r="${r}" fill="none" stroke="${color}" stroke-width="6"
-          stroke-linecap="round" stroke-dasharray="${activeLen.toFixed(2)} ${circ.toFixed(2)}"
-          transform="rotate(-90 30 30)" />` : ""}
+    <div class="m3-shape-badge ${toneClass}">
+      <svg class="m3-shape-bg" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="${path}" fill="currentColor" />
       </svg>
-      <div class="gauge-text">
-        <div class="gauge-val">${pct !== null ? `${Math.round(pct)}%` : "--"}</div>
-        <div class="gauge-lbl">${_esc(label)}</div>
-      </div>
+      <span class="m3-shape-fg">${iconHtml}</span>
     </div>
   `;
 }
 
-function _rj45Svg(color, active, selected = false) {
-  const bodyFill = selected
-    ? "color-mix(in srgb, var(--m3-surface-container-lowest) 70%, transparent)"
-    : "var(--m3-surface-container-lowest)";
-  const cavityFill = selected ? "rgba(16, 20, 24, 0.72)" : "rgba(16, 20, 24, 0.78)";
-  const strokeClr = selected ? "var(--m3-primary)" : color;
+function _m3SwitchHtml(isOn, attrsStr) {
   return `
-    <svg class="rj45-svg" viewBox="0 0 38 32" aria-hidden="true">
-      <rect x="2" y="2" width="34" height="28" rx="8" fill="${bodyFill}" stroke="${strokeClr}" stroke-width="1.6"/>
-      <path d="M9 11 H29 V23 H23 V26 H15 V23 H9 Z" fill="${cavityFill}"/>
-      <path d="M12 12 V17 M15.5 12 V17 M19 12 V17 M22.5 12 V17 M26 12 V17" stroke="${active ? "var(--m3-warn)" : "var(--m3-outline)"}" stroke-width="1.45" stroke-linecap="round" opacity="${active ? "0.95" : "0.45"}"/>
-    </svg>
-  `;
-}
-
-function _routerHeroSvg(online, spinning = false) {
-  const container = online ? "var(--m3-primary-container)" : "var(--m3-error-container)";
-  const glyphColor = online ? "var(--m3-on-primary-container)" : "var(--m3-on-error-container)";
-  const ledColor = online ? "var(--m3-ok)" : "var(--m3-error)";
-  return `
-    <svg class="router-badge m3-shape-sunny ${spinning ? "is-refreshing" : ""}" viewBox="0 0 54 54" aria-hidden="true">
-      <path class="sunny-body" d="${_SUNNY_12_PATH}" fill="${container}" />
-      <g class="router-glyph" color="${glyphColor}">
-        <path d="M18.5 22.5 A12.5 12.5 0 0 1 35.5 22.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M22.2 25.8 A7 7 0 0 1 31.8 25.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-        <rect x="14" y="29" width="26" height="8.8" rx="4.4" fill="currentColor"/>
-        <circle cx="18.0" cy="33.4" r="1.05" fill="${container}"/>
-        <circle cx="21.4" cy="33.4" r="1.05" fill="${container}"/>
-        <circle cx="24.8" cy="33.4" r="1.05" fill="${container}"/>
-        <circle cx="28.2" cy="33.4" r="1.05" fill="${container}"/>
-        <rect x="31.3" y="32.0" width="5.4" height="2.8" rx="1.4" fill="${ledColor}"/>
-        ${online ? `<circle cx="35.1" cy="33.4" r="0.7" fill="rgba(255,255,255,0.78)"/>` : ""}
-      </g>
-    </svg>
-  `;
-}
-
-function _vlanShapeBadge(tone, iconName) {
-  if (tone === "iot") {
-    return `
-      <span class="vlan-shape-badge vlan-tone-iot">
-        <svg class="vlan-shape-bg" viewBox="0 0 36 36" aria-hidden="true"><path d="${_CLOVER_4_PATH}" fill="currentColor"/></svg>
-        ${_m3Icon(iconName, "vlan-shape-ico")}
+    <button class="tg-btn ${isOn ? "on" : ""}" ${attrsStr}>
+      <span class="tg-track">
+        <span class="tg-thumb">
+          ${_uiIconSvg(isOn ? "check" : "off", "tg-ico")}
+        </span>
       </span>
-    `;
-  }
-  if (tone === "cctv") {
-    return `
-      <span class="vlan-shape-badge vlan-tone-cctv">
-        <svg class="vlan-shape-bg" viewBox="0 0 36 36" aria-hidden="true"><path d="${_COOKIE_8_PATH}" fill="currentColor"/></svg>
-        ${_m3Icon(iconName, "vlan-shape-ico")}
-      </span>
-    `;
-  }
-  return `<span class="vlan-ico">${_m3Icon(iconName, "m3-ico")}</span>`;
+    </button>
+  `;
 }
 
 const CARD_CSS = `
   :host {
     display: block;
 
-    /* M3 Expressive Shape Tokens */
-    --m3-shape-xs: 6px;
-    --m3-shape-sm: 10px;
-    --m3-shape-md: 14px;
-    --m3-shape-lg: 20px;
-    --m3-shape-xl: 28px;
-    --m3-shape-xxl: 32px;
-    --m3-shape-full: 9999px;
+    /* @material/web Component Design Tokens */
+    --md-ripple-hover-opacity: 0.08;
+    --md-ripple-pressed-opacity: 0.14;
+    --md-focus-ring-color: var(--md-sys-color-primary);
+    --md-switch-track-width: 52px;
+    --md-switch-track-height: 32px;
+    --md-filled-tonal-button-container-shape: 9999px;
 
-    /* M3 Expressive Spring Physics (Cubic-Bezier Fallback) */
-    --m3-spring-fast-spatial: 340ms cubic-bezier(0.38, 1.24, 0.22, 1);
-    --m3-spring-default-spatial: 440ms cubic-bezier(0.34, 1.12, 0.22, 1);
-    --m3-spring-slow-spatial: 560ms cubic-bezier(0.3, 1.08, 0.2, 1);
-    --m3-spring-fast-effects: 160ms cubic-bezier(0.2, 0, 0, 1);
-    --m3-spring-default-effects: 260ms cubic-bezier(0.2, 0, 0, 1);
-  }
+    /* Official M3 Expressive Spring Motion Physics (m3.material.io) */
+    --md-sys-motion-spring-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.90);
+    --md-sys-motion-spring-default-spatial: cubic-bezier(0.38, 1.21, 0.22, 1.00);
+    --md-sys-motion-spring-slow-spatial: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+    --md-sys-motion-spring-fast-effects: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+    --md-sys-motion-spring-default-effects: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+    --md-sys-motion-spring-slow-effects: cubic-bezier(0.34, 0.88, 0.34, 1.00);
 
-  @supports (transition-timing-function: linear(0, 1)) {
-    :host {
-      --m3-spring-fast-spatial: 350ms linear(0, 0.012, 0.047 2.4%, 0.18 6%, 0.52 12%, 0.84 18%, 1.01 23%, 1.068 29%, 1.062 34%, 1.028 42%, 0.996 52%, 0.991 60%, 1.001 74%, 1);
-      --m3-spring-default-spatial: 450ms linear(0, 0.008, 0.032 2.5%, 0.13 6%, 0.42 13%, 0.74 21%, 0.94 30%, 1.015 41%, 1.012 50%, 1.001 64%, 0.999 78%, 1);
-      --m3-spring-slow-spatial: 560ms linear(0, 0.006, 0.025 2.5%, 0.11 6.5%, 0.36 14%, 0.68 23%, 0.91 34%, 1.012 46%, 1.008 58%, 1.001 74%, 1);
-    }
-  }
+    /* Shape Tokens */
+    --md-sys-shape-corner-small: 10px;
+    --md-sys-shape-corner-medium: 16px;
+    --md-sys-shape-corner-large: 24px;
+    --md-sys-shape-corner-extra-large: 32px;
+    --md-sys-shape-corner-full: 9999px;
 
-  /* Level 0–3 Auto Theme Tokens (inherits Nerwyn Material You --md-sys-color-*, Fluvy, or HA Dark) */
-  ha-card, #sec-confirm {
-    --m3-surface: var(--md-sys-color-surface, var(--primary-background-color, #11140f));
-    --m3-card-bg: var(--ha-card-background, var(--md-sys-color-surface-container-low, var(--card-background-color, #181c15)));
-    --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color, #e1e4da));
-    --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #a7afa0));
-    --m3-primary: var(--md-sys-color-primary, var(--primary-color, #b4d0a7));
-    --m3-on-primary: var(--md-sys-color-on-primary, var(--text-primary-color, #1d3317));
-    --m3-secondary: var(--md-sys-color-secondary, color-mix(in srgb, var(--m3-primary) 42%, var(--m3-on-surface-variant)));
-    --m3-tertiary: var(--md-sys-color-tertiary, var(--accent-color, #9ccbc9));
-    --m3-on-tertiary: var(--md-sys-color-on-tertiary, #0d3334);
-    --m3-error: var(--md-sys-color-error, var(--error-color, #f2b8b5));
-    --m3-on-error: var(--md-sys-color-on-error, #601410);
-
-    /* Non-inverted 5-tier Tonal Elevation Ladder */
-    --m3-surface-container-lowest: var(--md-sys-color-surface-container-lowest, color-mix(in srgb, var(--m3-card-bg) 78%, #000000));
-    --m3-surface-container-low: var(--md-sys-color-surface-container-low, var(--m3-card-bg));
-    --m3-surface-container: var(--md-sys-color-surface-container, color-mix(in srgb, var(--m3-card-bg) 93%, var(--m3-on-surface)));
-    --m3-surface-container-high: var(--md-sys-color-surface-container-high, color-mix(in srgb, var(--m3-card-bg) 87%, var(--m3-on-surface)));
-    --m3-surface-container-highest: var(--md-sys-color-surface-container-highest, color-mix(in srgb, var(--m3-card-bg) 80%, var(--m3-on-surface)));
-    --m3-outline: var(--md-sys-color-outline, color-mix(in srgb, var(--m3-on-surface-variant) 55%, transparent));
-    --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, color-mix(in srgb, var(--m3-on-surface) 13%, transparent)));
-
-    /* Harmonized Tonal Containers */
-    --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 24%, var(--m3-surface-container-high)));
-    --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-on-surface));
-    --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 14%, var(--m3-surface-container-high)));
-    --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
-    --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 24%, var(--m3-surface-container-high)));
-    --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-on-surface));
-    --m3-error-container: var(--md-sys-color-error-container, color-mix(in srgb, var(--m3-error) 24%, var(--m3-surface-container-high)));
-    --m3-on-error-container: var(--md-sys-color-on-error-container, #f9dedc);
-
-    /* Semantic Roles */
-    --m3-down: var(--m3-primary);
-    --m3-up: var(--m3-tertiary);
-    --m3-ok: var(--success-color, #8dd3a5);
-    --m3-warn: var(--warning-color, #e8c26b);
-    --m3-bad: var(--m3-error);
-
-    --eg-accent: var(--m3-primary);
-    --eg-ok: var(--m3-ok);
-    --eg-bad: var(--m3-bad);
-    --eg-down: var(--m3-down);
-    --eg-up: var(--m3-up);
-    --eg-text: var(--m3-on-surface);
-    --eg-muted: var(--m3-on-surface-variant);
+    --tone-primary: var(--md-sys-color-primary);
+    --tone-secondary: var(--md-sys-color-secondary);
+    --tone-tertiary: var(--md-sys-color-tertiary);
+    --tone-warn: var(--md-sys-color-warning);
+    --tone-bad: var(--md-sys-color-error);
   }
 
-  /* Auto Light Mode (adapts Material You Light or standard HA Light themes) */
-  ha-card:not([data-scheme])[data-ha-mode="light"],
-  #sec-confirm:not([data-scheme])[data-ha-mode="light"] {
-    --m3-surface: var(--md-sys-color-surface, var(--primary-background-color, #f4f6f9));
-    --m3-card-bg: var(--ha-card-background, var(--md-sys-color-surface-container-low, var(--card-background-color, #ffffff)));
-    --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color, #191c18));
-    --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #44483f));
-    --m3-primary: var(--md-sys-color-primary, var(--primary-color, #3d6838));
-    --m3-on-primary: var(--md-sys-color-on-primary, #ffffff);
-    --m3-secondary: var(--md-sys-color-secondary, color-mix(in srgb, var(--m3-primary) 42%, var(--m3-on-surface-variant)));
-    --m3-tertiary: var(--md-sys-color-tertiary, var(--accent-color, #256768));
-    --m3-on-tertiary: var(--md-sys-color-on-tertiary, #ffffff);
-    --m3-error: var(--md-sys-color-error, var(--error-color, #ba1a1a));
-    --m3-on-error: var(--md-sys-color-on-error, #ffffff);
-
-    --m3-surface-container-lowest: var(--md-sys-color-surface-container-lowest, #ffffff);
-    --m3-surface-container-low: var(--md-sys-color-surface-container-low, var(--m3-card-bg));
-    --m3-surface-container: var(--md-sys-color-surface-container, color-mix(in srgb, var(--m3-card-bg) 95%, var(--m3-on-surface)));
-    --m3-surface-container-high: var(--md-sys-color-surface-container-high, color-mix(in srgb, var(--m3-card-bg) 90%, var(--m3-on-surface)));
-    --m3-surface-container-highest: var(--md-sys-color-surface-container-highest, color-mix(in srgb, var(--m3-card-bg) 85%, var(--m3-on-surface)));
-    --m3-outline: var(--md-sys-color-outline, color-mix(in srgb, var(--m3-on-surface-variant) 55%, transparent));
-    --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, color-mix(in srgb, var(--m3-on-surface) 14%, transparent)));
-
-    --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 18%, var(--m3-card-bg)));
-    --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-on-surface));
-    --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 12%, var(--m3-card-bg)));
-    --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
-    --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 18%, var(--m3-card-bg)));
-    --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-on-surface));
-    --m3-error-container: var(--md-sys-color-error-container, #ffdad6);
-    --m3-on-error-container: var(--md-sys-color-on-error-container, #410002);
-
-    --m3-down: var(--m3-primary);
-    --m3-up: var(--m3-tertiary);
-    --m3-ok: var(--success-color, #146c43);
-    --m3-warn: var(--warning-color, #9a5b00);
-    --m3-bad: var(--m3-error);
-
-    --eg-accent: var(--m3-primary);
-    --eg-ok: var(--m3-ok);
-    --eg-bad: var(--m3-bad);
-    --eg-down: var(--m3-down);
-    --eg-up: var(--m3-up);
-    --eg-text: var(--m3-on-surface);
-    --eg-muted: var(--m3-on-surface-variant);
+  ha-card, .confirm-host {
+    --md-sys-color-surface: var(--ha-card-background, var(--card-background-color, #ffffff));
+    --md-sys-color-on-surface: var(--primary-text-color, #1b1d24);
+    --md-sys-color-on-surface-variant: var(--secondary-text-color, #585f70);
+    --md-sys-color-primary: var(--primary-color, #0b57d0);
+  }
+  ha-card.mode-explicit.mode-dark, .confirm-host.mode-explicit.mode-dark {
+    --md-sys-color-surface: #14161c;
+    --md-sys-color-on-surface: #e8eaf2;
+    --md-sys-color-on-surface-variant: #9aa2b4;
+  }
+  ha-card.mode-explicit.mode-light, .confirm-host.mode-explicit.mode-light {
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-on-surface: #1b1d24;
+    --md-sys-color-on-surface-variant: #585f70;
   }
 
-  /* Curated M3 Expressive Dark & Light Palettes */
-  ha-card[data-scheme="olive_sage"], #sec-confirm[data-scheme="olive_sage"] {
-    --m3-surface: #11140f;
-    --m3-card-bg: #181c15;
-    --m3-on-surface: #e1e4da;
-    --m3-on-surface-variant: #a7afa0;
-    --m3-surface-container-lowest: #0d100b;
-    --m3-surface-container-low: #181c15;
-    --m3-surface-container: #1f241c;
-    --m3-surface-container-high: #282e24;
-    --m3-surface-container-highest: #333a2e;
-    --m3-outline: #8d9387;
-    --m3-outline-variant: rgba(195, 200, 188, 0.14);
-    --m3-primary: #b4d0a7;
-    --m3-on-primary: #20361a;
-    --m3-primary-container: #364d2e;
-    --m3-on-primary-container: #d0ecc2;
-    --m3-secondary: #bfcbad;
-    --m3-secondary-container: #3f4a39;
-    --m3-on-secondary-container: #dbe7c8;
-    --m3-tertiary: #a0cfd0;
-    --m3-on-tertiary: #003738;
-    --m3-tertiary-container: #1e4d4f;
-    --m3-on-tertiary-container: #bcebed;
-    --m3-error: #f2b8b5;
-    --m3-on-error: #601410;
-    --m3-error-container: #8c1d18;
-    --m3-on-error-container: #f9dedc;
-    --m3-down: #b4d0a7; --m3-up: #a0cfd0; --m3-ok: #96d6a8; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
-    --eg-accent: #b4d0a7; --eg-ok: #96d6a8; --eg-bad: #f2b8b5; --eg-down: #b4d0a7; --eg-up: #a0cfd0; --eg-text: #e1e4da; --eg-muted: #a7afa0;
+  ha-card.mode-light, .confirm-host.mode-light {
+    --md-surface-tint: color-mix(in srgb, var(--md-sys-color-primary) 22%, var(--md-sys-color-on-surface));
+    --md-sys-color-surface-container-lowest: color-mix(in srgb, var(--md-sys-color-surface) 97%, #ffffff 3%);
+    --md-sys-color-surface-container-low: color-mix(in srgb, var(--md-sys-color-surface) 96%, var(--md-surface-tint) 4%);
+    --md-sys-color-surface-container: color-mix(in srgb, var(--md-sys-color-surface) 93%, var(--md-surface-tint) 7%);
+    --md-sys-color-surface-container-high: color-mix(in srgb, var(--md-sys-color-surface) 89%, var(--md-surface-tint) 11%);
+    --md-sys-color-surface-container-highest: color-mix(in srgb, var(--md-sys-color-surface) 84%, var(--md-surface-tint) 16%);
+    --md-sys-color-outline: color-mix(in srgb, var(--md-sys-color-on-surface) 28%, transparent);
+    --md-sys-color-outline-variant: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+
+    --md-sys-color-primary-filled: var(--md-sys-color-primary);
+    --md-sys-color-primary-accent-end: color-mix(in srgb, var(--md-sys-color-primary) 76%, var(--md-sys-color-on-surface));
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 64%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-secondary: color-mix(in srgb, var(--md-sys-color-primary) 68%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-secondary-container: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-low));
+    --md-sys-color-on-secondary-container: var(--md-sys-color-on-primary-container);
+
+    --md-sys-color-tertiary: color-mix(in srgb, var(--md-sys-color-primary) 54%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 62%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-success: #15803d;
+    --md-sys-color-success-container: color-mix(in srgb, #16a34a 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-success-container: #14532d;
+
+    --md-sys-color-warning: #b45309;
+    --md-sys-color-warning-container: color-mix(in srgb, #d97706 14%, var(--md-sys-color-surface));
+    --md-sys-color-on-warning-container: #78350f;
+
+    --md-sys-color-error: #dc2626;
+    --md-sys-color-error-container: color-mix(in srgb, #dc2626 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-error-container: #7f1d1d;
   }
 
-  ha-card[data-scheme="tonal_ocean"], #sec-confirm[data-scheme="tonal_ocean"] {
-    --m3-surface: #0f1419;
-    --m3-card-bg: #171c22;
-    --m3-on-surface: #dee3ea;
-    --m3-on-surface-variant: #9fb0be;
-    --m3-surface-container-lowest: #0a0f14;
-    --m3-surface-container-low: #171c22;
-    --m3-surface-container: #1d232b;
-    --m3-surface-container-high: #262e37;
-    --m3-surface-container-highest: #303943;
-    --m3-outline: #7c8c99;
-    --m3-outline-variant: rgba(159, 176, 190, 0.14);
-    --m3-primary: #8fcdf0;
-    --m3-on-primary: #06344b;
-    --m3-primary-container: #184359;
-    --m3-on-primary-container: #cce9ff;
-    --m3-secondary: #b5cad9;
-    --m3-secondary-container: #314452;
-    --m3-on-secondary-container: #d2e7f7;
-    --m3-tertiary: #84d5b1;
-    --m3-on-tertiary: #063726;
-    --m3-tertiary-container: #134736;
-    --m3-on-tertiary-container: #aaf3cf;
-    --m3-error: #f2b8b5;
-    --m3-on-error: #601410;
-    --m3-error-container: #8c1d18;
-    --m3-on-error-container: #f9dedc;
-    --m3-down: #8fcdf0; --m3-up: #84d5b1; --m3-ok: #7fd4a8; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
-    --eg-accent: #8fcdf0; --eg-ok: #7fd4a8; --eg-bad: #f2b8b5; --eg-down: #8fcdf0; --eg-up: #84d5b1; --eg-text: #dee3ea; --eg-muted: #9fb0be;
+  ha-card.mode-dark, .confirm-host.mode-dark {
+    --md-sys-color-primary: var(--primary-color, #7cacf8);
+    --md-surface-tint: color-mix(in srgb, var(--md-sys-color-primary) 24%, var(--md-sys-color-on-surface));
+    --md-sys-color-surface-container-lowest: color-mix(in srgb, var(--md-sys-color-surface) 94%, #000000 6%);
+    --md-sys-color-surface-container-low: color-mix(in srgb, var(--md-sys-color-surface) 95%, var(--md-surface-tint) 5%);
+    --md-sys-color-surface-container: color-mix(in srgb, var(--md-sys-color-surface) 91%, var(--md-surface-tint) 9%);
+    --md-sys-color-surface-container-high: color-mix(in srgb, var(--md-sys-color-surface) 86%, var(--md-surface-tint) 14%);
+    --md-sys-color-surface-container-highest: color-mix(in srgb, var(--md-sys-color-surface) 80%, var(--md-surface-tint) 20%);
+    --md-sys-color-outline: color-mix(in srgb, var(--md-sys-color-on-surface) 30%, transparent);
+    --md-sys-color-outline-variant: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+
+    --md-sys-color-primary-filled: color-mix(in srgb, var(--md-sys-color-primary) 80%, #0b1220);
+    --md-sys-color-primary-accent-end: color-mix(in srgb, var(--md-sys-color-primary) 62%, #0b1220);
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 42%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-secondary: color-mix(in srgb, var(--md-sys-color-primary) 72%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-secondary-container: color-mix(in srgb, var(--md-sys-color-primary) 16%, var(--md-sys-color-surface-container));
+    --md-sys-color-on-secondary-container: var(--md-sys-color-on-primary-container);
+
+    --md-sys-color-tertiary: color-mix(in srgb, var(--md-sys-color-primary) 62%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 45%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-success: #34d399;
+    --md-sys-color-success-container: color-mix(in srgb, #10b981 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-success-container: #86efac;
+
+    --md-sys-color-warning: #fbbf24;
+    --md-sys-color-warning-container: color-mix(in srgb, #f59e0b 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-warning-container: #fde68a;
+
+    --md-sys-color-error: #f87171;
+    --md-sys-color-error-container: color-mix(in srgb, #ef4444 19%, var(--md-sys-color-surface));
+    --md-sys-color-on-error-container: #fecaca;
   }
 
-  ha-card[data-scheme="expressive_indigo"], #sec-confirm[data-scheme="expressive_indigo"] {
-    --m3-surface: #12131b;
-    --m3-card-bg: #191b24;
-    --m3-on-surface: #e3e2ee;
-    --m3-on-surface-variant: #a8acc2;
-    --m3-surface-container-lowest: #0d0e15;
-    --m3-surface-container-low: #191b24;
-    --m3-surface-container: #20232f;
-    --m3-surface-container-high: #292d3b;
-    --m3-surface-container-highest: #333747;
-    --m3-outline: #82869c;
-    --m3-outline-variant: rgba(168, 172, 194, 0.14);
-    --m3-primary: #bac3ff;
-    --m3-on-primary: #1a2878;
-    --m3-primary-container: #313d78;
-    --m3-on-primary-container: #dee0ff;
-    --m3-secondary: #c1c5dc;
-    --m3-secondary-container: #3d435e;
-    --m3-on-secondary-container: #dfe2fb;
-    --m3-tertiary: #e6b8c9;
-    --m3-on-tertiary: #492532;
-    --m3-tertiary-container: #5c3947;
-    --m3-on-tertiary-container: #ffd8e4;
-    --m3-error: #f2b8b5;
-    --m3-on-error: #601410;
-    --m3-error-container: #8c1d18;
-    --m3-on-error-container: #f9dedc;
-    --m3-down: #bac3ff; --m3-up: #e6b8c9; --m3-ok: #8ad3a7; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
-    --eg-accent: #bac3ff; --eg-ok: #8ad3a7; --eg-bad: #f2b8b5; --eg-down: #bac3ff; --eg-up: #e6b8c9; --eg-text: #e3e2ee; --eg-muted: #a8acc2;
+  /* Curated Harmonious Color Theme Presets */
+  ha-card.mode-light.theme-blue, .confirm-host.mode-light.theme-blue {
+    --md-sys-color-primary: #0b57d0;
+    --md-sys-color-primary-filled: #0b57d0;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #0284c7;
+  }
+  ha-card.mode-dark.theme-blue, .confirm-host.mode-dark.theme-blue {
+    --md-sys-color-primary: #6ea8fe;
+    --md-sys-color-primary-filled: #2563eb;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #38bdf8;
+  }
+  ha-card.mode-light.theme-teal, .confirm-host.mode-light.theme-teal {
+    --md-sys-color-primary: #0f766e;
+    --md-sys-color-primary-filled: #0f766e;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #0284c7;
+  }
+  ha-card.mode-dark.theme-teal, .confirm-host.mode-dark.theme-teal {
+    --md-sys-color-primary: #2dd4bf;
+    --md-sys-color-primary-filled: #0d9488;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #38bdf8;
+  }
+  ha-card.mode-light.theme-violet, .confirm-host.mode-light.theme-violet {
+    --md-sys-color-primary: #6d28d9;
+    --md-sys-color-primary-filled: #6d28d9;
+    --md-sys-color-primary-accent-end: #4f46e5;
+    --md-sys-color-tertiary: #4f46e5;
+  }
+  ha-card.mode-dark.theme-violet, .confirm-host.mode-dark.theme-violet {
+    --md-sys-color-primary: #a78bfa;
+    --md-sys-color-primary-filled: #7c3aed;
+    --md-sys-color-primary-accent-end: #4f46e5;
+    --md-sys-color-tertiary: #818cf8;
+  }
+  ha-card.mode-light.theme-amber, .confirm-host.mode-light.theme-amber {
+    --md-sys-color-primary: #b45309;
+    --md-sys-color-primary-filled: #b45309;
+    --md-sys-color-primary-accent-end: #c2410c;
+    --md-sys-color-tertiary: #d97706;
+  }
+  ha-card.mode-dark.theme-amber, .confirm-host.mode-dark.theme-amber {
+    --md-sys-color-primary: #fbbf24;
+    --md-sys-color-primary-filled: #d97706;
+    --md-sys-color-primary-accent-end: #ea580c;
+    --md-sys-color-tertiary: #fb923c;
+  }
+  ha-card.mode-light.theme-rose, .confirm-host.mode-light.theme-rose {
+    --md-sys-color-primary: #be123c;
+    --md-sys-color-primary-filled: #be123c;
+    --md-sys-color-primary-accent-end: #9d174d;
+    --md-sys-color-tertiary: #db2777;
+  }
+  ha-card.mode-dark.theme-rose, .confirm-host.mode-dark.theme-rose {
+    --md-sys-color-primary: #fb7185;
+    --md-sys-color-primary-filled: #e11d48;
+    --md-sys-color-primary-accent-end: #be185d;
+    --md-sys-color-tertiary: #f472b6;
+  }
+  ha-card.mode-light.theme-sage, .confirm-host.mode-light.theme-sage {
+    --md-sys-color-primary: #15803d;
+    --md-sys-color-primary-filled: #15803d;
+    --md-sys-color-primary-accent-end: #0d9488;
+    --md-sys-color-tertiary: #0d9488;
+  }
+  ha-card.mode-dark.theme-sage, .confirm-host.mode-dark.theme-sage {
+    --md-sys-color-primary: #86efac;
+    --md-sys-color-primary-filled: #16a34a;
+    --md-sys-color-primary-accent-end: #0d9488;
+    --md-sys-color-tertiary: #2dd4bf;
+  }
+  ha-card.mode-light.theme-monochrome, .confirm-host.mode-light.theme-monochrome {
+    --md-sys-color-primary: #334155;
+    --md-sys-color-primary-filled: #1e293b;
+    --md-sys-color-primary-accent-end: #475569;
+    --md-sys-color-tertiary: #64748b;
+  }
+  ha-card.mode-dark.theme-monochrome, .confirm-host.mode-dark.theme-monochrome {
+    --md-sys-color-primary: #cbd5e1;
+    --md-sys-color-primary-filled: #475569;
+    --md-sys-color-primary-accent-end: #334155;
+    --md-sys-color-tertiary: #94a3b8;
   }
 
-  ha-card[data-scheme="emerald_sage"], #sec-confirm[data-scheme="emerald_sage"] {
-    --m3-surface: #101512;
-    --m3-card-bg: #171d19;
-    --m3-on-surface: #dee5df;
-    --m3-on-surface-variant: #9eb0a5;
-    --m3-surface-container-lowest: #0b0f0d;
-    --m3-surface-container-low: #171d19;
-    --m3-surface-container: #1d2520;
-    --m3-surface-container-high: #262f29;
-    --m3-surface-container-highest: #303a34;
-    --m3-outline: #798a80;
-    --m3-outline-variant: rgba(158, 176, 165, 0.14);
-    --m3-primary: #8fd6ae;
-    --m3-on-primary: #073821;
-    --m3-primary-container: #1b4b32;
-    --m3-on-primary-container: #b7f3cf;
-    --m3-secondary: #b5ccb9;
-    --m3-secondary-container: #34483c;
-    --m3-on-secondary-container: #d0e8d7;
-    --m3-tertiary: #a2cde2;
-    --m3-on-tertiary: #063448;
-    --m3-tertiary-container: #1b485b;
-    --m3-on-tertiary-container: #c5e8fa;
-    --m3-error: #f2b8b5;
-    --m3-on-error: #601410;
-    --m3-error-container: #8c1d18;
-    --m3-on-error-container: #f9dedc;
-    --m3-down: #8fd6ae; --m3-up: #a2cde2; --m3-ok: #8fd6ae; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
-    --eg-accent: #8fd6ae; --eg-ok: #8fd6ae; --eg-bad: #f2b8b5; --eg-down: #8fd6ae; --eg-up: #a2cde2; --eg-text: #dee5df; --eg-muted: #9eb0a5;
-  }
+  @keyframes egM3Pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.22); opacity: 0.55; } }
+  @keyframes egM3CookieSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes egM3Spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes egM3NavPillIn { from { transform: scaleX(0.45); opacity: 0.35; } to { transform: scaleX(1); opacity: 1; } }
+  @keyframes egM3TabSpring { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes egM3WaveSlide { from { transform: translateX(0); } to { transform: translateX(-20px); } }
+  @keyframes egFlowDownComet { 0% { left: 100%; opacity: 0; } 12% { opacity: var(--flow-down-op, 0.92); } 88% { opacity: var(--flow-down-op, 0.92); } 100% { left: -46px; opacity: 0; } }
+  @keyframes egFlowUpComet { 0% { left: -46px; opacity: 0; } 12% { opacity: var(--flow-up-op, 0.90); } 88% { opacity: var(--flow-up-op, 0.90); } 100% { left: 100%; opacity: 0; } }
+  @keyframes egFlowDownDash { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 40; } }
+  @keyframes egFlowUpDash { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+  @keyframes egFlowDownChev { 0% { transform: translateX(170px); opacity: 0; } 14% { opacity: var(--flow-down-op, 0.95); } 86% { opacity: var(--flow-down-op, 0.95); } 100% { transform: translateX(-170px); opacity: 0; } }
+  @keyframes egFlowUpChev { 0% { transform: translateX(-170px); opacity: 0; } 14% { opacity: var(--flow-up-op, 0.95); } 86% { opacity: var(--flow-up-op, 0.95); } 100% { transform: translateX(170px); opacity: 0; } }
+  @keyframes egFlowSpecBar { 0%, 100% { transform: scaleY(calc(0.24 + var(--bar-min, 0.14) * var(--flow-amp, 0.7))); } 50% { transform: scaleY(calc(0.24 + var(--bar-max, 0.76) * var(--flow-amp, 0.7))); } }
+  @keyframes egFlowDownBead { 0% { left: 104%; opacity: 0; } 15% { opacity: var(--flow-down-op, 0.95); } 85% { opacity: var(--flow-down-op, 0.95); } 100% { left: -8px; opacity: 0; } }
+  @keyframes egFlowUpBead { 0% { left: -8px; opacity: 0; } 15% { opacity: var(--flow-up-op, 0.95); } 85% { opacity: var(--flow-up-op, 0.95); } 100% { left: 104%; opacity: 0; } }
+  @keyframes egFlowDownWave { from { transform: translateX(0); } to { transform: translateX(-26px); } }
+  @keyframes egFlowUpWave { from { transform: translateX(-26px); } to { transform: translateX(0); } }
+  @keyframes egFlowLedPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.42; transform: scale(0.84); } }
+  @keyframes egM3DotPing { 0%, 100% { transform: scale(0.92); opacity: 0.3; } 50% { transform: scale(1.55); opacity: 0.08; } }
+  @keyframes egM3SpringIn { from { opacity: 0; transform: translateY(-6px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes egM3RippleGrow { from { transform: scale(0); opacity: var(--md-ripple-pressed-opacity); } to { transform: scale(2.5); opacity: var(--md-ripple-pressed-opacity); } }
 
-  ha-card[data-scheme="vibrant_violet"], #sec-confirm[data-scheme="vibrant_violet"] {
-    --m3-surface: #15121b;
-    --m3-card-bg: #1d1923;
-    --m3-on-surface: #e7e0ee;
-    --m3-on-surface-variant: #b3a8c4;
-    --m3-surface-container-lowest: #100d15;
-    --m3-surface-container-low: #1d1923;
-    --m3-surface-container: #24202c;
-    --m3-surface-container-high: #2e2938;
-    --m3-surface-container-highest: #383344;
-    --m3-outline: #8d829e;
-    --m3-outline-variant: rgba(179, 168, 196, 0.14);
-    --m3-primary: #d0bcff;
-    --m3-on-primary: #381e72;
-    --m3-primary-container: #49387a;
-    --m3-on-primary-container: #eaddff;
-    --m3-secondary: #ccc2dc;
-    --m3-secondary-container: #453d54;
-    --m3-on-secondary-container: #e8def8;
-    --m3-tertiary: #8cd3c6;
-    --m3-on-tertiary: #063631;
-    --m3-tertiary-container: #194a43;
-    --m3-on-tertiary-container: #a8f0e2;
-    --m3-error: #f2b8b5;
-    --m3-on-error: #601410;
-    --m3-error-container: #8c1d18;
-    --m3-on-error-container: #f9dedc;
-    --m3-down: #d0bcff; --m3-up: #8cd3c6; --m3-ok: #8ad3a7; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
-    --eg-accent: #d0bcff; --eg-ok: #8ad3a7; --eg-bad: #f2b8b5; --eg-down: #d0bcff; --eg-up: #8cd3c6; --eg-text: #e7e0ee; --eg-muted: #b3a8c4;
-  }
-
-  ha-card[data-scheme="material_light"], #sec-confirm[data-scheme="material_light"] {
-    --m3-surface: #f4f6fa;
-    --m3-card-bg: #ffffff;
-    --m3-on-surface: #191c20;
-    --m3-on-surface-variant: #444952;
-    --m3-surface-container-lowest: #ffffff;
-    --m3-surface-container-low: #f7f9fc;
-    --m3-surface-container: #f1f4f9;
-    --m3-surface-container-high: #e8edf5;
-    --m3-surface-container-highest: #dfe5ef;
-    --m3-outline: #737882;
-    --m3-outline-variant: rgba(25, 28, 32, 0.11);
-    --m3-primary: #0b6190;
-    --m3-on-primary: #ffffff;
-    --m3-primary-container: #d3e9fb;
-    --m3-on-primary-container: #07283d;
-    --m3-secondary: #51606f;
-    --m3-secondary-container: #dce6f2;
-    --m3-on-secondary-container: #132231;
-    --m3-tertiary: #116b4d;
-    --m3-on-tertiary: #ffffff;
-    --m3-tertiary-container: #c7f0dc;
-    --m3-on-tertiary-container: #08291d;
-    --m3-error: #b3261e;
-    --m3-on-error: #ffffff;
-    --m3-error-container: #f9dedc;
-    --m3-on-error-container: #410e0b;
-    --m3-down: #0b6190; --m3-up: #116b4d; --m3-ok: #146c43; --m3-warn: #9a5b00; --m3-bad: #b3261e;
-    --eg-accent: #0b6190; --eg-ok: #146c43; --eg-bad: #b3261e; --eg-down: #0b6190; --eg-up: #116b4d; --eg-text: #191c20; --eg-muted: #444952;
-  }
-
-  /* Standard Motion Scheme (Critically Damped, Zero Bounce) */
-  ha-card.motion-standard, #sec-confirm.motion-standard {
-    --m3-spring-fast-spatial: 220ms cubic-bezier(0.2, 0, 0, 1);
-    --m3-spring-default-spatial: 320ms cubic-bezier(0.2, 0, 0, 1);
-    --m3-spring-slow-spatial: 400ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  /* Animations */
-  @keyframes egPulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.42; }
-  }
-  @keyframes egLedBreath {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.55; transform: scale(0.9); }
-  }
-  @keyframes m3WaveShift {
-    from { transform: translateX(0px); }
-    to { transform: translateX(-16px); }
-  }
-  @keyframes m3Ripple {
-    from { transform: scale(0); opacity: 0.24; }
-    to { transform: scale(1); opacity: 0; }
-  }
-  @keyframes m3SunnyBreath {
-    0%, 100% { transform: scale(1) rotate(0deg); }
-    50% { transform: scale(1.035) rotate(8deg); }
-  }
-  @keyframes egSpin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-  @keyframes egTabFade {
-    0% { opacity: 0; transform: translateY(8px); }
-    24% { opacity: 1; }
-    100% { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes egPhoton {
-    0% { transform: translateX(0px); opacity: 0; }
-    12% { opacity: 1; }
-    88% { opacity: 1; }
-    100% { transform: translateX(148px); opacity: 0; }
-  }
-  @keyframes egPhotonUp {
-    0% { transform: translateX(0px); opacity: 0; }
-    12% { opacity: 0.95; }
-    88% { opacity: 0.95; }
-    100% { transform: translateX(-148px); opacity: 0; }
-  }
-  @keyframes egDotPing {
-    0%, 100% { transform: scale(0.95); opacity: 0.28; }
-    50% { transform: scale(1.45); opacity: 0.08; }
-  }
-  @keyframes egToastIn {
-    0% { opacity: 0; transform: translateY(-6px) scale(0.96); }
-    25% { opacity: 1; }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes egDrawerIn {
-    0% { opacity: 0; transform: translateY(-8px) scale(0.98); }
-    22% { opacity: 1; }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes egFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes egModalIn {
-    0% { opacity: 0; transform: translateY(14px) scale(0.94); }
-    24% { opacity: 1; }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  /* Icon Base Sizes */
-  .m3-ico { width: 16px; height: 16px; flex-shrink: 0; display: inline-block; vertical-align: middle; }
-  .m3-ico-sm { width: 14px; height: 14px; flex-shrink: 0; }
-  .m3-ico-lg { width: 20px; height: 20px; flex-shrink: 0; }
-
-  /* M3 State Layer & Ripple Utility */
-  .m3-ripple {
-    position: relative;
-    overflow: hidden;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .m3-ripple::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: currentColor;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--m3-spring-fast-effects);
-  }
-  .m3-ripple:hover::before { opacity: 0.08; }
-  .m3-ripple:active::before { opacity: 0.12; }
-  .m3-ripple-wave {
-    position: absolute;
-    border-radius: 50%;
-    background: currentColor;
-    pointer-events: none;
-    transform: scale(0);
-    opacity: 0.24;
-    animation: m3Ripple 520ms cubic-bezier(0.2, 0, 0, 1) forwards;
-  }
-
-  /* Main Surface Container (Seamless HA / Material You Card Shell) */
   ha-card {
-    display: block;
     position: relative;
     overflow: hidden;
-    background: var(--m3-card-bg);
-    color: var(--m3-on-surface);
-    border-radius: var(--ha-card-border-radius, var(--m3-shape-xxl));
-    padding: 20px;
-    border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--m3-outline-variant));
-    box-shadow: var(--ha-card-box-shadow, none);
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    border-radius: var(--ha-card-border-radius, var(--md-sys-shape-corner-extra-large));
+    padding: 18px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
     box-sizing: border-box;
     font-variant-numeric: tabular-nums;
-    font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, -apple-system, sans-serif);
-  }
-  ha-card[data-scheme] {
-    border: 1px solid var(--m3-outline-variant);
-    box-shadow: none;
+    font-family: "Roboto Flex", "Google Sans Flex", "Google Sans", var(--paper-font-body1_-_font-family, Roboto, "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif);
   }
   .compact { padding: 14px; }
   .hidden { display: none !important; }
   .section { margin-top: 16px; position: relative; }
   .compact .section { margin-top: 12px; }
   .no-anim * { animation: none !important; transition: none !important; }
-  .no-anim .m3-ripple-wave { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-  @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition: none !important; }
+  button:focus-visible, a:focus-visible, [data-action]:focus-visible {
+    outline: 3px solid var(--md-focus-ring-color);
+    outline-offset: 2px;
   }
 
+  .ui-ico { width: 15px; height: 15px; flex-shrink: 0; display: inline-block; vertical-align: -2px; }
+
+  .m3-ripple-el {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    pointer-events: none;
+    animation: egM3RippleGrow 320ms var(--md-sys-motion-spring-default-effects) forwards;
+    transition: opacity 260ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .m3-ripple-el.releasing { opacity: 0 !important; }
+
+  /* M3 Typography Roles */
   .section-title {
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--m3-on-surface-variant);
-    margin: 0 2px 10px;
+    letter-spacing: -0.015em;
+    color: var(--md-sys-color-on-surface);
+    margin-bottom: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+  }
+  .section-meta {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 11px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
   }
 
   .inline-toast {
     margin-top: 10px;
-    padding: 11px 16px;
-    border-radius: 16px;
-    font-size: 12.5px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--m3-primary-container);
-    color: var(--m3-on-primary-container);
-    animation: egToastIn var(--m3-spring-fast-spatial);
-  }
-
-  /* 1. Editorial Top App Bar + Sunny-12 Hero Shape */
-  .hdr {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .hdr-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
-  .router-badge { width: 54px; height: 54px; flex-shrink: 0; }
-  .m3-shape-sunny .sunny-body {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: m3SunnyBreath 10s ease-in-out infinite;
-  }
-  ha-card.is-offline .m3-shape-sunny .sunny-body { animation: none; }
-  .m3-shape-sunny.is-refreshing .sunny-body { animation: egSpin 0.7s linear infinite; }
-  .hdr-title {
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    line-height: 1.15;
-    color: var(--m3-on-surface);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .hdr-sub {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--m3-on-surface-variant);
-    margin-top: 4px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .hdr-meta-item { display: inline-flex; align-items: center; gap: 4px; }
-  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 13px;
-    border-radius: var(--m3-shape-full);
+    padding: 9px 14px;
+    border-radius: var(--md-sys-shape-corner-full);
     font-size: 12px;
     font-weight: 700;
-  }
-  .pill.online {
-    background: color-mix(in srgb, var(--m3-ok) 15%, var(--m3-surface-container-high));
-    color: var(--m3-ok);
-    border: 1px solid color-mix(in srgb, var(--m3-ok) 26%, transparent);
-  }
-  .pill.offline {
-    background: color-mix(in srgb, var(--m3-error) 15%, var(--m3-surface-container-high));
-    color: var(--m3-error);
-    border: 1px solid color-mix(in srgb, var(--m3-error) 28%, transparent);
-  }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-  .pill.online .dot { animation: egPulse 2.4s ease-in-out infinite; }
-
-  .m3-icon-btn {
-    cursor: pointer;
-    width: 40px;
-    height: 40px;
-    border: none;
-    border-radius: 50%;
-    background: var(--m3-secondary-container);
-    color: var(--m3-on-secondary-container);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
-  }
-  .m3-icon-btn:hover { transform: scale(1.04); }
-  .m3-icon-btn:active { border-radius: 14px; transform: scale(0.94); }
-  .m3-icon-btn.spinning .m3-ico-lg { animation: egSpin 0.7s linear infinite; }
-
-  .pill-btn {
-    cursor: pointer;
-    border: none;
-    background: var(--m3-secondary-container);
-    color: var(--m3-on-secondary-container);
-    border-radius: var(--m3-shape-full);
-    padding: 7px 14px;
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
-  }
-  .pill-btn:hover { transform: translateY(-1px); }
-  .pill-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
-  .pill-btn.danger-btn {
-    background: color-mix(in srgb, var(--m3-error) 16%, var(--m3-surface-container-high));
-    color: var(--m3-error);
-    border: 1px solid color-mix(in srgb, var(--m3-error) 34%, transparent);
-    padding: 9px 18px;
-  }
-
-  /* 2. Editorial Hero Traffic Bento Cards + Expressive Wavy WAN Bridge */
-  .hero-traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .flow-card {
-    border-radius: 28px;
-    padding: 16px 16px 12px;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    align-items: center;
+    gap: 7px;
+    animation: egM3SpringIn 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+
+  /* ------------------------------------------------------------------
+   * Editorial M3 Expressive Hero Surface
+   * ------------------------------------------------------------------ */
+  .hero-card {
     position: relative;
+    border-radius: 28px;
+    padding: 18px 20px;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--md-sys-color-primary) 15%, var(--md-sys-color-surface-container-low)) 0%,
+      var(--md-sys-color-surface-container) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 20%, var(--md-sys-color-outline-variant));
+    color: var(--md-sys-color-on-surface);
     overflow: hidden;
-    transition: transform var(--m3-spring-fast-spatial);
   }
-  .flow-card:hover { transform: translateY(-2px); }
-  .flow-card.down {
-    background: linear-gradient(155deg, color-mix(in srgb, var(--m3-primary-container) 54%, var(--m3-surface-container)), color-mix(in srgb, var(--m3-primary-container) 22%, var(--m3-surface-container)));
-    color: var(--m3-on-surface);
-    border: 1px solid color-mix(in srgb, var(--m3-primary) 20%, transparent);
+  ha-card.is-offline .hero-card {
+    background: var(--md-sys-color-error-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
+    color: var(--md-sys-color-on-error-container);
   }
-  .flow-card.up {
-    background: linear-gradient(155deg, color-mix(in srgb, var(--m3-tertiary-container) 50%, var(--m3-surface-container)), color-mix(in srgb, var(--m3-tertiary-container) 20%, var(--m3-surface-container)));
-    color: var(--m3-on-surface);
-    border: 1px solid color-mix(in srgb, var(--m3-tertiary) 20%, transparent);
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .hero-meta { flex: 1; min-width: 0; }
+  .hero-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
+    border-radius: var(--md-sys-shape-corner-full); font-size: 11px; font-weight: 800;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-success-container);
   }
-  .flow-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .flow-lbl-wrap { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; }
-  .flow-ico-badge {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .down .flow-ico-badge { background: var(--m3-primary); color: var(--m3-on-primary); }
-  .up .flow-ico-badge { background: var(--m3-tertiary); color: var(--m3-on-tertiary); }
-  .flow-peak {
-    font-size: 10.5px;
-    font-weight: 700;
-    border-radius: var(--m3-shape-full);
-    padding: 3px 9px;
-    background: color-mix(in srgb, var(--m3-on-surface) 8%, transparent);
-    color: var(--m3-on-surface-variant);
-  }
-  .flow-val { font-size: 30px; font-weight: 800; line-height: 1.04; letter-spacing: -0.03em; margin-top: 2px; }
-  .flow-unit { font-size: 12.5px; font-weight: 700; opacity: 0.78; margin-left: 4px; }
-  .spark { width: 100%; height: 42px; display: block; margin-top: 2px; }
+  .pill.offline { color: var(--md-sys-color-on-error-container); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--md-sys-color-success); }
+  .pill.offline .dot { background: var(--md-sys-color-error); }
+  .pill.online .dot { animation: egM3Pulse 2.4s ease-in-out infinite; }
 
-  .flow-bridge {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-    padding: 7px 8px 7px 14px;
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container);
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--m3-on-surface-variant);
+  .hdr-title {
+    font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
+    color: var(--md-sys-color-on-surface);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .wan-chip-lbl { display: inline-flex; align-items: center; gap: 6px; color: var(--m3-on-surface); white-space: nowrap; }
-  .bridge-line { flex: 1; height: 20px; min-width: 48px; }
-  .bridge-wave { animation: m3WaveShift var(--flow-speed, 1.4s) linear infinite; will-change: transform; }
-  .bridge-photon { animation: egPhoton var(--flow-speed, 1.5s) linear infinite; will-change: transform, opacity; }
-  .bridge-photon-up { animation: egPhotonUp var(--flow-up-speed, 2.2s) linear infinite; will-change: transform, opacity; }
-  .spark-dot-halo { transform-box: fill-box; transform-origin: center; animation: egDotPing 2s ease-in-out infinite; }
-  .ip-copy-chip {
-    cursor: pointer;
+  .hdr-sub { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hdr-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-small); font-size: 11px; font-weight: 700;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface-variant);
     border: none;
-    border-radius: var(--m3-shape-full);
-    padding: 5px 11px;
     font-family: inherit;
-    font-size: 11px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background: var(--m3-surface-container-highest);
-    color: var(--m3-on-surface);
-    white-space: nowrap;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
   }
-  .ip-copy-chip:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
+  .hdr-chip.pill-shape { border-radius: var(--md-sys-shape-corner-full); }
+  .hdr-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial); }
+  .hdr-chip.clickable:hover { color: var(--md-sys-color-on-surface); }
+  .hdr-chip.clickable:active { transform: scale(0.95); }
 
-  /* 3. M3 Expressive Floating Pill Navigation Toolbar */
+  .nas-badge { width: 62px; height: 62px; flex-shrink: 0; overflow: visible; }
+  .nas-cookie-bg { transform-origin: 31px 31px; animation: egM3CookieSpin 30s linear infinite; }
+
+  /* ------------------------------------------------------------------
+   * Authentic M3 Navigation Bar (Icon Pill + Label Stack)
+   * ------------------------------------------------------------------ */
   .tab-bar {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    margin-top: 16px;
-    padding: 5px;
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container-high);
-    border: 1px solid var(--m3-outline-variant);
-    box-shadow: none;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+    margin-top: 14px; padding: 8px 6px;
+    border-radius: 26px;
+    background: var(--md-sys-color-surface-container);
   }
   .tab-btn {
-    border: none;
-    background: transparent;
-    color: var(--m3-on-surface-variant);
-    padding: 10px 6px;
-    border-radius: 14px;
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: border-radius var(--m3-spring-fast-spatial),
-                transform var(--m3-spring-fast-spatial),
-                background-color var(--m3-spring-fast-effects),
-                color var(--m3-spring-fast-effects);
-    white-space: nowrap;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: relative; overflow: hidden;
+    border: none; background: transparent; color: var(--md-sys-color-on-surface-variant);
+    padding: 4px 2px; border-radius: 16px; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 350ms var(--md-sys-motion-spring-fast-spatial);
   }
-  .tab-btn:first-child:not(.active) { border-top-left-radius: var(--m3-shape-full); border-bottom-left-radius: var(--m3-shape-full); }
-  .tab-btn:last-child:not(.active) { border-top-right-radius: var(--m3-shape-full); border-bottom-right-radius: var(--m3-shape-full); }
-  .tab-btn-inner { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-  .tab-ico { width: 16px; height: 16px; flex-shrink: 0; }
-  .tab-cnt-badge {
-    padding: 1px 6px;
-    border-radius: var(--m3-shape-full);
-    font-size: 10px;
-    font-weight: 800;
-    background: color-mix(in srgb, currentColor 16%, transparent);
+  .m3-nav-pill {
+    width: 56px; height: 30px; border-radius: var(--md-sys-shape-corner-full);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--md-sys-color-on-surface-variant);
+    transition:
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial);
   }
-  .tab-btn:hover { color: var(--m3-on-surface); }
-  .tab-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .tab-btn.active {
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-primary);
-    color: var(--m3-on-primary);
+  .tab-btn:hover .m3-nav-pill {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-ripple-hover-opacity), transparent);
   }
-  .tab-panel.tab-enter { animation: egTabFade var(--m3-spring-default-spatial); }
+  .tab-btn:active .m3-nav-pill { transform: scale(0.92); }
+  .tab-btn.active .m3-nav-pill {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    animation: egM3NavPillIn 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .m3-nav-lbl { font-size: 11.5px; font-weight: 700; line-height: 1.1; }
+  .tab-btn.active .m3-nav-lbl { color: var(--md-sys-color-on-surface); font-weight: 800; }
+  .tab-ico { width: 18px; height: 18px; flex-shrink: 0; }
+  .tab-panel.tab-enter { animation: egM3TabSpring 480ms var(--md-sys-motion-spring-default-spatial); }
 
-  /* 4. Sculptural 5-Port Switchboard & Tonal Inspector */
+  /* ------------------------------------------------------------------
+   * Asymmetric M3 Expressive Compute Bento Grid
+   * ------------------------------------------------------------------ */
+  .bento-compute {
+    display: grid; grid-template-columns: 1.02fr 1fr; gap: 10px;
+  }
+  .bento-hero-cpu {
+    border-radius: 28px; padding: 14px;
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    position: relative;
+  }
+  .wavy-ring-wrap { position: relative; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
+  .wavy-ring-svg { width: 112px; height: 112px; display: block; }
+  .wavy-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .wavy-ring-val { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
+  .wavy-ring-lbl { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; }
+  .cpu-core-pill {
+    padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+
+  .bento-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .bento-metric-card {
+    flex: 1; border-radius: 24px; padding: 13px 15px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0;
+  }
+  .bento-metric-card.mem,
+  .bento-metric-card.st {
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .bento-metric-card.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .bento-metric-card.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .bento-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .bento-metric-title { font-size: 13px; font-weight: 800; color: var(--md-sys-color-on-surface); }
+  .bento-metric-sub { font-size: 11px; font-weight: 600; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento-metric-pct { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); flex-shrink: 0; }
+
+  .hw-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .hw-chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    border: none;
+    font-family: inherit;
+    font-size: 11px; font-weight: 700;
+  }
+  .hw-chip.clickable { cursor: pointer; position: relative; overflow: hidden; }
+  .hw-chip.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+
+  /* ------------------------------------------------------------------
+   * M3 Progress Bars (Wavy + Flat Gapped with Stop Indicator Dot)
+   * ------------------------------------------------------------------ */
+  .m3-wavy-bar {
+    display: flex; align-items: center; gap: 5px; width: 100%; height: 14px;
+    color: var(--md-sys-color-primary);
+  }
+  .m3-wavy-bar.tone-primary { color: var(--md-sys-color-primary); }
+  .m3-wavy-bar.tone-secondary { color: var(--md-sys-color-secondary); }
+  .m3-wavy-bar.tone-tertiary { color: var(--md-sys-color-tertiary); }
+  .m3-wavy-bar.tone-warn { color: var(--md-sys-color-warning); }
+  .m3-wavy-bar.tone-bad { color: var(--md-sys-color-error); }
+  .m3-wave-clip {
+    display: block;
+    position: relative; height: 14px; overflow: hidden; border-radius: 7px; flex: 0 0 auto;
+    transition: width 500ms var(--md-sys-motion-spring-default-spatial);
+  }
+  .m3-wave-svg {
+    display: block; width: 540px; max-width: none; height: 14px;
+    animation: egM3WaveSlide 1.4s linear infinite;
+  }
+  .m3-flat-fill {
+    margin-top: 4px; width: 100%; height: 6px; border-radius: var(--md-sys-shape-corner-full); background: currentColor;
+  }
+  .m3-track-rest {
+    position: relative; flex: 1; min-width: 8px; height: 6px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    display: flex; align-items: center; justify-content: flex-end; padding-right: 1px;
+  }
+  .m3-stop-dot {
+    width: 4px; height: 4px; border-radius: 50%; background: currentColor; flex-shrink: 0;
+  }
+
+  /* ------------------------------------------------------------------
+   * Unified M3 Network Telemetry Bento & 6-Style Flow Bridge
+   * ------------------------------------------------------------------ */
+  .net-shell {
+    border-radius: 28px; padding: 14px;
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .flow-bridge {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 6px 10px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    min-height: 36px; box-sizing: border-box;
+  }
+  .flow-bridge.bridge-static * { animation: none !important; }
+  .bridge-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+    font-size: 10.5px; font-weight: 800; flex-shrink: 0; white-space: nowrap;
+  }
+  .bridge-pill.alt {
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+  }
+  .bridge-ico { width: 12px; height: 12px; vertical-align: 0; }
+  .bridge-track { position: relative; flex: 1; height: 22px; min-width: 50px; overflow: hidden; display: flex; align-items: center; }
+  .fade-mask {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  }
+
+  /* Opsi 1: Fiber-Optic Packet Stream */
+  .fiber-lanes {
+    width: 100%; height: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0;
+  }
+  .fiber-rail {
+    position: relative; width: 100%; height: 2px; border-radius: var(--md-sys-shape-corner-full);
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+  }
+  .fiber-comet {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    height: 4px; border-radius: var(--md-sys-shape-corner-full);
+    display: flex; align-items: center;
+  }
+  .fiber-comet.down {
+    width: 44px; left: 14%; justify-content: flex-start;
+    background: linear-gradient(270deg, transparent 0%, var(--md-sys-color-primary) 100%);
+    animation: egFlowDownComet var(--flow-down-base, 2.2s) linear infinite;
+  }
+  .fiber-comet.down.lag { left: 58%; animation-delay: calc(var(--flow-down-base, 2.2s) * -0.5); }
+  .fiber-comet.up {
+    width: 40px; left: 32%; justify-content: flex-end;
+    background: linear-gradient(90deg, transparent 0%, var(--md-sys-color-tertiary) 100%);
+    animation: egFlowUpComet var(--flow-up-base, 2.2s) linear infinite;
+  }
+  .fiber-comet.up.lag { left: 74%; animation-delay: calc(var(--flow-up-base, 2.2s) * -0.5); }
+  .comet-head { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .fiber-comet.down .comet-head { background: var(--md-sys-color-primary); box-shadow: 0 0 6px var(--md-sys-color-primary); }
+  .fiber-comet.up .comet-head { background: var(--md-sys-color-tertiary); box-shadow: 0 0 6px var(--md-sys-color-tertiary); }
+  .flow-bridge.is-down-idle .fiber-comet.down { opacity: 0.34; }
+  .flow-bridge.is-up-idle .fiber-comet.up { opacity: 0.34; }
+
+  /* Opsi 2: Ethernet Chevron Link */
+  .bridge-led {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: var(--md-sys-color-success);
+    box-shadow: 0 0 5px var(--md-sys-color-success);
+    animation: egFlowLedPulse var(--flow-spec-base, 1.4s) ease-in-out infinite;
+  }
+  .flow-bridge.is-down-idle .bridge-led.down,
+  .flow-bridge.is-up-idle .bridge-led.up {
+    animation: none; opacity: 0.42; box-shadow: none;
+  }
+  .eth-svg { width: 100%; height: 22px; display: block; }
+  .eth-dash.down { animation: egFlowDownDash var(--flow-down-base, 2.2s) linear infinite; }
+  .eth-dash.up { animation: egFlowUpDash var(--flow-up-base, 2.2s) linear infinite; }
+  .eth-chev.down { transform: translateX(-80px); animation: egFlowDownChev var(--flow-down-base, 2.2s) linear infinite; }
+  .eth-chev.down.lag { transform: translateX(65px); animation-delay: calc(var(--flow-down-base, 2.2s) * -0.5); }
+  .eth-chev.up { transform: translateX(-65px); animation: egFlowUpChev var(--flow-up-base, 2.2s) linear infinite; }
+  .eth-chev.up.lag { transform: translateX(80px); animation-delay: calc(var(--flow-up-base, 2.2s) * -0.5); }
+
+  /* Opsi 3: M3 Spectrum / Pulse Bars */
+  .sp-wrap {
+    width: 100%; height: 22px; padding: 0 4px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  }
+  .sp-bar {
+    flex: 1; max-width: 6px; height: 20px; border-radius: var(--md-sys-shape-corner-full);
+    transform-origin: center; transform: scaleY(var(--bar-rest, 0.5));
+    animation: egFlowSpecBar var(--flow-spec-base, 1.8s) ease-in-out var(--bar-delay, 0s) infinite;
+  }
+  .sp-bar.down { background: var(--md-sys-color-primary); }
+  .sp-bar.up { background: var(--md-sys-color-tertiary); }
+
+  /* Opsi 4: Clean Rail + Live Pill */
+  .mid-track { position: relative; flex: 1; height: 22px; display: flex; align-items: center; min-width: 50px; overflow: hidden; }
+  .mid-side { position: relative; flex: 1; height: 16px; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0; min-width: 20px; }
+  .mid-pill {
+    padding: 2px 9px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-lowest);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; flex-shrink: 0; margin: 0 4px; z-index: 2;
+  }
+  .mid-accent { color: var(--md-sys-color-primary); }
+  .rail-bead {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 7px; height: 7px; border-radius: 50%;
+  }
+  .rail-bead.down {
+    left: 28%; background: var(--md-sys-color-primary); box-shadow: 0 0 6px var(--md-sys-color-primary);
+    animation: egFlowDownBead var(--flow-down-base, 2.2s) linear infinite;
+  }
+  .rail-bead.down.lag { left: 58%; animation-delay: calc(var(--flow-down-base, 2.2s) * -0.5); }
+  .rail-bead.up {
+    left: 64%; background: var(--md-sys-color-tertiary); box-shadow: 0 0 6px var(--md-sys-color-tertiary);
+    animation: egFlowUpBead var(--flow-up-base, 2.2s) linear infinite;
+  }
+  .rail-bead.up.lag { left: 30%; animation-delay: calc(var(--flow-up-base, 2.2s) * -0.5); }
+
+  /* Opsi 5: Wavy M3 Refined */
+  .bridge-line { width: 540px; max-width: none; height: 20px; flex-shrink: 0; }
+  .bridge-wave { animation: egFlowDownWave var(--flow-down-base, 2.2s) linear infinite; }
+  .bridge-wave-rev { animation: egFlowUpWave var(--flow-up-base, 2.2s) linear infinite; }
+  .wavy-cap {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 22px; height: 4px; border-radius: var(--md-sys-shape-corner-full);
+  }
+  .wavy-cap.down {
+    top: 7px; left: 24%; background: var(--md-sys-color-primary); opacity: 0.9;
+    animation: egFlowDownBead var(--flow-down-base, 2.2s) linear infinite;
+  }
+  .wavy-cap.up {
+    top: 15px; left: 68%; background: var(--md-sys-color-tertiary); opacity: 0.9;
+    animation: egFlowUpBead var(--flow-up-base, 2.2s) linear infinite;
+  }
+  .spark-dot-halo { transform-box: fill-box; transform-origin: center; animation: egM3DotPing 2s ease-in-out infinite; }
+
+  .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .flow-card {
+    border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+  }
+  .flow-card.down,
+  .flow-card.up {
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .flow-card.down .flow-lbl .ui-ico { color: var(--md-sys-color-primary); }
+  .flow-card.up .flow-lbl .ui-ico { color: var(--md-sys-color-tertiary); }
+  .flow-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; white-space: nowrap; }
+  .flow-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .flow-peak { font-size: 10px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flow-val { font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
+  .flow-unit { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 4px; }
+  .spark { width: 100%; height: 38px; display: block; margin-top: 2px; }
+
+  /* ------------------------------------------------------------------
+   * M3 Shape-Shifting 1-Row 5-Port RJ45 Switch Chassis + Inspector
+   * ------------------------------------------------------------------ */
   .faceplate-shell {
-    border-radius: 28px;
-    background: var(--m3-surface-container);
-    padding: 14px;
+    border-radius: 28px; background: var(--md-sys-color-surface-container); padding: 12px;
   }
   .faceplate-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 2px 12px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--m3-on-surface);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 4px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant);
   }
-  .faceplate-title-wrap { display: inline-flex; align-items: center; gap: 7px; }
   .faceplate-badge {
-    padding: 4px 11px;
-    border-radius: var(--m3-shape-full);
-    font-size: 11px;
-    font-weight: 700;
-    background: color-mix(in srgb, var(--m3-ok) 15%, var(--m3-surface-container-high));
-    color: var(--m3-ok);
-    border: 1px solid color-mix(in srgb, var(--m3-ok) 24%, transparent);
+    padding: 3px 11px; border-radius: var(--md-sys-shape-corner-full); font-size: 10.5px; font-weight: 800;
+    background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
   }
+  .faceplate-badge.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
   .faceplate {
-    display: grid;
-    grid-template-columns: repeat(var(--port-count, 5), minmax(0, 1fr));
-    gap: 6px;
+    display: grid; grid-template-columns: repeat(var(--port-count, 5), minmax(0, 1fr)); gap: 7px;
   }
-  .faceplate.scroll {
-    grid-template-columns: repeat(var(--port-count, 5), minmax(54px, 1fr));
-    overflow-x: auto;
-  }
+  .faceplate.scroll { grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); overflow-x: auto; padding-bottom: 4px; }
   .port-tile {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 10px 2px 10px;
-    min-width: 0;
-    overflow: hidden;
-    border-radius: 18px;
-    background: var(--m3-surface-container-lowest);
-    cursor: pointer;
-    border: none;
-    transition: border-radius var(--m3-spring-fast-spatial),
-                transform var(--m3-spring-fast-spatial),
-                background-color var(--m3-spring-fast-effects);
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px;
+    border-radius: 18px; cursor: pointer;
+    background: var(--md-sys-color-surface-container-lowest);
+    border: 1.5px solid transparent; min-width: 0; text-align: center;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      border-color 150ms var(--md-sys-motion-spring-fast-effects);
   }
-  .port-tile.is-up { background: var(--m3-surface-container-high); }
-  .port-tile:hover { border-radius: 22px; transform: translateY(-2px); }
-  .port-tile:active { border-radius: var(--m3-shape-sm); transform: scale(0.94); }
+  .port-tile:hover { transform: translateY(-3px); border-color: var(--md-sys-color-outline); }
+  .port-tile:active { transform: scale(0.95); border-radius: 12px; }
   .port-tile.selected {
-    border-radius: 24px;
-    background: color-mix(in srgb, var(--m3-primary-container) 78%, var(--m3-surface-container-high));
-    color: var(--m3-on-primary-container) !important;
-    box-shadow: inset 0 0 0 1.5px var(--m3-primary), 0 4px 12px rgba(0, 0, 0, 0.14);
+    border-radius: 28px;
+    background: var(--md-sys-color-primary-container);
+    border-color: var(--md-sys-color-primary);
   }
-  .port-top { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 9.5px; letter-spacing: -0.02em; font-weight: 700; white-space: nowrap; width: 100%; max-width: 100%; }
-  .port-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .port-led { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
-  .port-led.blink { animation: egLedBreath 2.6s ease-in-out infinite; }
-  .rj45-svg { width: 30px; height: 25px; }
-  .port-speed-row { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
-  .port-speed { font-size: 10.5px; font-weight: 800; white-space: nowrap; }
+  .port-top {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    font-size: 10px; font-weight: 800; max-width: 100%; color: var(--md-sys-color-on-surface);
+  }
+  .port-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .port-led { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .port-led.blink { animation: egM3Pulse 2.2s ease-in-out infinite; }
+  .port-speed-row { display: inline-flex; align-items: center; gap: 3px; }
+  .port-speed { font-size: 11.5px; font-weight: 800; color: var(--md-sys-color-on-surface); }
   .port-wan-code {
-    font-size: 8.5px;
-    font-weight: 800;
-    line-height: 1;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--m3-primary-container);
-    color: var(--m3-on-primary-container);
-    flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 1px 5px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
+    font-size: 9px; font-weight: 800;
   }
-  .port-tile.selected .port-wan-code { background: var(--m3-primary); color: var(--m3-on-primary); }
-  .port-role { font-size: 9.5px; font-weight: 600; color: var(--m3-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
-  .port-tile.selected .port-role, .port-tile.selected .port-speed { color: var(--m3-on-primary-container) !important; }
+  .port-role {
+    font-size: 9.5px; font-weight: 600; color: var(--md-sys-color-on-surface-variant);
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 
-  /* Android 16 / M3 Expressive Grouped List Architecture */
-  .m3-group-list {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .m3-group-item {
-    border-radius: var(--m3-shape-xs);
-    background: var(--m3-surface-container);
-    transition: border-radius var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
-  }
-  .m3-group-item:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
-  .m3-group-item:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
-  .m3-group-item:only-child { border-radius: 22px; }
-
-  /* Port Inspector */
   .port-inspector {
-    margin-top: 10px;
-    padding: 16px;
-    border-radius: 26px;
-    background: var(--m3-surface-container-high);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    animation: egDrawerIn var(--m3-spring-default-spatial);
+    margin-top: 10px; padding: 14px 15px; border-radius: 24px;
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 26%, var(--md-sys-color-outline-variant));
+    display: flex; flex-direction: column; gap: 10px;
+    animation: egM3SpringIn 400ms var(--md-sys-motion-spring-default-spatial);
   }
   .port-insp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .port-insp-title { display: flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 800; flex-wrap: wrap; }
-  .port-insp-status { padding: 3px 10px; border-radius: var(--m3-shape-full); font-size: 10px; font-weight: 800; letter-spacing: 0.04em; }
-  .port-insp-status.up { background: color-mix(in srgb, var(--m3-ok) 15%, var(--m3-surface-container-highest)); color: var(--m3-ok); border: 1px solid color-mix(in srgb, var(--m3-ok) 26%, transparent); }
-  .port-insp-status.down { background: var(--m3-surface-container-highest); color: var(--m3-on-surface-variant); }
-  .port-insp-mode { padding: 3px 10px; border-radius: var(--m3-shape-full); font-size: 10.5px; font-weight: 700; background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
-  .port-kv-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 14px;
-    font-size: 12.5px;
-    background: var(--m3-surface-container);
-  }
-  .port-kv-lbl { display: inline-flex; align-items: center; gap: 8px; color: var(--m3-on-surface-variant); font-weight: 600; }
-  .port-kv-val { color: var(--m3-on-surface); font-weight: 800; text-align: right; }
+  .port-insp-title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; color: var(--md-sys-color-on-surface); }
+  .port-insp-actions { display: flex; align-items: center; gap: 6px; }
   .port-insp-specs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .port-spec-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: 12px;
-    background: var(--m3-surface-container);
-    border: none;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--m3-on-surface);
-    white-space: nowrap;
-  }
-  .port-spec-pill.clickable {
-    cursor: pointer;
-    background: var(--m3-secondary-container);
-    color: var(--m3-on-secondary-container);
-    border-radius: var(--m3-shape-full);
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
-  }
-  .port-spec-pill.clickable:hover { transform: translateY(-1px); }
-  .port-spec-pill.clickable:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .port-insp-vlans { padding-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+  .port-insp-vlans { display: flex; flex-direction: column; gap: 6px; }
   .port-insp-vhead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11px;
-    color: var(--m3-on-surface-variant);
-    font-weight: 700;
-    gap: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant);
   }
   .port-vlan-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .port-vlan-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: var(--m3-shape-full);
-    border: none;
-    background: var(--m3-surface-container);
-    color: var(--m3-on-surface);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
+    position: relative; overflow: hidden; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    font-size: 11px; font-weight: 700;
+    transition: transform 280ms var(--md-sys-motion-spring-fast-spatial), background-color 160ms ease;
   }
-  .port-vlan-chip:hover { transform: translateY(-1px); }
-  .port-vlan-chip:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .port-vlan-chip .vlan-ico { width: 20px; height: 20px; border-radius: 50%; }
-  .port-vlan-chip .vlan-ico .m3-ico { width: 12px; height: 12px; }
-  .port-vlan-ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--m3-on-surface-variant); font-weight: 500; }
-  .port-vlan-cnt { padding: 1px 7px; border-radius: var(--m3-shape-full); font-size: 10px; font-weight: 800; background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+  .port-vlan-chip:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .port-vlan-chip:active { transform: scale(0.95); }
+  .port-vlan-cnt {
+    padding: 1px 6px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+    font-size: 10px; font-weight: 800;
+  }
 
-  /* 5. M3 Expressive Track-Gap Gauges, Segmented Linear Bars & Stat Bento */
-  .res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
-  .gauge-card {
-    background: var(--m3-surface-container);
-    border-radius: 26px;
-    padding: 14px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  /* M3 Expressive Shape Badge Helper */
+  .m3-shape-badge {
+    position: relative; width: 40px; height: 40px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
   }
-  .gauge-wrap { display: flex; align-items: center; gap: 12px; }
-  .gauge-svg { width: 58px; height: 58px; flex-shrink: 0; }
-  .gauge-arc { transition: stroke-dasharray var(--m3-spring-slow-spatial); }
-  .gauge-val { font-size: 20px; font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; }
-  .gauge-lbl { font-size: 11.5px; color: var(--m3-on-surface-variant); font-weight: 600; margin-top: 2px; }
+  .m3-shape-badge.primary { color: var(--md-sys-color-primary-container); }
+  .m3-shape-badge.secondary { color: var(--md-sys-color-secondary-container); }
+  .m3-shape-badge.tertiary { color: var(--md-sys-color-tertiary-container); }
+  .m3-shape-badge.ok { color: var(--md-sys-color-success-container); }
+  .m3-shape-badge.warn { color: var(--md-sys-color-warning-container); }
+  .m3-shape-badge.bad { color: var(--md-sys-color-error-container); }
+  .m3-shape-badge.neutral { color: var(--md-sys-color-surface-container-highest); }
+  .m3-shape-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .m3-shape-fg { position: relative; z-index: 1; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; color: var(--md-sys-color-on-surface); }
+  .m3-shape-fg .ui-ico { width: 17px; height: 17px; vertical-align: 0; }
+  .m3-shape-badge.primary .m3-shape-fg { color: var(--md-sys-color-on-primary-container); }
+  .m3-shape-badge.secondary .m3-shape-fg { color: var(--md-sys-color-on-secondary-container); }
+  .m3-shape-badge.tertiary .m3-shape-fg { color: var(--md-sys-color-on-tertiary-container); }
+  .m3-shape-badge.ok .m3-shape-fg { color: var(--md-sys-color-on-success-container); }
+  .m3-shape-badge.warn .m3-shape-fg { color: var(--md-sys-color-on-warning-container); }
+  .m3-shape-badge.bad .m3-shape-fg { color: var(--md-sys-color-on-error-container); }
 
-  .m3-lin-track { display: flex; align-items: center; gap: 4px; width: 100%; }
-  .m3-lin-fill { height: 100%; border-radius: var(--m3-shape-full); transition: width var(--m3-spring-slow-spatial); flex-shrink: 0; }
-  .m3-lin-rest { flex: 1; height: 100%; border-radius: var(--m3-shape-full); background: var(--m3-surface-container-highest); position: relative; min-width: 0; }
-  .m3-lin-stop { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 4px; height: 4px; border-radius: 50%; }
-
-  .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .stat-tile {
-    background: var(--m3-surface-container);
-    border-radius: 22px;
-    padding: 12px 8px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
-  }
-  .stat-tile:hover { border-radius: 26px; background: var(--m3-surface-container-high); transform: translateY(-2px); }
-  .stat-tile:active { border-radius: 12px; transform: scale(0.95); }
-  .stat-tile.has-blocked {
-    background: color-mix(in srgb, var(--m3-error-container) 32%, var(--m3-surface-container));
-    color: var(--m3-on-surface);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m3-error) 28%, transparent);
-  }
-  .stat-ico-pill {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--m3-surface-container-highest);
-    color: var(--m3-on-surface-variant);
-    margin-bottom: 2px;
-  }
-  .stat-tile.has-blocked .stat-ico-pill {
-    background: color-mix(in srgb, var(--m3-error) 18%, var(--m3-surface-container-high));
-    color: var(--m3-error);
-  }
-  .stat-num { font-size: 22px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
-  .stat-tile.has-blocked .stat-num { color: var(--m3-error); }
-  .stat-lbl { font-size: 11px; font-weight: 700; color: var(--m3-on-surface-variant); }
-  .stat-tile.has-blocked .stat-lbl { color: var(--m3-on-surface-variant); }
-
-  /* 6. Expressive VLAN Segment Bento (Distinct M3 Shapes) */
-  .res-banner { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-  .res-banner .gauge-card { flex: 1.2; min-width: 155px; flex-direction: column; align-items: stretch; gap: 10px; }
-  .uptime-card {
-    flex: 1;
-    min-width: 120px;
-    background: color-mix(in srgb, var(--m3-secondary-container) 62%, var(--m3-surface-container));
-    color: var(--m3-on-secondary-container);
-    border-radius: 26px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 5px;
-  }
-  .uptime-head { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; opacity: 0.86; }
-  .uptime-val { font-size: 20px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
-  .uptime-sub { font-size: 11px; opacity: 0.78; }
-
-  .vlan-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  /* VLAN Segmented Bento Cards */
+  .vlan-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .vlan-card {
-    background: var(--m3-surface-container);
-    border: 1px solid var(--m3-outline-variant);
-    border-radius: 26px;
-    padding: 14px 15px;
-    cursor: pointer;
-    text-align: left;
-    color: var(--m3-on-surface);
-    font-family: inherit;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    min-width: 0;
+    position: relative; overflow: hidden; text-align: left; font-family: inherit;
+    border-radius: 22px; padding: 12px 13px; cursor: pointer;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    display: flex; flex-direction: column; gap: 8px;
+    transition:
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-fast-effects),
+      border-color 200ms var(--md-sys-motion-spring-fast-effects);
   }
-  .vlan-card:hover { border-radius: 30px; transform: translateY(-2px); }
-  .vlan-card:active { border-radius: 14px; transform: scale(0.96); }
-  .vlan-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: border-radius var(--m3-spring-fast-spatial);
+  .vlan-card:hover {
+    transform: translateY(-2px); border-radius: 26px;
+    background: var(--md-sys-color-primary-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 38%, transparent);
   }
-  .vlan-card:hover .vlan-ico { border-radius: 50%; }
-  .vlan-shape-badge {
-    position: relative;
-    width: 36px;
-    height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+  .vlan-card:active { transform: scale(0.96); border-radius: 14px; }
+  .vlan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .vlan-card-name { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 800; min-width: 0; }
+  .vlan-card-cnt {
+    padding: 3px 9px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    font-size: 11px; font-weight: 800; flex-shrink: 0;
   }
-  .vlan-shape-bg { width: 36px; height: 36px; display: block; transition: transform var(--m3-spring-fast-spatial); }
-  .vlan-card:hover .vlan-shape-bg { transform: rotate(10deg) scale(1.06); }
-  .vlan-shape-ico { position: absolute; width: 17px; height: 17px; }
+  .vlan-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); }
 
-  .vlan-tone-main { background: color-mix(in srgb, var(--m3-primary-container) 14%, var(--m3-surface-container)); }
-  .vlan-tone-main .vlan-ico { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
-  .vlan-tone-iot { background: color-mix(in srgb, var(--m3-tertiary-container) 14%, var(--m3-surface-container)); }
-  .vlan-shape-badge.vlan-tone-iot { background: transparent; color: var(--m3-tertiary-container); }
-  .vlan-shape-badge.vlan-tone-iot .vlan-shape-ico { color: var(--m3-on-tertiary-container); }
-  .vlan-tone-cctv { background: color-mix(in srgb, var(--m3-secondary-container) 14%, var(--m3-surface-container)); }
-  .vlan-shape-badge.vlan-tone-cctv { background: transparent; color: var(--m3-secondary-container); }
-  .vlan-shape-badge.vlan-tone-cctv .vlan-shape-ico { color: var(--m3-on-secondary-container); }
-  .vlan-tone-guest { background: color-mix(in srgb, var(--m3-warn) 5%, var(--m3-surface-container)); }
-  .vlan-tone-guest .vlan-ico { border-radius: 50%; background: color-mix(in srgb, var(--m3-warn) 18%, var(--m3-surface-container-high)); color: var(--m3-warn); }
+  /* Quick Stat Bento Tiles */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .stat-tile {
+    position: relative; overflow: hidden;
+    border-radius: 22px; padding: 12px 8px; text-align: center; cursor: pointer;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    transition:
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-fast-effects),
+      border-color 200ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .stat-tile:hover {
+    transform: translateY(-3px); border-radius: 28px;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent);
+  }
+  .stat-tile.has-update {
+    background: var(--md-sys-color-warning-container);
+    color: var(--md-sys-color-on-warning-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-warning) 30%, transparent);
+  }
+  .stat-tile:active { transform: scale(0.94); border-radius: 14px; }
+  .stat-num { font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
+  .stat-lbl { font-size: 10.5px; font-weight: 700; opacity: 0.92; margin-top: 3px; }
 
-  .vlan-wifi-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: var(--m3-shape-full);
-    font-size: 10px;
-    font-weight: 700;
-    background: color-mix(in srgb, var(--m3-surface-container-highest) 80%, transparent);
-    color: var(--m3-on-surface);
+  /* ------------------------------------------------------------------
+   * M3 Expressive Segmented Lists & Connected Filter Chips (Clients/Controls/Network)
+   * ------------------------------------------------------------------ */
+  .m3-seg-list { display: flex; flex-direction: column; gap: 3px; }
+  .m3-seg-item {
+    background: var(--md-sys-color-surface-container);
+    padding: 10px 14px;
+    border-radius: 6px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      margin 350ms var(--md-sys-motion-spring-fast-spatial);
   }
-  .vlan-wifi-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--m3-ok); animation: egPulse 2.4s ease-in-out infinite; }
-  .vlan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .vlan-card-name { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vlan-card-cnt { font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: var(--m3-shape-full); background: var(--m3-surface-container-highest); color: var(--m3-on-surface); flex-shrink: 0; }
-  .vlan-card-meta { font-size: 11px; color: var(--m3-on-surface-variant); font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .iso-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: var(--m3-shape-full);
-    font-size: 10px;
-    font-weight: 700;
-    background: color-mix(in srgb, var(--m3-warn) 14%, var(--m3-surface-container-high));
-    color: var(--m3-warn);
+  .m3-seg-item:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+  .m3-seg-item:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+  .m3-seg-item:only-child { border-radius: 24px; }
+  .m3-seg-item.is-expanded {
+    border-radius: 24px;
+    margin: 5px 0;
+    background: var(--md-sys-color-surface-container-high);
   }
-
-  /* 7. Control Tiles + Authentic Material Web 52x32 Switches (checkmark + close icons) */
-  .ctrl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .ctrl-tile {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 15px;
-    min-width: 0;
-    border-radius: 26px;
-    border: none;
-    background: var(--m3-surface-container);
-    color: var(--m3-on-surface);
-    font-family: inherit;
-    cursor: pointer;
-    text-align: left;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
-  }
-  .ctrl-tile:hover { border-radius: 30px; transform: translateY(-2px); }
-  .ctrl-tile:active { border-radius: 16px; transform: scale(0.96); }
-  .ctrl-tile.on {
-    background: color-mix(in srgb, var(--m3-primary-container) 44%, var(--m3-surface-container));
-    color: var(--m3-on-surface);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m3-primary) 24%, transparent);
-  }
-  .ctrl-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
-  .ctrl-tile-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
-  .ctrl-tile-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
-  .ctrl-ico {
-    width: 38px;
-    height: 38px;
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    background: var(--m3-surface-container-highest);
-    color: var(--m3-on-surface-variant);
-    transition: border-radius var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects), color var(--m3-spring-fast-effects);
-  }
-  .ctrl-tile.on .ctrl-ico, .ssid-row.on .ctrl-ico {
-    border-radius: 50%;
-    background: var(--m3-primary-container);
-    color: var(--m3-on-primary-container);
-  }
-  .ctrl-txt { min-width: 0; flex: 1; }
-  .ctrl-name { font-size: 13.5px; font-weight: 800; line-height: 1.25; }
-  .ctrl-tile .ctrl-name { white-space: normal; overflow-wrap: anywhere; }
-  .ssid-row .ctrl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ctrl-state { font-size: 11px; color: var(--m3-on-surface-variant); font-weight: 600; margin-top: 2px; }
-  .ctrl-tile.on .ctrl-state, .ssid-row.on .ctrl-state { color: var(--m3-primary); opacity: 1; }
-
-  /* Material Web <md-switch icons> 52x32 Track */
-  .tg-track {
-    width: 52px;
-    height: 32px;
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container-highest);
-    border: 2px solid var(--m3-outline);
-    padding: 0;
-    box-sizing: border-box;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    position: relative;
-    transition: background-color var(--m3-spring-fast-effects), border-color var(--m3-spring-fast-effects);
-  }
-  .tg-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--m3-outline);
-    color: var(--m3-surface-container-highest);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    transform: translateX(4px);
-    transition: transform var(--m3-spring-fast-spatial), width var(--m3-spring-fast-spatial), height var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
-  }
-  .tg-check, .tg-close { position: absolute; width: 14px; height: 14px; transition: opacity var(--m3-spring-fast-effects), transform var(--m3-spring-fast-spatial); }
-  .tg-close { opacity: 1; transform: scale(1); color: var(--m3-surface-container-highest); }
-  .tg-check { opacity: 0; transform: scale(0.3); color: var(--m3-on-primary-container); }
-  .on .tg-track { background: var(--m3-primary); border-color: var(--m3-primary); }
-  .on .tg-thumb {
-    width: 24px;
-    height: 24px;
-    background: var(--m3-on-primary);
-    transform: translateX(22px);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-  }
-  .on .tg-close { opacity: 0; transform: scale(0.3); }
-  .on .tg-check { opacity: 1; transform: scale(1); color: var(--m3-primary); }
-  button:active .tg-thumb { width: 26px; height: 26px; }
-
-  /* Android 16 Grouped WiFi SSID List */
-  .ssid-list { margin-top: 8px; }
-  .ssid-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 13px 15px;
-    border: none;
-    background: var(--m3-surface-container);
-    color: var(--m3-on-surface);
-    font-family: inherit;
-    cursor: pointer;
-    text-align: left;
-  }
-  .ssid-row:active { border-radius: 22px; transform: scale(0.99); }
-  .ssid-row.on { background: color-mix(in srgb, var(--m3-primary-container) 28%, var(--m3-surface-container)); color: var(--m3-on-surface); }
-  .vlan-pill {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 2px 8px;
-    border-radius: var(--m3-shape-full);
-    font-size: 10px;
-    font-weight: 700;
-    background: color-mix(in srgb, var(--m3-on-surface) 10%, transparent);
-    vertical-align: middle;
+  .m3-seg-item.blocked {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
   }
 
-  .ctrl-group {
-    background: var(--m3-surface-container-low);
-    border: 1px solid var(--m3-outline-variant);
-    border-radius: 28px;
-    padding: 16px;
-    margin-bottom: 10px;
+  .toolbar { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+  .search-wrap {
+    width: 100%; box-sizing: border-box;
+    display: flex; align-items: center; gap: 9px;
+    padding: 0 8px 0 16px; height: 44px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
+    border: 1.5px solid transparent;
+    transition: border-color 150ms var(--md-sys-motion-spring-fast-effects);
   }
-  .fw-group { background: var(--m3-surface-container-low); border: 1px solid color-mix(in srgb, var(--m3-warn) 24%, transparent); }
-  .fw-group .section-title svg { color: var(--m3-warn); }
-
-  /* Connected Segmented Button Group & Filter Chips */
-  .seg-row { display: flex; gap: 4px; flex-wrap: wrap; background: var(--m3-surface-container-highest); padding: 4px; border-radius: var(--m3-shape-full); }
-  .seg-btn {
-    flex: 1;
-    min-width: 72px;
-    padding: 9px 12px;
-    border-radius: 12px;
-    border: none;
-    background: transparent;
-    color: var(--m3-on-surface-variant);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
-  }
-  .seg-btn:first-child:not(.active) { border-top-left-radius: var(--m3-shape-full); border-bottom-left-radius: var(--m3-shape-full); }
-  .seg-btn:last-child:not(.active) { border-top-right-radius: var(--m3-shape-full); border-bottom-right-radius: var(--m3-shape-full); }
-  .seg-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .seg-btn.active { border-radius: var(--m3-shape-full); background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
-
-  .limit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--m3-outline-variant); }
-  .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
-  .preset-btn {
-    padding: 6px 12px;
-    border-radius: var(--m3-shape-sm);
-    border: 1px solid var(--m3-outline-variant);
-    background: var(--m3-surface-container);
-    color: var(--m3-on-surface-variant);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
-  }
-  .preset-btn:active { transform: scale(0.95); }
-  .preset-btn.active { border-radius: var(--m3-shape-full); border-color: transparent; background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
-
-  /* 8. Clients Tab: Pill Search Bar, Checkmark Filter Chips & Android 16 Grouped List */
-  .search-pill-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 48px;
-    padding: 0 7px 0 16px;
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container-highest);
-    margin-bottom: 10px;
-    color: var(--m3-on-surface-variant);
-  }
+  .search-wrap:focus-within { border-color: var(--md-sys-color-primary); background: var(--md-sys-color-surface-container-highest); }
   .search-input {
-    flex: 1;
-    min-width: 100px;
-    border: none;
-    background: transparent;
-    color: var(--m3-on-surface);
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    outline: none;
+    width: 100%; border: none; background: transparent; color: var(--md-sys-color-on-surface);
+    padding: 8px 0; font-size: 13px; font-weight: 500; outline: none; font-family: inherit;
   }
-  .search-input::placeholder { color: var(--m3-on-surface-variant); }
-  .sort-pill-btn {
-    border: none;
-    height: 36px;
-    padding: 0 13px;
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-secondary-container);
-    color: var(--m3-on-secondary-container);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
-  }
-  .sort-pill-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
 
-  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .filter-pills { display: flex; gap: 4px; flex-wrap: wrap; }
   .filter-pill {
-    padding: 7px 13px;
-    border-radius: var(--m3-shape-sm);
-    border: 1px solid var(--m3-outline-variant);
-    background: var(--m3-surface-container);
-    color: var(--m3-on-surface-variant);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
+    position: relative; overflow: hidden; font-family: inherit;
+    padding: 7px 14px; border: none; border-radius: 8px;
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 150ms var(--md-sys-motion-spring-fast-effects),
+      color 150ms var(--md-sys-motion-spring-fast-effects);
   }
-  .filter-pill:active { transform: scale(0.95); }
+  .filter-pill:first-child { border-top-left-radius: var(--md-sys-shape-corner-full); border-bottom-left-radius: var(--md-sys-shape-corner-full); }
+  .filter-pill:last-child { border-top-right-radius: var(--md-sys-shape-corner-full); border-bottom-right-radius: var(--md-sys-shape-corner-full); }
+  .filter-pill:only-child { border-radius: var(--md-sys-shape-corner-full); }
+  .filter-pill:active { transform: scale(0.94); }
   .filter-pill.active {
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-secondary-container);
-    border-color: transparent;
-    color: var(--m3-on-secondary-container);
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-filled);
+    color: var(--md-sys-color-on-primary);
+    padding-left: 13px; padding-right: 15px;
   }
 
   .client-list { max-height: 460px; overflow-y: auto; }
-  .client-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
-    background: var(--m3-surface-container);
-  }
-  .client-row.is-expanded { border-radius: 22px; background: var(--m3-surface-container-high); }
-  .client-row.blocked {
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--m3-error-container) 30%, var(--m3-surface-container));
-    color: var(--m3-on-surface);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m3-error) 26%, transparent);
-  }
-  .client-row.blocked .client-meta, .client-row.blocked .rate-badge { color: var(--m3-on-surface-variant); opacity: 1; }
-  .client-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    background: var(--m3-surface-container-highest);
-    color: var(--m3-primary);
-  }
-  .client-row.blocked .client-avatar {
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--m3-error) 20%, var(--m3-surface-container-high));
-    color: var(--m3-error);
-  }
-  .client-main { min-width: 0; flex: 1; cursor: pointer; display: flex; align-items: center; gap: 11px; }
-  .client-info { min-width: 0; flex: 1; }
-  .client-name { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .client-meta { font-size: 11px; color: var(--m3-on-surface-variant); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bw-mini { margin-top: 6px; height: 5px; border-radius: var(--m3-shape-full); background: var(--m3-surface-container-highest); overflow: hidden; }
-  .bw-mini-fill { height: 100%; background: linear-gradient(90deg, var(--m3-down), var(--m3-up)); border-radius: var(--m3-shape-full); }
-  .client-detail {
-    margin-top: 9px;
-    padding-top: 9px;
-    border-top: 1px dashed var(--m3-outline-variant);
-    font-size: 11px;
-    color: var(--m3-on-surface-variant);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    animation: egDrawerIn var(--m3-spring-default-spatial);
-  }
-  .client-right { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
-  .rate-badge { font-size: 10.5px; font-weight: 600; color: var(--m3-on-surface-variant); text-align: right; line-height: 1.35; }
+  .row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .row-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; cursor: pointer; }
+  .row-meta { min-width: 0; flex: 1; }
+  .row-title { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--md-sys-color-on-surface); }
+  .row-sub { font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .rate-stack { font-size: 10.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); text-align: right; line-height: 1.35; }
   .rate-line { display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
-  .act-btn {
-    padding: 8px 15px;
-    border-radius: var(--m3-shape-full);
-    border: 1px solid color-mix(in srgb, var(--m3-error) 24%, transparent);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    background: color-mix(in srgb, var(--m3-error) 13%, var(--m3-surface-container-high));
-    color: var(--m3-error);
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
+  .row-detail {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--md-sys-color-outline-variant);
+    font-size: 11px; color: var(--md-sys-color-on-surface-variant);
+    display: flex; flex-direction: column; gap: 8px;
+    animation: egM3SpringIn 360ms var(--md-sys-motion-spring-default-spatial);
   }
-  .act-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .act-btn.unblock {
-    background: color-mix(in srgb, var(--m3-ok) 16%, var(--m3-surface-container-high));
-    color: var(--m3-ok);
-    border-color: color-mix(in srgb, var(--m3-ok) 30%, transparent);
-  }
+  .row-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bw-mini { height: 4px; width: 100%; border-radius: 999px; background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent); margin-top: 5px; overflow: hidden; }
+  .bw-mini-fill { height: 100%; border-radius: 999px; background: var(--md-sys-color-primary); }
 
-  /* 9. Network Tab: Grouped Rows & Error Maintenance Surface */
-  .net-grid { display: flex; flex-direction: column; gap: 12px; }
-  .net-kv-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 15px;
-    font-size: 12.5px;
-    background: var(--m3-surface-container);
+  .mini-btn {
+    position: relative; overflow: hidden; font-family: inherit;
+    padding: 6px 12px; border-radius: var(--md-filled-tonal-button-container-shape); border: none;
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 150ms var(--md-sys-motion-spring-fast-effects);
   }
-  .net-kv-lbl { display: inline-flex; align-items: center; gap: 9px; color: var(--m3-on-surface-variant); font-weight: 600; min-width: 0; }
-  .net-kv-val { font-weight: 800; color: var(--m3-on-surface); text-align: right; }
-  .vlan-row { margin-bottom: 12px; }
-  .vlan-row:last-child { margin-bottom: 0; }
-  .vlan-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+  .mini-btn.icon-only { padding: 7px; border-radius: 50%; }
+  .mini-btn:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .mini-btn:active { border-radius: 10px; transform: scale(0.93); }
+  .mini-btn.tonal { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .mini-btn.danger { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .mini-btn.ok { background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container); }
+
+  /* Authentic @material/web <md-switch> Anatomy (52x32px) */
+  .tg-btn { cursor: pointer; border: none; background: transparent; padding: 0; display: inline-flex; align-items: center; flex-shrink: 0; }
+  .tg-track {
+    position: relative;
+    width: var(--md-switch-track-width); height: var(--md-switch-track-height);
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-highest);
+    border: 2px solid var(--md-sys-color-outline);
+    box-sizing: border-box; flex-shrink: 0;
+    display: flex; align-items: center;
+    transition:
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      border-color 200ms var(--md-sys-motion-spring-default-effects);
+  }
+  .tg-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--md-sys-color-outline);
+    color: var(--md-sys-color-surface);
+    display: inline-flex; align-items: center; justify-content: center;
+    transform: translateX(6px);
+    transition:
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      width 350ms var(--md-sys-motion-spring-fast-spatial),
+      height 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 150ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .tg-ico { width: 13px; height: 13px; }
+  .tg-btn.on .tg-track {
+    background: var(--md-sys-color-primary-filled);
+    border-color: var(--md-sys-color-primary-filled);
+  }
+  .tg-btn.on .tg-thumb {
+    width: 24px; height: 24px;
+    background: var(--md-sys-color-on-primary);
+    color: var(--md-sys-color-primary-filled);
+    transform: translateX(22px);
+  }
+  .tg-btn:active .tg-thumb { width: 28px; height: 28px; transform: translateX(0px); }
+  .tg-btn.on:active .tg-thumb { width: 28px; height: 28px; transform: translateX(20px); }
+
+  /* Controls, Network & Segmented Key-Value Rows */
+  .group-section { margin-bottom: 14px; }
+  .group-section:last-child { margin-bottom: 0; }
+  .bar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; margin-bottom: 7px; gap: 8px; }
+  .kv-seg { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; }
+  .kv-seg-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .kv-sub { font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px; }
+  .limit-seg { display: flex; flex-direction: column; gap: 8px; }
+  .limit-seg-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; gap: 8px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+    border-radius: var(--md-sys-shape-corner-full); font-size: 10.5px; font-weight: 700;
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface-variant);
+    flex-shrink: 0;
+  }
+  .badge.ok { background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container); }
+  .badge.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .badge.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .badge.primary { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+
   .hint-pill {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-size: 11.5px;
-    color: var(--m3-on-surface-variant);
-    padding: 12px 15px;
-    border-radius: 20px;
-    background: var(--m3-surface-container);
+    display: flex; align-items: center; gap: 9px;
+    font-size: 11.5px; color: var(--md-sys-color-on-surface-variant);
+    padding: 12px 15px; border-radius: 20px;
+    background: var(--md-sys-color-surface-container);
   }
-  .empty-msg { font-size: 12.5px; color: var(--m3-on-surface-variant); padding: 18px; text-align: center; }
-  .danger-zone {
-    border-radius: 28px;
-    padding: 16px;
-    background: color-mix(in srgb, var(--m3-error-container) 28%, var(--m3-surface-container));
-    color: var(--m3-on-surface);
-    border: 1px solid color-mix(in srgb, var(--m3-error) 26%, transparent);
-  }
-  .danger-zone .sub-muted { font-size: 11.5px; color: var(--m3-on-surface-variant); opacity: 1; margin-top: 2px; }
 
-  /* 10. M3 Expressive Confirmation Dialog */
+  .action-box { background: var(--md-sys-color-surface-container); border-radius: 24px; padding: 14px; }
+  .action-groups { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pill-group { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+  .pill-btn {
+    position: relative; overflow: hidden; font-family: inherit;
+    cursor: pointer; border: none;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-radius: 10px; padding: 9px 14px; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-default-effects);
+  }
+  .pill-btn:first-child { border-top-left-radius: var(--md-sys-shape-corner-full); border-bottom-left-radius: var(--md-sys-shape-corner-full); }
+  .pill-btn:last-child { border-top-right-radius: var(--md-sys-shape-corner-full); border-bottom-right-radius: var(--md-sys-shape-corner-full); }
+  .pill-btn:only-child { border-radius: var(--md-sys-shape-corner-full); }
+  .pill-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  .pill-btn:active { border-radius: 12px; transform: scale(0.94); }
+  .pill-btn.tonal-alt { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
+  .pill-btn.danger-tonal { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .pill-btn.spinning .spin-ico { display: inline-flex; animation: egM3Spin 0.7s linear infinite; }
+
+  /* M3 Expressive Confirmation Dialog */
   .confirm-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
+    position: fixed; inset: 0; z-index: 9999;
     background: rgba(0, 0, 0, 0.56);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    animation: egFadeIn var(--m3-spring-fast-effects);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    animation: egM3SpringIn 220ms var(--md-sys-motion-spring-fast-effects);
   }
   .confirm-card {
     width: min(380px, 100%);
-    background: var(--m3-surface-container-high);
-    color: var(--m3-on-surface);
-    border: 1px solid var(--m3-outline-variant);
-    border-radius: var(--m3-shape-xl);
-    padding: 24px;
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 14px;
-    animation: egModalIn var(--m3-spring-default-spatial);
-    font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, -apple-system, sans-serif);
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 28px;
+    padding: 22px;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.42);
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;
+    animation: egM3SpringIn 360ms var(--md-sys-motion-spring-default-spatial);
+    font-family: "Roboto Flex", "Google Sans", Roboto, Arial, system-ui, sans-serif;
     box-sizing: border-box;
   }
   .confirm-card.danger {
-    background: var(--m3-surface-container-high);
-    border-color: color-mix(in srgb, var(--m3-error) 28%, transparent);
+    border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
   }
-  .confirm-ico-wrap {
-    position: relative;
-    width: 56px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--m3-primary-container);
+  .confirm-title { font-size: 17px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; color: var(--md-sys-color-on-surface); }
+  .confirm-desc { font-size: 12.5px; color: var(--md-sys-color-on-surface-variant); line-height: 1.45; max-width: 310px; }
+  .confirm-actions { display: flex; justify-content: flex-end; width: 100%; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .dlg-btn {
+    position: relative; overflow: hidden; cursor: pointer; border: none; font-family: inherit;
+    padding: 9px 16px; border-radius: var(--md-sys-shape-corner-full); font-size: 12px; font-weight: 800;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: transform 350ms var(--md-sys-motion-spring-fast-spatial);
   }
-  .confirm-card.danger .confirm-ico-wrap { color: color-mix(in srgb, var(--m3-error-container) 58%, var(--m3-surface-container-highest)); }
-  .confirm-shape-bg { width: 56px; height: 56px; }
-  .confirm-ico-svg { position: absolute; width: 26px; height: 26px; color: var(--m3-on-primary-container); }
-  .confirm-card.danger .confirm-ico-svg { color: var(--m3-error); }
-  .confirm-title { font-size: 19px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; }
-  .confirm-desc { font-size: 13px; color: var(--m3-on-surface-variant); line-height: 1.5; max-width: 310px; }
-  .confirm-actions { display: flex; justify-content: flex-end; width: 100%; gap: 8px; margin-top: 4px; }
-  .confirm-btn {
-    cursor: pointer;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    padding: 10px 20px;
-    border-radius: var(--m3-shape-full);
-    border: none;
-    transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
-  }
-  .confirm-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .confirm-btn.cancel { background: transparent; color: var(--m3-primary); }
-  .confirm-btn.primary { background: var(--m3-primary); color: var(--m3-on-primary); }
-  .confirm-btn.danger { background: var(--m3-error); color: var(--m3-on-error); }
+  .dlg-btn:active { transform: scale(0.94); }
+  .dlg-btn.cancel { background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); }
+  .dlg-btn.primary { background: var(--md-sys-color-primary-filled); color: var(--md-sys-color-on-primary); }
+  .dlg-btn.confirm { background: var(--md-sys-color-error); color: #ffffff; }
 
-  @media (max-width: 480px) {
-    .hero-traffic-grid, .res-grid { grid-template-columns: 1fr; }
+  .empty-msg { font-size: 12px; color: var(--md-sys-color-on-surface-variant); padding: 16px; text-align: center; background: var(--md-sys-color-surface-container); border-radius: 24px; }
+
+  @media (max-width: 500px) {
+    .bento-compute { grid-template-columns: 1fr; }
+    .traffic-grid { grid-template-columns: 1fr; }
+    .vlan-card-grid { grid-template-columns: 1fr; }
     .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .tab-btn { font-size: 11px; padding: 9px 4px; }
-  }
-  @media (max-width: 320px) {
-    .ctrl-grid, .vlan-card-grid { grid-template-columns: 1fr; }
   }
 `;
 
@@ -1975,6 +1895,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._discovered = null;
     this._fp = {};
     this._optimistic = new Map();
+    this._activeRipples = [];
   }
 
   static getConfigElement() {
@@ -1998,7 +1919,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   }
 
   setConfig(config) {
-    this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
+    this._config = _normalizeThemeConfig(config);
     if (this._config.default_tab) {
       this._activeTab = this._config.default_tab;
     }
@@ -2007,8 +1928,11 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   }
 
   getCardSize() {
-    if (this._config.layout === "stacked") return 9;
-    return 6;
+    return this._config.layout === "stacked" ? 9 : 6;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: 6, min_rows: 4 };
   }
 
   set hass(hass) {
@@ -2037,68 +1961,53 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     return true;
   }
 
-  _detectHaMode() {
-    if (this._hass && this._hass.themes && typeof this._hass.themes.darkMode === "boolean") {
-      return this._hass.themes.darkMode ? "dark" : "light";
+  _startHoldRipple(target, ev) {
+    if (
+      this._config.animations === false
+      || !target
+      || !ev
+      || typeof ev.clientX !== "number"
+      || typeof target.getBoundingClientRect !== "function"
+      || typeof target.appendChild !== "function"
+      || typeof document === "undefined"
+      || typeof document.createElement !== "function"
+    ) {
+      return;
     }
-    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches) {
-      return "light";
-    }
-    return "dark";
-  }
-
-  _applySchemeAndMotion(el, scheme, motionStandard, noAnim, extraClasses = [], haMode = "dark") {
-    if (!el) return;
-    if (scheme && scheme !== "auto") {
-      if (el.dataset) {
-        el.dataset.scheme = scheme;
-        delete el.dataset.haMode;
-      }
-      if (typeof el.setAttribute === "function") el.setAttribute("data-scheme", scheme);
-      if (typeof el.removeAttribute === "function") el.removeAttribute("data-ha-mode");
-    } else {
-      if (el.dataset) {
-        delete el.dataset.scheme;
-        el.dataset.haMode = haMode;
-      }
-      if (typeof el.removeAttribute === "function") el.removeAttribute("data-scheme");
-      if (typeof el.setAttribute === "function") el.setAttribute("data-ha-mode", haMode);
-    }
-    const nextClasses = [...extraClasses];
-    if (motionStandard) nextClasses.push("motion-standard");
-    if (noAnim) nextClasses.push("no-anim");
-    const joined = nextClasses.join(" ");
-    if (el.className !== joined) el.className = joined;
-  }
-
-  _spawnRipple(ev) {
-    if (this._config.animations === false) return;
-    const target = ev && ev.target && ev.target.closest ? ev.target.closest(".m3-ripple") : null;
-    if (!target || typeof target.getBoundingClientRect !== "function" || typeof target.appendChild !== "function") return;
     const rect = target.getBoundingClientRect();
-    const size = Math.max(rect.width || 0, rect.height || 0, 24) * 2.1;
-    const x = typeof ev.clientX === "number" ? ev.clientX - rect.left - size / 2 : (rect.width || 24) / 2 - size / 2;
-    const y = typeof ev.clientY === "number" ? ev.clientY - rect.top - size / 2 : (rect.height || 24) / 2 - size / 2;
-    const wave = document.createElement("span");
-    wave.className = "m3-ripple-wave";
-    if (wave.style) {
-      wave.style.width = `${size}px`;
-      wave.style.height = `${size}px`;
-      wave.style.left = `${x}px`;
-      wave.style.top = `${y}px`;
+    if (!rect || rect.width <= 0) return;
+    const size = Math.max(rect.width, rect.height);
+    const rip = document.createElement("span");
+    rip.className = "m3-ripple-el";
+    if (rip.style) {
+      rip.style.width = `${size}px`;
+      rip.style.height = `${size}px`;
+      rip.style.left = `${ev.clientX - rect.left - size / 2}px`;
+      rip.style.top = `${ev.clientY - rect.top - size / 2}px`;
     }
-    target.appendChild(wave);
-    setTimeout(() => {
-      if (typeof wave.remove === "function") wave.remove();
-      else if (wave.parentNode && typeof wave.parentNode.removeChild === "function") wave.parentNode.removeChild(wave);
-    }, 540);
+    target.appendChild(rip);
+    this._activeRipples.push(rip);
+    return rip;
+  }
+
+  _releaseRipples() {
+    while (this._activeRipples.length > 0) {
+      const rip = this._activeRipples.shift();
+      if (!rip) continue;
+      if (rip.classList) rip.classList.add("releasing");
+      setTimeout(() => {
+        if (rip.parentNode && typeof rip.parentNode.removeChild === "function") {
+          rip.parentNode.removeChild(rip);
+        }
+      }, 280);
+    }
   }
 
   _isSwitchOn(st) {
     if (!st) return false;
     const opt = this._optimistic.get(st.entity_id);
     if (opt) {
-      if (Date.now() - opt.ts > 3500 || st.state === opt.target) {
+      if (Date.now() - opt.ts > 4000 || st.state === opt.target) {
         this._optimistic.delete(st.entity_id);
       } else {
         return opt.target === "on";
@@ -2114,7 +2023,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._toastTimer = setTimeout(() => {
       this._toastMsg = "";
       this._renderToast();
-    }, 2400);
+    }, 2600);
   }
 
   _ensureShell() {
@@ -2124,29 +2033,37 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       <ha-card id="card-root">
         <div id="sec-header"></div>
         <div id="sec-toast"></div>
-        <div id="sec-traffic" class="section"></div>
         <div id="tab-bar" class="tab-bar"></div>
 
         <div id="tab-overview" class="tab-panel">
-          <div id="sec-ports" class="section"></div>
           <div id="sec-resources" class="section"></div>
+          <div id="sec-traffic-wrap" class="section">
+            <div class="section-title"><span>Traffic WAN Live</span><span id="net-iface-meta" class="section-meta">WAN</span></div>
+            <div class="net-shell">
+              <div id="net-bridge-slot" class="flow-bridge"></div>
+              <div id="sec-traffic" class="traffic-grid"></div>
+            </div>
+          </div>
+          <div id="sec-ports" class="section"></div>
           <div id="sec-vlans" class="section"></div>
-          <div id="sec-quick-controls" class="section"></div>
+          <div id="sec-stats" class="section"></div>
         </div>
 
         <div id="tab-clients" class="tab-panel section">
           <div class="section-title">
             <span>Perangkat Client</span>
-            <span id="clients-count-lbl"></span>
+            <span id="clients-count-lbl" class="section-meta"></span>
           </div>
-          <div class="search-pill-bar">
-            ${_m3Icon("search", "m3-ico")}
-            <input id="client-search" class="search-input" type="search" placeholder="Cari nama, IP, MAC, VLAN..." />
-            <button class="sort-pill-btn m3-ripple" id="client-sort-btn" data-action="toggle-sort">Urut: Traffic</button>
+          <div class="toolbar">
+            <div class="search-wrap">
+              ${_uiIconSvg("probe")}
+              <input id="client-search" class="search-input" type="search" placeholder="Cari nama, IP, MAC, VLAN..." />
+              <button class="mini-btn" id="client-sort-btn" data-action="toggle-sort">Urut: Traffic</button>
+            </div>
+            <div class="filter-pills" id="client-filters"></div>
+            <div class="filter-pills" id="client-vlan-filters"></div>
           </div>
-          <div class="filter-pills" id="client-filters"></div>
-          <div class="filter-pills" id="client-vlan-filters"></div>
-          <div id="client-list" class="m3-group-list client-list"></div>
+          <div id="client-list" class="client-list m3-seg-list"></div>
         </div>
 
         <div id="tab-controls" class="tab-panel section">
@@ -2157,7 +2074,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           <div id="sec-network"></div>
         </div>
       </ha-card>
-      <div id="sec-confirm"></div>
+      <div id="sec-confirm" class="confirm-host"></div>
     `;
 
     const root = this.shadowRoot;
@@ -2166,7 +2083,15 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       this._fp.clientsList = null;
       this._renderClientsList(this._discovered || PREVIEW_STATES);
     });
-    root.addEventListener("pointerdown", (ev) => this._spawnRipple(ev));
+    root.addEventListener("pointerdown", (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+      if (target && !target.classList.contains("tg-btn") && target.dataset.action !== "noop") {
+        this._startHoldRipple(target, ev);
+      }
+    });
+    const rel = () => this._releaseRipples();
+    root.addEventListener("pointerup", rel);
+    root.addEventListener("pointercancel", rel);
     root.addEventListener("click", (ev) => this._handleClick(ev));
     this._shellBuilt = true;
   }
@@ -2255,11 +2180,11 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         else if (role === "blocked_clients" || (a.rules !== undefined && id.endsWith("_blocked_clients"))) res.blocked = st;
         else if (role === "port_forwards" || (a.rules !== undefined && id.endsWith("_port_forwards"))) res.portForwards = st;
         else if (role === "downstream_devices" || (a.devices !== undefined && (id.endsWith("_downstream_reyee_devices") || id.endsWith("_downstream_devices")))) res.topology = st;
-        else if (role === "wan_down") res.wanDown = st;
-        else if (role === "wan_up") res.wanUp = st;
+        else if (role === "wan_down" || (id.endsWith("_wan_download") && !id.includes("line_"))) res.wanDown = st;
+        else if (role === "wan_up" || (id.endsWith("_wan_upload") && !id.includes("line_"))) res.wanUp = st;
         else if (a.raw_bytes_per_sec !== undefined) {
-          if (id.endsWith("_wan_download") || (id.endsWith("wan_download") && !id.includes("line_"))) res.wanDown = st;
-          else if (id.endsWith("_wan_upload") || (id.endsWith("wan_upload") && !id.includes("line_"))) res.wanUp = st;
+          if (id.endsWith("wan_download") && !id.includes("line_")) res.wanDown = st;
+          else if (id.endsWith("wan_upload") && !id.includes("line_")) res.wanUp = st;
         } else if (a.is_active !== undefined && id.endsWith("_role")) res.wanRoles.push(st);
         else if (a.drop_count !== undefined && id.endsWith("_pppoe")) res.pppoe.push(st);
         else if (role === "cpu_usage" || id.endsWith("_cpu_usage")) res.cpu = st;
@@ -2312,6 +2237,41 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
   }
 
+  _entryId() {
+    const gw = this._discovered && this._discovered.gateway;
+    return (gw && gw.attributes && gw.attributes.entry_id) || "";
+  }
+
+  _resolveThemeState() {
+    const colorTheme = COLOR_THEMES[this._config.color_theme] ? this._config.color_theme : "auto";
+    const themeMode = ["auto", "dark", "light"].includes(this._config.theme_mode) ? this._config.theme_mode : "auto";
+    let isDark = false;
+    if (themeMode === "dark") {
+      isDark = true;
+    } else if (themeMode === "light") {
+      isDark = false;
+    } else if (this._hass && this._hass.themes && typeof this._hass.themes.darkMode === "boolean") {
+      isDark = this._hass.themes.darkMode;
+    } else {
+      let lum = null;
+      if (typeof getComputedStyle === "function") {
+        try {
+          const cs = getComputedStyle(this);
+          const bg = cs.getPropertyValue("--ha-card-background") || cs.getPropertyValue("--card-background-color");
+          lum = _parseColorLuminance(bg);
+        } catch (_err) {
+          lum = null;
+        }
+      }
+      if (lum !== null) {
+        isDark = lum < 140;
+      } else if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+        isDark = Boolean(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      }
+    }
+    return { colorTheme, themeMode, isDark, explicit: themeMode !== "auto" };
+  }
+
   _render() {
     this._ensureShell();
     const data = this._discoverEntities();
@@ -2321,35 +2281,85 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const card = root.getElementById("card-root");
     const confirmHost = root.getElementById("sec-confirm");
     const online = data.internet ? data.internet.state === "on" : true;
-    const scheme = this._config.color_scheme || "auto";
-    const haMode = this._detectHaMode();
-    const motionStandard = this._config.motion_scheme === "standard";
-    const noAnim = this._config.animations === false;
+    const th = this._resolveThemeState();
 
-    const cardExtra = [];
-    if (this._config.compact) cardExtra.push("compact");
-    if (!online) cardExtra.push("is-offline");
+    const cardClasses = [`mode-${th.isDark ? "dark" : "light"}`, `theme-${th.colorTheme}`];
+    const confClasses = ["confirm-host", `mode-${th.isDark ? "dark" : "light"}`, `theme-${th.colorTheme}`];
+    if (th.explicit) {
+      cardClasses.push("mode-explicit");
+      confClasses.push("mode-explicit");
+    }
+    if (this._config.compact) cardClasses.push("compact");
+    if (!online) cardClasses.push("is-offline");
+    if (this._config.animations === false) {
+      cardClasses.push("no-anim");
+      confClasses.push("no-anim");
+    }
 
-    this._applySchemeAndMotion(card, scheme, motionStandard, noAnim, cardExtra, haMode);
-    this._applySchemeAndMotion(confirmHost, scheme, motionStandard, noAnim, [], haMode);
+    const nextCardCls = cardClasses.join(" ");
+    if (card.className !== nextCardCls) card.className = nextCardCls;
+    if (card.dataset) {
+      card.dataset.colorTheme = th.colorTheme;
+      card.dataset.themeMode = th.isDark ? "dark" : "light";
+      card.dataset.explicitMode = th.explicit ? "true" : "false";
+    }
+    if (confirmHost) {
+      const nextConfCls = confClasses.join(" ");
+      if (confirmHost.className !== nextConfCls) confirmHost.className = nextConfCls;
+      if (confirmHost.dataset) {
+        confirmHost.dataset.colorTheme = th.colorTheme;
+        confirmHost.dataset.themeMode = th.isDark ? "dark" : "light";
+        confirmHost.dataset.explicitMode = th.explicit ? "true" : "false";
+      }
+    }
 
     this._renderHeader(data);
     this._renderToast();
-    this._renderTraffic(data);
-    this._renderTabBar(data);
-    this._renderPorts(data);
+    this._renderTabBar();
     this._renderResources(data);
+    this._renderTraffic(data);
+    this._renderPorts(data);
     this._renderVlans(data);
-    this._renderQuickControls(data);
+    this._renderStats(data);
     this._renderClientsSection(data);
     this._renderFullControls(data);
     this._renderNetwork(data);
-    this._syncTabVisibility(false);
+    this._applyLayoutVisibility(false);
+  }
+
+  _applyLayoutVisibility(animateEnter = false) {
+    const root = this.shadowRoot;
+    const isStacked = this._config.layout === "stacked";
+    const tabBar = root.getElementById("tab-bar");
+    tabBar.classList.toggle("hidden", isStacked);
+
+    const panels = {
+      overview: root.getElementById("tab-overview"),
+      clients: root.getElementById("tab-clients"),
+      controls: root.getElementById("tab-controls"),
+      network: root.getElementById("tab-network"),
+    };
+    for (const [k, el] of Object.entries(panels)) {
+      const show = isStacked || this._activeTab === k;
+      const wasHidden = el.classList.contains("hidden");
+      el.classList.toggle("hidden", !show);
+      if (show && (animateEnter || wasHidden) && !isStacked) {
+        el.classList.remove("tab-enter");
+        if (el.offsetWidth !== undefined) void el.offsetWidth;
+        el.classList.add("tab-enter");
+      }
+    }
+    if (isStacked && this._config.show_clients === false) {
+      root.getElementById("tab-clients").classList.add("hidden");
+    }
+    if (isStacked && this._config.show_controls === false) {
+      root.getElementById("tab-controls").classList.add("hidden");
+    }
   }
 
   _renderToast() {
     this._setSectionHtml("sec-toast", "toast", this._toastMsg, () =>
-      this._toastMsg ? `<div class="inline-toast">${_m3Icon("check_circle", "m3-ico")}<span>${_esc(this._toastMsg)}</span></div>` : ""
+      this._toastMsg ? `<div class="inline-toast">${_uiIconSvg("check")}<span>${_esc(this._toastMsg)}</span></div>` : ""
     );
   }
 
@@ -2365,17 +2375,16 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     el.innerHTML = `
       <div class="confirm-backdrop" data-action="cancel-confirm">
         <div class="confirm-card ${p.danger ? "danger" : ""}" data-action="noop" role="dialog" aria-modal="true">
-          <div class="confirm-ico-wrap">
-            <svg class="confirm-shape-bg" viewBox="0 0 36 36" aria-hidden="true">
-              <path d="${p.danger ? _COOKIE_8_PATH : _CLOVER_4_PATH}" fill="currentColor"/>
-            </svg>
-            ${_m3Icon(p.danger ? "warning" : "shield", "confirm-ico-svg")}
-          </div>
+          ${_shapeIconBadgeHtml(
+            p.danger ? "cookie12_40" : "clover4_40",
+            _uiIconSvg(p.danger ? "warning" : "shield"),
+            p.danger ? "bad" : "primary",
+          )}
           <div class="confirm-title">${_esc(p.title)}</div>
           <div class="confirm-desc">${_esc(p.desc)}</div>
           <div class="confirm-actions">
-            <button type="button" class="confirm-btn m3-ripple cancel" data-action="cancel-confirm">Batal</button>
-            <button type="button" class="confirm-btn m3-ripple ${p.danger ? "danger" : "primary"}" data-action="confirm-action">${_esc(p.confirmLabel || "Ya, Lanjutkan")}</button>
+            <button type="button" class="dlg-btn cancel" data-action="cancel-confirm">${_uiIconSvg("close")} Batal</button>
+            <button type="button" class="dlg-btn ${p.danger ? "confirm" : "primary"}" data-action="confirm-action">${_esc(p.confirmLabel || "Ya, Lanjutkan")}</button>
           </div>
         </div>
       </div>
@@ -2394,171 +2403,302 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   _renderHeader(data) {
     const gwAttr = (data.gateway && data.gateway.attributes) || {};
     const title = this._config.title || (data.gateway && data.gateway.state) || "Ruijie Reyee EG105G-V3";
-    const fullFw = gwAttr.firmware || (data._isPreview ? "Preview Mode" : "eWeb Local");
+    const fullFw = gwAttr.firmware || (data._isPreview ? "ReyeeOS 2.360.0.2230" : "eWeb Local");
     const shortFw = String(fullFw).split(";")[0].trim();
     const online = data.internet ? data.internet.state === "on" : true;
     const activeWan = (data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "";
-    const cleanWan = activeWan && activeWan !== "unknown" ? activeWan : "";
-    const pubIp = (data.publicIp && data.publicIp.state) || (data.internet && data.internet.attributes.public_ip) || "";
-    const uptimeVal = data.uptime ? _num(data.uptime.state) : null;
-    const uptimeStr = uptimeVal !== null ? _fmtDuration(uptimeVal) : "";
-    const refId = data.refreshButton ? data.refreshButton.entity_id : "";
+    const cleanWan = activeWan && activeWan !== "unknown" ? activeWan.toUpperCase() : "";
+    const pubIp = (data.publicIp && data.publicIp.state && data.publicIp.state !== "unknown")
+      ? data.publicIp.state
+      : ((data.internet && data.internet.attributes.public_ip) || "");
+    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
+    const modeChip = gwAttr.forward_mode || "ROUTER";
 
-    const fp = [title, shortFw, online, cleanWan, pubIp, uptimeStr, this._spinning, refId, data._isPreview, this._config.show_traffic].join("|");
+    const fp = `${title}|${online}|${shortFw}|${cleanWan}|${pubIp}|${uptimeStr || ""}|${modeChip}`;
     this._setSectionHtml("sec-header", "header", fp, () => `
-      <div class="hdr">
-        <div class="hdr-left">
-          ${_routerHeroSvg(online, this._spinning)}
-          <div style="min-width:0">
+      <div class="hero-card">
+        <div class="hero-top">
+          <div class="hero-meta">
+            <div class="hero-eyebrow">
+              <span class="pill ${online ? "online" : "offline"}">
+                <span class="dot"></span>${online ? "Online" : "Offline"}
+              </span>
+            </div>
             <div class="hdr-title">${_esc(title)}</div>
             <div class="hdr-sub">
-              <span>${_esc(shortFw)}</span>
-              ${cleanWan ? `<span>•</span><span>${_esc(cleanWan.toUpperCase())}</span>` : ""}
-              ${uptimeStr ? `<span>•</span><span class="hdr-meta-item">${_m3Icon("schedule", "m3-ico-sm")}<span>${_esc(uptimeStr)}</span></span>` : ""}
-              ${!this._config.show_traffic && pubIp && pubIp !== "unknown" ? `<button class="ip-copy-chip m3-ripple" data-action="copy-ip" data-ip="${_esc(pubIp)}" title="Salin IP Publik">${_m3Icon("content_copy", "m3-ico-sm")}<span>${_esc(pubIp)}</span></button>` : ""}
+              ${modeChip ? `<span class="hdr-chip">${_esc(String(modeChip).toUpperCase())}</span>` : ""}
+              ${shortFw ? `<span class="hdr-chip pill-shape">${_esc(shortFw)}</span>` : ""}
+              ${pubIp ? `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-ip" data-ip="${_esc(pubIp)}" title="Salin IP Publik">${_uiIconSvg("globe")} ${_esc(cleanWan ? `${cleanWan} • ${pubIp}` : pubIp)}</button>` : (cleanWan ? `<span class="hdr-chip pill-shape">${_esc(cleanWan)}</span>` : "")}
+              ${uptimeStr ? `<span class="hdr-chip pill-shape">${_uiIconSvg("clock")} ${_esc(uptimeStr)}</span>` : ""}
             </div>
           </div>
-        </div>
-        <div class="hdr-actions">
-          <span class="pill ${online ? "online" : "offline"}"><span class="dot"></span>${online ? "Online" : "Offline"}</span>
-          ${refId || data._isPreview ? `<button class="m3-icon-btn m3-ripple ${this._spinning ? "spinning" : ""}" data-action="press" data-entity="${_esc(refId)}" title="Refresh Data Router" aria-label="Refresh">${_m3Icon("refresh", "m3-ico-lg")}</button>` : ""}
+          ${_routerBadgeSvg(online)}
         </div>
       </div>
     `);
   }
 
-  _renderTraffic(data) {
-    const el = this.shadowRoot.getElementById("sec-traffic");
-    if (!this._config.show_traffic) {
+  _renderTabBar() {
+    const tabs = [
+      ["overview", "Ringkasan"],
+      ["clients", "Client"],
+      ["controls", "Kontrol"],
+      ["network", "Jaringan"],
+    ];
+    const fp = `${this._activeTab}|${this._config.layout}`;
+    this._setSectionHtml("tab-bar", "tabBar", fp, () =>
+      tabs.map(([id, lbl]) => `
+        <button class="tab-btn ${this._activeTab === id ? "active" : ""}" data-action="switch-tab" data-tab="${id}">
+          <span class="m3-nav-pill">${_tabIconSvg(id)}</span>
+          <span class="m3-nav-lbl">${lbl}</span>
+        </button>
+      `).join("")
+    );
+  }
+
+  _renderResources(data) {
+    const el = this.shadowRoot.getElementById("sec-resources");
+    if (this._config.show_resources === false) {
       el.classList.add("hidden");
       return;
     }
     el.classList.remove("hidden");
 
-    const downVal = data.wanDown ? _num(data.wanDown.state, 0) : null;
-    const upVal = data.wanUp ? _num(data.wanUp.state, 0) : null;
-    this._recordTraffic(
-      downVal,
-      upVal,
-      data.wanDown && data.wanDown.last_updated,
-      data.wanUp && data.wanUp.last_updated
-    );
+    const cpuPct = data.cpu ? _num(data.cpu.state) : null;
+    const memPct = data.memory ? _num(data.memory.state) : null;
+    const memAttrs = (data.memory && data.memory.attributes) || {};
+    const memSub = (memAttrs.used_mb !== undefined && memAttrs.total_mb !== undefined)
+      ? `${memAttrs.used_mb} / ${memAttrs.total_mb} MB`
+      : "";
+    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
 
-    const online = data.internet ? data.internet.state === "on" : true;
-    const rawWan = (data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan";
-    const activeWan = rawWan && rawWan !== "unknown" ? rawWan : "wan";
-    const pubIp = (data.publicIp && data.publicIp.state) || (data.activeWan && data.activeWan.attributes.public_ip) || (data.internet && data.internet.attributes.public_ip) || "";
-    const downRate = downVal || 0;
-    const upRate = upVal || 0;
-    const totalRate = downRate + upRate;
-    const speedSec = totalRate > 50 ? "0.7s" : totalRate > 10 ? "1.2s" : "1.8s";
-    const upSpeedSec = upRate > 20 ? "1.0s" : upRate > 3 ? "1.7s" : "2.4s";
-    const wavePath = "M 0 10 Q 4 5.2 8 10 T 16 10 T 24 10 T 32 10 T 40 10 T 48 10 T 56 10 T 64 10 T 72 10 T 80 10 T 88 10 T 96 10 T 104 10 T 112 10 T 120 10 T 128 10 T 136 10 T 144 10 T 152 10 T 160 10 T 168 10 T 176 10";
-
-    const fp = [downVal, upVal, online, activeWan, pubIp, speedSec, upSpeedSec, this._downHistory.length, this._peakDown, this._peakUp].join("|");
-    this._setSectionHtml("sec-traffic", "traffic", fp, () => `
-      <div class="hero-traffic-grid">
-        <div class="flow-card down">
-          <div class="flow-head">
-            <span class="flow-lbl-wrap">
-              <span class="flow-ico-badge">${_m3Icon("arrow_down", "m3-ico-sm")}</span>
-              <span>Download</span>
-            </span>
-            <span class="flow-peak">Peak ${this._peakDown.toFixed(1)}</span>
-          </div>
-          <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
-          ${_smoothSparkSvg(this._downHistory, "var(--m3-primary)", "egDownArea")}
-        </div>
-        <div class="flow-card up">
-          <div class="flow-head">
-            <span class="flow-lbl-wrap">
-              <span class="flow-ico-badge">${_m3Icon("arrow_up", "m3-ico-sm")}</span>
-              <span>Upload</span>
-            </span>
-            <span class="flow-peak">Peak ${this._peakUp.toFixed(1)}</span>
-          </div>
-          <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
-          ${_smoothSparkSvg(this._upHistory, "var(--m3-tertiary)", "egUpArea")}
-        </div>
-      </div>
-      <div class="flow-bridge" style="--flow-speed:${speedSec};--flow-up-speed:${upSpeedSec}">
-        <span class="wan-chip-lbl">${_m3Icon("public", "m3-ico-sm")}<span>${_esc(activeWan.toUpperCase())}</span></span>
-        <svg class="bridge-line" viewBox="0 0 160 20" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <clipPath id="egWaveClip"><rect x="2" y="0" width="156" height="20" rx="2" /></clipPath>
-          </defs>
-          ${online ? `
-            <g clip-path="url(#egWaveClip)">
-              <line x1="2" y1="10" x2="158" y2="10" stroke="var(--m3-surface-container-highest)" stroke-width="1.5" />
-              <path class="bridge-wave" d="${wavePath}" fill="none" stroke="var(--m3-primary)" stroke-width="2.6" stroke-linecap="round" />
-            </g>
-            <circle class="bridge-photon" cx="6" cy="5.5" r="2.4" fill="var(--m3-primary)" />
-            <circle class="bridge-photon-up" cx="154" cy="14.5" r="2.1" fill="var(--m3-tertiary)" />
-          ` : `
-            <line x1="2" y1="10" x2="158" y2="10" stroke="var(--m3-error)" stroke-width="2.2" stroke-linecap="round" opacity="0.65" />
-          `}
-        </svg>
-        ${pubIp && pubIp !== "unknown"
-          ? `<button class="ip-copy-chip m3-ripple" data-action="copy-ip" data-ip="${_esc(pubIp)}" title="Salin IP Publik">${_esc(pubIp)}${_m3Icon("content_copy", "m3-ico-sm")}</button>`
-          : `<span class="wan-chip-lbl">${_m3Icon("shield", "m3-ico-sm")}<span>EG105G</span></span>`}
-      </div>
-    `);
-  }
-
-  _renderTabBar(data) {
-    const bar = this.shadowRoot.getElementById("tab-bar");
-    if (this._config.layout === "stacked") {
-      bar.classList.add("hidden");
-      return;
-    }
-    bar.classList.remove("hidden");
     const totalClients = data.clients ? _num(data.clients.state, 0) : 0;
-    const fp = `${this._activeTab}|${totalClients}`;
-    this._setSectionHtml("tab-bar", "tabBar", fp, () => {
-      const tabs = [
-        ["overview", "Overview", "dashboard", null],
-        ["clients", "Clients", "devices", totalClients],
-        ["controls", "Kontrol", "tune", null],
-        ["network", "Jaringan", "hub", null],
-      ];
-      return tabs.map(([id, lbl, ico, badge]) => `
-        <button class="tab-btn m3-ripple ${this._activeTab === id ? "active" : ""}" data-action="switch-tab" data-tab="${id}">
-          <span class="tab-btn-inner">${_m3Icon(ico, "tab-ico")}<span>${_esc(lbl)}</span>${badge !== null ? `<span class="tab-cnt-badge">${badge}</span>` : ""}</span>
-        </button>
-      `).join("");
+    const clientAttrs = (data.clients && data.clients.attributes) || {};
+    const wired = data.wired ? _num(data.wired.state, 0) : _num(clientAttrs.wired, 0);
+    const wireless = data.wireless ? _num(data.wireless.state, 0) : _num(clientAttrs.wireless, 0);
+    const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
+    const ports = data.ports || [];
+    const upPorts = ports.filter((p) => p.state === "up").length;
+    const onSsids = (data.ssids || []).filter((s) => this._isSwitchOn(s)).length;
+    const totalSsids = (data.ssids || []).length;
+
+    const activeWanAttr = (data.activeWan && data.activeWan.attributes) || {};
+    const activeWanName = ((data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan").toUpperCase();
+    const wanProto = activeWanAttr.wan_ip_mode || (activeWanAttr.protocol ? String(activeWanAttr.protocol).toUpperCase() : "");
+    const anyIsolated = vlans.some((v) => v.isolated) || (data.firewallRules || []).some((r) => this._isSwitchOn(r));
+    const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
+
+    const chips = [];
+    chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`]);
+    if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`]);
+    if (anyIsolated) chips.push(["shield", "Isolasi VLAN: Aktif"]);
+    if (topoDevs.length > 0) chips.push(["hub", `Reyee Hilir: ${topoDevs.length}`]);
+
+    const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${wired}|${wireless}|${upPorts}|${ports.length}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
+    this._setSectionHtml("sec-resources", "resources", fp, () => {
+      const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
+      const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
+      const memCardCls = memTone === "bad" ? "bad" : (memTone === "warn" ? "warn" : "mem");
+      const clientCapPct = Math.min(100, Math.round((totalClients / 50) * 100));
+      const portActivePct = ports.length > 0 ? Math.round((upPorts / ports.length) * 100) : 0;
+
+      const bentoHtml = cpuPct !== null
+        ? `
+          <div class="bento-hero-cpu">
+            ${_wavyCircularGaugeSvg(cpuPct, "CPU", "Beban CPU", cpuTone)}
+            <span class="cpu-core-pill">Beban CPU</span>
+          </div>
+          <div class="bento-stack">
+            <div class="bento-metric-card ${memCardCls}">
+              <div class="bento-metric-head">
+                <div>
+                  <div class="bento-metric-title">Memori</div>
+                  ${memSub ? `<div class="bento-metric-sub">${_esc(memSub)}</div>` : ""}
+                </div>
+                <div class="bento-metric-pct">${memPct !== null ? `${Math.round(memPct)}%` : "--"}</div>
+              </div>
+              ${_m3ProgressBarHtml(memPct ?? 0, memTone, false)}
+            </div>
+            <div class="bento-metric-card st">
+              <div class="bento-metric-head">
+                <div>
+                  <div class="bento-metric-title">Beban Client</div>
+                  <div class="bento-metric-sub">Kabel ${wired} • WiFi ${wireless}</div>
+                </div>
+                <div class="bento-metric-pct">${totalClients}</div>
+              </div>
+              ${_m3ProgressBarHtml(clientCapPct, "tertiary", true)}
+            </div>
+          </div>
+        `
+        : `
+          <div class="bento-hero-cpu">
+            ${_wavyCircularGaugeSvg(memPct, "RAM", memSub, memTone)}
+            ${memSub ? `<span class="cpu-core-pill">${_esc(memSub)}</span>` : ""}
+          </div>
+          <div class="bento-stack">
+            <div class="bento-metric-card mem">
+              <div class="bento-metric-head">
+                <div>
+                  <div class="bento-metric-title">Beban Client</div>
+                  <div class="bento-metric-sub">Kabel ${wired} • WiFi ${wireless}</div>
+                </div>
+                <div class="bento-metric-pct">${totalClients}</div>
+              </div>
+              ${_m3ProgressBarHtml(clientCapPct, "primary", true)}
+            </div>
+            <div class="bento-metric-card st">
+              <div class="bento-metric-head">
+                <div>
+                  <div class="bento-metric-title">Port &amp; WiFi</div>
+                  <div class="bento-metric-sub">${onSsids}/${totalSsids || 0} SSID • ${vlans.length} VLAN</div>
+                </div>
+                <div class="bento-metric-pct">${upPorts}/${ports.length || 5}</div>
+              </div>
+              ${_m3ProgressBarHtml(portActivePct, "tertiary", false)}
+            </div>
+          </div>
+        `;
+
+      return `
+        <div class="section-title">
+          <span>Sumber Daya Router</span>
+          ${uptimeStr ? `<span class="section-meta">Uptime ${_esc(uptimeStr)}</span>` : ""}
+        </div>
+        <div class="bento-compute">${bentoHtml}</div>
+        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt]) => `<span class="hw-chip">${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
+      `;
     });
   }
 
-  _syncTabVisibility(animateEnter = false) {
-    const stacked = this._config.layout === "stacked";
-    const map = [
-      ["tab-overview", "overview"],
-      ["tab-clients", "clients"],
-      ["tab-controls", "controls"],
-      ["tab-network", "network"],
-    ];
-    for (const [domId, tabKey] of map) {
-      const el = this.shadowRoot.getElementById(domId);
-      const show = stacked || this._activeTab === tabKey;
-      el.classList.toggle("hidden", !show);
-      if (animateEnter && show) {
-        el.classList.remove("tab-enter");
-        if (el.offsetWidth !== undefined) void el.offsetWidth;
-        el.classList.add("tab-enter");
+  _syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, wanLabel) {
+    if (!bridgeSlot) return;
+    const effectiveMode = this._config.animations === false ? "off" : speedMode;
+    const downM = _calcFlowMetrics(downVal, effectiveMode);
+    const upM = _calcFlowMetrics(upVal, effectiveMode);
+
+    const classes = ["flow-bridge", `style-${netStyle}`];
+    if (effectiveMode === "off") classes.push("bridge-static");
+    if (downM.idle) classes.push("is-down-idle");
+    if (upM.idle) classes.push("is-up-idle");
+    if (downM.idle && upM.idle) classes.push("is-idle");
+    const nextCls = classes.join(" ");
+    if (bridgeSlot.className !== nextCls) bridgeSlot.className = nextCls;
+
+    if (bridgeSlot.dataset) {
+      bridgeSlot.dataset.netStyle = netStyle;
+      bridgeSlot.dataset.speedMode = effectiveMode;
+      bridgeSlot.dataset.downRate = downM.rate.toFixed(2);
+      bridgeSlot.dataset.upRate = upM.rate.toFixed(2);
+    }
+
+    if (bridgeSlot.style && typeof bridgeSlot.style.setProperty === "function") {
+      const combAmp = Math.max(downM.amp, upM.amp).toFixed(2);
+      bridgeSlot.style.setProperty("--flow-amp", combAmp);
+      bridgeSlot.style.setProperty("--flow-down-op", String(downM.op));
+      bridgeSlot.style.setProperty("--flow-up-op", String(upM.op));
+
+      if (typeof bridgeSlot.getAnimations === "function" && effectiveMode !== "off") {
+        bridgeSlot.style.setProperty("--flow-down-base", "2.20s");
+        bridgeSlot.style.setProperty("--flow-up-base", "2.20s");
+        bridgeSlot.style.setProperty("--flow-spec-base", "1.80s");
+        const combRate = Math.max(downM.rate, upM.rate);
+        for (const anim of bridgeSlot.getAnimations({ subtree: true })) {
+          const name = String(anim.animationName || "");
+          try {
+            if (name.startsWith("egFlowDown")) {
+              anim.playbackRate = downM.rate;
+            } else if (name.startsWith("egFlowUp")) {
+              anim.playbackRate = upM.rate;
+            } else if (name.startsWith("egFlowSpec") || name.startsWith("egFlowLed")) {
+              anim.playbackRate = combRate;
+            }
+          } catch (_err) {
+            // Defensive guard across partial Web Animations implementations
+          }
+        }
+      } else {
+        bridgeSlot.style.setProperty("--flow-down-base", downM.dur);
+        bridgeSlot.style.setProperty("--flow-up-base", upM.dur);
+        const combDur = Math.min(parseFloat(downM.dur), parseFloat(upM.dur));
+        bridgeSlot.style.setProperty("--flow-spec-base", `${Math.max(0.45, combDur).toFixed(2)}s`);
       }
     }
-    if (stacked && !this._config.show_clients) {
-      this.shadowRoot.getElementById("tab-clients").classList.add("hidden");
+
+    if (typeof bridgeSlot.querySelector === "function") {
+      const wanEl = bridgeSlot.querySelector(".bridge-wan-lbl");
+      if (wanEl && wanEl.textContent !== wanLabel) wanEl.textContent = wanLabel;
+      if (netStyle === "rail") {
+        const pillVal = bridgeSlot.querySelector(".mid-pill-val");
+        if (pillVal) {
+          const total = (downVal || 0) + (upVal || 0);
+          const label = (downVal === null && upVal === null)
+            ? wanLabel
+            : (total < 0.05
+                ? `${wanLabel} • Idle`
+                : `${wanLabel} • ${total >= 10 ? total.toFixed(0) : total.toFixed(1)} Mbps`);
+          if (pillVal.textContent !== label) pillVal.textContent = label;
+        }
+      }
     }
-    if (stacked && !this._config.show_controls) {
-      this.shadowRoot.getElementById("tab-controls").classList.add("hidden");
+  }
+
+  _renderTraffic(data) {
+    const wrap = this.shadowRoot.getElementById("sec-traffic-wrap");
+    if (!wrap) return;
+    if (this._config.show_traffic === false) {
+      wrap.classList.add("hidden");
+      return;
     }
+    wrap.classList.remove("hidden");
+
+    const downVal = data.wanDown ? _num(data.wanDown.state, 0) : null;
+    const upVal = data.wanUp ? _num(data.wanUp.state, 0) : null;
+    const downTs = data.wanDown ? data.wanDown.last_updated || "" : "";
+    const upTs = data.wanUp ? data.wanUp.last_updated || "" : "";
+    this._recordTraffic(downVal, upVal, downTs, upTs);
+
+    const rawWan = (data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan";
+    const wanLabel = (rawWan && rawWan !== "unknown" ? rawWan : "wan").toUpperCase();
+    const pubIp = (data.publicIp && data.publicIp.state && data.publicIp.state !== "unknown")
+      ? data.publicIp.state
+      : ((data.activeWan && data.activeWan.attributes.public_ip) || (data.internet && data.internet.attributes.public_ip) || "");
+    const metaText = pubIp ? `${wanLabel} • ${pubIp}` : wanLabel;
+    const metaEl = this.shadowRoot.getElementById("net-iface-meta");
+    if (metaEl && metaEl.textContent !== metaText) metaEl.textContent = metaText;
+
+    const netStyle = NETWORK_STYLES[this._config.network_style] ? this._config.network_style : "fiber";
+    const speedMode = NETWORK_SPEED_MODES[this._config.network_speed_mode] ? this._config.network_speed_mode : "realtime";
+    const bridgeSlot = this.shadowRoot.getElementById("net-bridge-slot");
+    if (bridgeSlot) {
+      if (netStyle === "none") {
+        bridgeSlot.classList.add("hidden");
+      } else {
+        bridgeSlot.classList.remove("hidden");
+        this._setSectionHtml("net-bridge-slot", "netBridge", netStyle, () => _networkBridgeHtml(netStyle, wanLabel));
+        this._syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, wanLabel);
+      }
+    }
+
+    const fp = `${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
+    this._setSectionHtml("sec-traffic", "traffic", fp, () => `
+      <div class="flow-card down">
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Maks ${this._peakDown.toFixed(1)}</span></div>
+        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+        ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "egDownGrad")}
+      </div>
+      <div class="flow-card up">
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Maks ${this._peakUp.toFixed(1)}</span></div>
+        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+        ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "egUpGrad")}
+      </div>
+    `);
   }
 
   _renderPorts(data) {
     const el = this.shadowRoot.getElementById("sec-ports");
     const ports = data.ports || [];
-    if (!this._config.show_ports || ports.length === 0) {
+    if (this._config.show_ports === false || ports.length === 0) {
       el.classList.add("hidden");
       return;
     }
@@ -2606,10 +2746,13 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         const pid = String(a.port_id || p.entity_id);
         const isUp = p.state === "up";
         const speed = _num(a.speed_mbps, 0);
-        const color = !isUp ? "var(--m3-outline)" : speed >= 1000 ? "var(--m3-ok)" : "var(--m3-warn)";
+        const ledColor = !isUp ? "var(--md-sys-color-outline)" : speed >= 1000 ? "var(--md-sys-color-success)" : "var(--md-sys-color-warning)";
         const speedText = !isUp ? "Off" : speed >= 1000 ? `${speed / 1000}G` : `${speed}M`;
         const panel = a.panel || pid;
         const selected = this._selectedPortId === pid;
+        const shapeKey = selected ? "cookie12_40" : (info.isWan ? "clover4_40" : "squircle_40");
+        const toneClass = selected ? "primary" : (isUp ? (speed >= 1000 ? "ok" : "warn") : "neutral");
+
         let subRole = info.role || "LAN";
         if (info.alias) {
           subRole = info.alias;
@@ -2632,14 +2775,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         ].filter(Boolean).join(" • ");
 
         return `
-          <div class="port-tile m3-ripple ${isUp ? "is-up" : ""} ${selected ? "selected" : ""}" style="color:${color}" data-action="inspect-port" data-port-id="${_esc(pid)}" title="${_esc(tip)}">
-            <div class="port-top" style="color:${selected ? "var(--m3-on-primary-container)" : "var(--m3-on-surface)"}">
-              <span class="port-led ${isUp ? "blink" : ""}" style="background:${selected ? (isUp ? "var(--m3-ok)" : "var(--m3-on-primary-container)") : color}"></span>
+          <div class="port-tile ${isUp ? "is-up" : ""} ${selected ? "selected" : ""}" data-action="inspect-port" data-port-id="${_esc(pid)}" title="${_esc(tip)}">
+            <div class="port-top">
+              <span class="port-led ${isUp ? "blink" : ""}" style="background:${ledColor}"></span>
               <span class="port-label">${_esc(panel)}</span>
             </div>
-            ${_rj45Svg(color, isUp, selected)}
+            ${_shapeIconBadgeHtml(shapeKey, _uiIconSvg(info.isWan ? "globe" : "rj45"), toneClass)}
             <div class="port-speed-row">
-              <span class="port-speed" style="color:${color}">${_esc(speedText)}</span>
+              <span class="port-speed" style="color:${isUp ? "var(--md-sys-color-on-surface)" : "var(--md-sys-color-on-surface-variant)"}">${_esc(speedText)}</span>
               ${info.isWan && info.wanCode ? `<span class="port-wan-code" title="${_esc(info.wanModeLabel)}">${_esc(info.wanCode)}</span>` : ""}
             </div>
             <div class="port-role">${_esc(subRole)}</div>
@@ -2664,32 +2807,32 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           }
 
           const kvRows = [
-            `<div class="m3-group-item port-kv-item"><span class="port-kv-lbl">${_m3Icon("tune", "m3-ico-sm")}<span>Interface Type</span></span><span class="port-kv-val">${_esc(info.isWan ? (info.wanModeLabel ? `WAN (${info.wanModeLabel})` : "WAN") : (info.interfaceType || info.role || "LAN"))}</span></div>`,
+            `<div class="m3-seg-item kv-seg"><span style="color:var(--md-sys-color-on-surface-variant);display:inline-flex;align-items:center;gap:6px">${_uiIconSvg("tune")}<span>Interface Type</span></span><strong>${_esc(info.isWan ? (info.wanModeLabel ? `WAN (${info.wanModeLabel})` : "WAN") : (info.interfaceType || info.role || "LAN"))}</strong></div>`,
           ];
           if (!info.isWan) {
             const vlanVal = info.vlanLabel || (info.portVlans.length ? info.portVlans.map((v) => v.name).join(", ") : "Terhubung ke Switch LAN");
-            kvRows.push(`<div class="m3-group-item port-kv-item"><span class="port-kv-lbl">${_m3Icon("lan", "m3-ico-sm")}<span>VLAN</span></span><span class="port-kv-val">${_esc(vlanVal)}</span></div>`);
+            kvRows.push(`<div class="m3-seg-item kv-seg"><span style="color:var(--md-sys-color-on-surface-variant);display:inline-flex;align-items:center;gap:6px">${_uiIconSvg("lan")}<span>VLAN</span></span><strong>${_esc(vlanVal)}</strong></div>`);
           }
           if (info.alias) {
-            kvRows.push(`<div class="m3-group-item port-kv-item"><span class="port-kv-lbl">${_m3Icon("label", "m3-ico-sm")}<span>Interface Alias</span></span><span class="port-kv-val">${_esc(info.alias)}</span></div>`);
+            kvRows.push(`<div class="m3-seg-item kv-seg"><span style="color:var(--md-sys-color-on-surface-variant);display:inline-flex;align-items:center;gap:6px">${_uiIconSvg("label")}<span>Interface Alias</span></span><strong>${_esc(info.alias)}</strong></div>`);
           }
 
           const specPills = [
-            `<span class="port-spec-pill">${_m3Icon("bolt", "m3-ico-sm")}<span>Kecepatan: ${_esc(speed)} Mbps</span></span>`,
+            `<span class="hw-chip">${_uiIconSvg("bolt")} Kecepatan: ${_esc(speed)} Mbps</span>`,
           ];
           if (a.duplex) {
-            specPills.push(`<span class="port-spec-pill">${_m3Icon("swap_horiz", "m3-ico-sm")}<span>Duplex: ${_esc(a.duplex)}</span></span>`);
+            specPills.push(`<span class="hw-chip">${_uiIconSvg("swap")} Duplex: ${_esc(a.duplex)}</span>`);
           }
           if (info.ip && info.ip !== "unknown") {
-            specPills.push(`<button type="button" class="port-spec-pill m3-ripple clickable" data-action="copy-text" data-value="${_esc(info.ip)}" data-label="${_esc(`IP Port ${panel}`)}" title="Klik untuk salin IP">${_m3Icon("public", "m3-ico-sm")}<span>${_esc(info.ip)}</span>${_m3Icon("content_copy", "m3-ico-sm")}</button>`);
+            specPills.push(`<button type="button" class="hw-chip clickable" data-action="copy-text" data-value="${_esc(info.ip)}" data-label="${_esc(`IP Port ${panel}`)}" title="Klik untuk salin IP">${_uiIconSvg("globe")} ${_esc(info.ip)} ${_uiIconSvg("copy")}</button>`);
           }
           if (info.isWan && info.gateway) {
-            specPills.push(`<span class="port-spec-pill">${_m3Icon("alt_route", "m3-ico-sm")}<span>GW: ${_esc(info.gateway)}</span></span>`);
+            specPills.push(`<span class="hw-chip">${_uiIconSvg("alt_route")} GW: ${_esc(info.gateway)}</span>`);
           } else if (!info.isWan && info.cidr) {
-            specPills.push(`<span class="port-spec-pill">${_m3Icon("lan", "m3-ico-sm")}<span>Subnet: ${_esc(info.cidr)}</span></span>`);
+            specPills.push(`<span class="hw-chip">${_uiIconSvg("lan")} Subnet: ${_esc(info.cidr)}</span>`);
           }
           if (a.poe_enabled) {
-            specPills.push(`<span class="port-spec-pill">${_m3Icon("bolt", "m3-ico-sm")}<span>PoE Aktif</span></span>`);
+            specPills.push(`<span class="hw-chip">${_uiIconSvg("bolt")} PoE Aktif</span>`);
           }
 
           let vlansHtml = "";
@@ -2697,12 +2840,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             const chips = info.portVlans.map((v) => {
               const meta = _vlanMeta(v.name);
               return `
-                <button type="button" class="port-vlan-chip m3-ripple vlan-tone-${meta.tone}" data-action="jump-vlan" data-vlan="${_esc(v.name)}" title="Filter client pada VLAN ${_esc(v.name)}">
-                  <span class="vlan-ico">${_m3Icon(meta.icon, "m3-ico")}</span>
+                <button type="button" class="port-vlan-chip" data-action="jump-vlan" data-vlan="${_esc(v.name)}" title="Filter client pada VLAN ${_esc(v.name)}">
+                  ${_uiIconSvg(meta.icon)}
                   <span>${_esc(v.name || "VLAN")}</span>
-                  ${v.vlan_id ? `<span class="port-vlan-ip">VLAN ${_esc(v.vlan_id)}</span>` : ""}
-                  ${v.gateway ? `<span class="port-vlan-ip">• ${_esc(v.gateway)}</span>` : ""}
-                  ${v.isolated ? _m3Icon("lock", "m3-ico-sm") : ""}
+                  ${v.vlan_id ? `<span style="opacity:0.8">VLAN ${_esc(v.vlan_id)}</span>` : ""}
+                  ${v.gateway ? `<span style="opacity:0.8">• ${_esc(v.gateway)}</span>` : ""}
+                  ${v.isolated ? _uiIconSvg("lock") : ""}
                   ${(v.count !== undefined && v.count !== null) ? `<span class="port-vlan-cnt">${_esc(v.count)}</span>` : ""}
                 </button>
               `;
@@ -2723,15 +2866,15 @@ class RuijieReyeeEG105GCard extends HTMLElement {
               <div class="port-insp-head">
                 <div class="port-insp-title">
                   <span>Port ${_esc(panel)}</span>
-                  <span class="port-insp-status ${isUp ? "up" : "down"}">${_esc(selPort.state.toUpperCase())}</span>
-                  <span class="port-insp-mode">${_esc(modeBadge)}</span>
+                  <span class="badge ${isUp ? "ok" : ""}">${_esc(selPort.state.toUpperCase())}</span>
+                  <span class="badge primary">${_esc(modeBadge)}</span>
                 </div>
-                <div style="display:flex;gap:6px">
-                  <button class="pill-btn m3-ripple" data-action="more-info" data-entity="${_esc(selPort.entity_id)}">${_m3Icon("open_in_new", "m3-ico-sm")}<span>Detail HA</span></button>
-                  <button class="m3-icon-btn m3-ripple" style="width:32px;height:32px" data-action="close-port" aria-label="Tutup">${_m3Icon("close", "m3-ico")}</button>
+                <div class="port-insp-actions">
+                  <button class="mini-btn tonal" data-action="more-info" data-entity="${_esc(selPort.entity_id)}">${_uiIconSvg("open")} Detail HA</button>
+                  <button class="mini-btn icon-only" data-action="close-port" aria-label="Tutup">${_uiIconSvg("close")}</button>
                 </div>
               </div>
-              <div class="m3-group-list">${kvRows.join("")}</div>
+              <div class="m3-seg-list">${kvRows.join("")}</div>
               <div class="port-insp-specs">${specPills.join("")}</div>
               ${vlansHtml}
             </div>
@@ -2740,98 +2883,15 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       }
 
       return `
+        <div class="section-title"><span>Port Fisik RJ45</span><span class="section-meta">Klik port untuk detail</span></div>
         <div class="faceplate-shell">
           <div class="faceplate-bar">
-            <span class="faceplate-title-wrap">${_m3Icon("settings_ethernet", "m3-ico")}<span>Port Fisik RJ45 (${ports.length})</span></span>
-            <span class="faceplate-badge">${upCount}/${ports.length} Port Aktif</span>
+            <span>Chassis Switch (${ports.length} Port)</span>
+            <span class="faceplate-badge ${upCount === 0 ? "warn" : ""}">${upCount}/${ports.length} Port Aktif</span>
           </div>
-          <div class="faceplate ${ports.length > 6 ? "scroll" : ""}" style="--port-count:${ports.length}">${tiles}</div>
+          <div class="faceplate ${ports.length > 6 ? "scroll" : ""}" style="--port-count:${Math.min(Math.max(ports.length, 1), 6)}">${tiles}</div>
         </div>
         ${inspectorHtml}
-      `;
-    });
-  }
-
-  _renderResources(data) {
-    const el = this.shadowRoot.getElementById("sec-resources");
-    if (!this._config.show_resources) {
-      el.classList.add("hidden");
-      return;
-    }
-    el.classList.remove("hidden");
-
-    const cpu = data.cpu ? _num(data.cpu.state) : null;
-    const mem = data.memory ? _num(data.memory.state) : null;
-    const memAttrs = (data.memory && data.memory.attributes) || {};
-    const memSub = (memAttrs.used_mb !== undefined && memAttrs.total_mb !== undefined)
-      ? `${memAttrs.used_mb} / ${memAttrs.total_mb} MB`
-      : "";
-    const uptimeVal = data.uptime ? _num(data.uptime.state) : null;
-    const uptime = uptimeVal !== null ? _fmtDuration(uptimeVal) : null;
-    const upAttrs = (data.uptime && data.uptime.attributes) || {};
-    const upSub = upAttrs.local_time ? `Waktu: ${upAttrs.local_time}` : "Mode Router";
-    const totalClients = data.clients ? _num(data.clients.state, 0) : 0;
-    const clientAttrs = (data.clients && data.clients.attributes) || {};
-    const wired = data.wired ? _num(data.wired.state, 0) : _num(clientAttrs.wired, 0);
-    const wireless = data.wireless ? _num(data.wireless.state, 0) : _num(clientAttrs.wireless, 0);
-    const blocked = data.blocked ? _num(data.blocked.state, 0) : 0;
-
-    const fp = [cpu, mem, memSub, uptime, upSub, totalClients, wired, wireless, blocked].join("|");
-    this._setSectionHtml("sec-resources", "resources", fp, () => {
-      const gaugeColor = (v, base) => (v === null ? base : v > 80 ? "var(--m3-bad)" : v > 60 ? "var(--m3-warn)" : base);
-      const memClr = gaugeColor(mem, "var(--m3-tertiary)");
-      const memPct = mem !== null ? Math.max(0, Math.min(100, mem)) : 0;
-      let metricsHtml = "";
-      if (cpu !== null && mem !== null) {
-        metricsHtml = `
-          <div class="res-grid">
-            <div class="gauge-card">${_radialGaugeSvg(cpu, "CPU Load", gaugeColor(cpu, "var(--m3-primary)"))}</div>
-            <div class="gauge-card">${_radialGaugeSvg(mem, memSub || "Memory RAM", memClr)}</div>
-          </div>`;
-      } else if (mem !== null || cpu !== null) {
-        const gHtml = mem !== null
-          ? `${_radialGaugeSvg(mem, memSub || "Memory RAM", memClr)}${_m3LinearProgressHtml(memPct, memClr, 8)}`
-          : _radialGaugeSvg(cpu, "CPU Load", gaugeColor(cpu, "var(--m3-primary)"));
-        metricsHtml = `
-          <div class="res-banner">
-            <div class="gauge-card">${gHtml}</div>
-            ${uptime ? `
-              <div class="uptime-card">
-                <div class="uptime-head">${_m3Icon("schedule", "m3-ico-sm")}<span>Uptime Aktif</span></div>
-                <div class="uptime-val">${_esc(uptime)}</div>
-                <div class="uptime-sub">${_esc(upSub)}</div>
-              </div>` : ""}
-          </div>`;
-      }
-
-      return `
-        <div class="section-title">
-          <span>${cpu !== null || mem !== null ? "Kesehatan Sistem & Client" : "Ringkasan Client"}</span>
-          ${uptime ? `<span>Uptime: ${_esc(uptime)}</span>` : ""}
-        </div>
-        ${metricsHtml}
-        <div class="stat-grid">
-          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="all">
-            <span class="stat-ico-pill">${_m3Icon("devices", "m3-ico-sm")}</span>
-            <div class="stat-num">${totalClients}</div>
-            <div class="stat-lbl">Total Client</div>
-          </div>
-          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="wired">
-            <span class="stat-ico-pill" style="color:var(--m3-primary)">${_m3Icon("cable", "m3-ico-sm")}</span>
-            <div class="stat-num">${wired}</div>
-            <div class="stat-lbl" style="color:var(--m3-primary)">Kabel</div>
-          </div>
-          <div class="stat-tile m3-ripple" data-action="jump-clients" data-filter="wireless">
-            <span class="stat-ico-pill" style="color:var(--m3-ok)">${_m3Icon("wifi", "m3-ico-sm")}</span>
-            <div class="stat-num">${wireless}</div>
-            <div class="stat-lbl" style="color:var(--m3-ok)">WiFi</div>
-          </div>
-          <div class="stat-tile m3-ripple ${blocked > 0 ? "has-blocked" : ""}" data-action="jump-clients" data-filter="blocked">
-            <span class="stat-ico-pill">${_m3Icon("block", "m3-ico-sm")}</span>
-            <div class="stat-num">${blocked}</div>
-            <div class="stat-lbl">Diblokir</div>
-          </div>
-        </div>
       `;
     });
   }
@@ -2840,7 +2900,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const el = this.shadowRoot.getElementById("sec-vlans");
     const clientAttrs = (data.clients && data.clients.attributes) || {};
     const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
-    if (!this._config.show_clients || vlans.length === 0) {
+    if (this._config.show_clients === false || vlans.length === 0) {
       el.classList.add("hidden");
       return;
     }
@@ -2849,28 +2909,34 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const fp = JSON.stringify(vlans);
     this._setSectionHtml("sec-vlans", "vlans", fp, () => `
       <div class="section-title">
-        <span>Segmen Jaringan & VLAN (${vlans.length})</span>
-        <span style="font-weight:500">Ketuk untuk filter</span>
+        <span>Segmen Jaringan &amp; VLAN</span>
+        <span class="section-meta">${vlans.length} Segmen</span>
       </div>
       <div class="vlan-card-grid">
         ${vlans.map((v) => {
           const meta = _vlanMeta(v.name);
           const ssids = Array.isArray(v.ssids) ? v.ssids : [];
           const anyOn = ssids.some((s) => s.enabled);
+          const toneCls = meta.tone === "iot" ? "tertiary" : meta.tone === "cctv" ? "secondary" : "primary";
           const wifiHtml = ssids.length > 0
-            ? `<span class="vlan-wifi-chip">${anyOn ? `<span class="vlan-wifi-dot"></span>` : _m3Icon("wifi_off", "m3-ico-sm")}<span>WiFi ${anyOn ? "On" : "Off"}</span></span>`
-            : `<span class="vlan-wifi-chip">${_m3Icon("cable", "m3-ico-sm")}<span>Kabel</span></span>`;
+            ? `<span class="badge ${anyOn ? "ok" : ""}">${_uiIconSvg(anyOn ? "wifi" : "wifi_off")} WiFi ${anyOn ? "On" : "Off"}</span>`
+            : `<span class="badge">${_uiIconSvg("cable")} Kabel</span>`;
           return `
-            <button class="vlan-card m3-ripple vlan-tone-${_esc(meta.tone)}" data-action="jump-vlan" data-vlan="${_esc(v.name)}">
+            <button class="vlan-card" data-action="jump-vlan" data-vlan="${_esc(v.name)}">
               <div class="vlan-card-top">
-                <span class="vlan-card-name">${_vlanShapeBadge(meta.tone, meta.icon)}<span>${_esc(v.name)}</span></span>
+                <span class="vlan-card-name">
+                  ${_shapeIconBadgeHtml(meta.shape, _uiIconSvg(meta.icon), toneCls)}
+                  <span>${_esc(v.name)}</span>
+                </span>
                 <span class="vlan-card-cnt">${Number(v.count || 0)}</span>
               </div>
               <div class="vlan-card-meta">
                 <span>VLAN ${_esc(v.vlan_id || "-")}</span>
                 ${v.cidr ? `<span>• ${_esc(v.cidr)}</span>` : ""}
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
                 ${wifiHtml}
-                ${v.isolated ? `<span class="iso-badge">${_m3Icon("lock", "m3-ico-sm")}<span>Terisolasi</span></span>` : ""}
+                ${v.isolated ? `<span class="badge warn">${_uiIconSvg("lock")} Terisolasi</span>` : ""}
               </div>
             </button>
           `;
@@ -2879,307 +2945,41 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     `);
   }
 
-  _tileHtml(st, label, iconKind) {
-    const on = this._isSwitchOn(st);
-    return `
-      <button class="ctrl-tile m3-ripple ${on ? "on" : ""}" data-action="toggle-switch" data-entity="${_esc(st.entity_id)}">
-        <div class="ctrl-tile-top">
-          <div class="ctrl-ico">${_m3Icon(_ctrlIconName(iconKind), "m3-ico")}</div>
-          ${_m3SwitchHtml()}
-        </div>
-        <div class="ctrl-tile-body">
-          <div class="ctrl-name">${_esc(label)}</div>
-          <div class="ctrl-state">${on ? "Aktif" : "Nonaktif"}</div>
-        </div>
-      </button>
-    `;
-  }
-
-  _ssidRowHtml(st) {
-    const on = this._isSwitchOn(st);
-    const a = st.attributes || {};
-    const label = _cleanLabel(st, `SSID ${a.wlan_id || ""}`, true);
-    const vlanTag = a.vlan ? `<span class="vlan-pill">VLAN ${_esc(a.vlan)}</span>` : "";
-    return `
-      <button class="m3-group-item ssid-row m3-ripple ${on ? "on" : ""}" data-action="toggle-switch" data-entity="${_esc(st.entity_id)}">
-        <div class="ctrl-tile-left">
-          <div class="ctrl-ico">${_m3Icon(on ? "wifi" : "wifi_off", "m3-ico")}</div>
-          <div class="ctrl-txt">
-            <div class="ctrl-name">${_esc(label)}${vlanTag}</div>
-            <div class="ctrl-state">${on ? "Menyala" : "Dimatikan"}</div>
-          </div>
-        </div>
-        ${_m3SwitchHtml()}
-      </button>
-    `;
-  }
-
-  _renderQuickControls(data) {
-    const el = this.shadowRoot.getElementById("sec-quick-controls");
-    if (!this._config.show_controls) {
-      el.classList.add("hidden");
-      return;
-    }
-
-    const sel = data.primaryWanSelect;
-    const wanOptions = (sel && sel.attributes && sel.attributes.options) || [];
-    const sysControls = [
-      data.flowControl && { st: data.flowControl, label: "Flow Control", icon: "flow" },
-      data.forcedFailover && { st: data.forcedFailover, label: "Forced Failover", icon: "failover" },
-      data.allLeds && { st: data.allLeds, label: "Semua LED", icon: "led" },
-      data.p2pControl && { st: data.p2pControl, label: "Limit P2P", icon: "p2p" },
-    ].filter(Boolean);
-
-    if (wanOptions.length <= 1 && sysControls.length === 0 && data.ssids.length === 0) {
+  _renderStats(data) {
+    const el = this.shadowRoot.getElementById("sec-stats");
+    if (this._config.show_resources === false && this._config.show_clients === false) {
       el.classList.add("hidden");
       return;
     }
     el.classList.remove("hidden");
 
-    const fp = [
-      sel ? `${sel.state}:${wanOptions.join(",")}` : "",
-      ...sysControls.map((c) => `${c.st.entity_id}:${this._isSwitchOn(c.st)}`),
-      ...data.ssids.map((s) => `${s.entity_id}:${this._isSwitchOn(s)}:${_cleanLabel(s, "", true)}`),
-    ].join("|");
-
-    this._setSectionHtml("sec-quick-controls", "quickControls", fp, () => {
-      const wanHtml = wanOptions.length > 1
-        ? `<div class="seg-row" style="margin-bottom:10px">${wanOptions.map((opt) => `
-            <button class="seg-btn m3-ripple ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
-              ${sel.state === opt ? _m3Icon("check", "m3-ico-sm") : ""}<span>WAN: ${_esc(String(opt).toUpperCase())}</span>
-            </button>`).join("")}</div>`
-        : "";
-      const tilesHtml = sysControls.length > 0
-        ? `<div class="ctrl-grid">${sysControls.map((c) => this._tileHtml(c.st, c.label, c.icon)).join("")}</div>`
-        : "";
-      const ssidsHtml = data.ssids.length > 0
-        ? `<div class="section-title" style="margin-top:14px"><span>Jaringan WiFi (${data.ssids.length})</span></div>
-           <div class="m3-group-list ssid-list">${data.ssids.slice(0, 4).map((s) => this._ssidRowHtml(s)).join("")}</div>`
-        : "";
-
-      return `
-        <div class="section-title"><span>Kontrol Cepat</span></div>
-        ${wanHtml}
-        ${tilesHtml}
-        ${ssidsHtml}
-      `;
-    });
-  }
-
-  _renderFullControls(data) {
-    const sel = data.primaryWanSelect;
-    const wanOptions = (sel && sel.attributes && sel.attributes.options) || [];
-    const dlNum = data.wifiDownloadLimit;
-    const ulNum = data.wifiUploadLimit;
-
-    const coreList = [
-      data.flowControl && [data.flowControl, "Flow Control", "flow"],
-      data.p2pControl && [data.p2pControl, "Limit P2P", "p2p"],
-      data.forcedFailover && [data.forcedFailover, "Forced Failover", "failover"],
-      data.allLeds && [data.allLeds, "Semua LED", "led"],
-    ].filter(Boolean);
-
-    const fwList = (data.firewallRules || []).map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "shield"]);
-    const advList = [
-      ...data.features.map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "shield"]),
-      ...data.vpns.map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "shield"]),
-      ...data.deviceLeds.map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "led"]),
-    ];
-
-    const fp = [
-      sel ? `${sel.state}:${wanOptions.join(",")}` : "",
-      dlNum ? dlNum.state : "",
-      ulNum ? ulNum.state : "",
-      ...coreList.map(([s]) => `${s.entity_id}:${this._isSwitchOn(s)}`),
-      ...data.ssids.map((s) => `${s.entity_id}:${this._isSwitchOn(s)}`),
-      ...fwList.map(([s]) => `${s.entity_id}:${this._isSwitchOn(s)}`),
-      ...advList.map(([s]) => `${s.entity_id}:${this._isSwitchOn(s)}`),
-    ].join("|");
-
-    this._setSectionHtml("sec-controls-full", "fullControls", fp, () => {
-      const presetRow = (entity, label) => {
-        if (!entity) return "";
-        const cur = _num(entity.state, 0);
-        const presets = [[0, "Unlimited"], [5000, "5M"], [10000, "10M"], [25000, "25M"], [50000, "50M"]];
-        return `
-          <div class="limit-row">
-            <span style="font-size:12px;font-weight:700">${_esc(label)}: <strong style="color:var(--m3-primary)">${cur === 0 ? "Unlimited" : `${cur} kbps`}</strong></span>
-            <div class="preset-row">
-              ${presets.map(([val, lbl]) => `
-                <button class="preset-btn m3-ripple ${cur === val ? "active" : ""}" data-action="set-number" data-entity="${_esc(entity.entity_id)}" data-value="${val}">
-                  ${cur === val ? _m3Icon("check", "m3-ico-sm") : ""}<span>${lbl}</span>
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        `;
-      };
-
-      return `
-        ${wanOptions.length > 0 ? `
-          <div class="ctrl-group">
-            <div class="section-title"><span>Multi-WAN & Failover</span></div>
-            <div class="seg-row">
-              ${wanOptions.map((opt) => `
-                <button class="seg-btn m3-ripple ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
-                  ${sel.state === opt ? _m3Icon("check", "m3-ico-sm") : ""}<span>Primary: ${_esc(String(opt).toUpperCase())}</span>
-                </button>`).join("")}
-            </div>
-          </div>` : ""}
-
-        <div class="ctrl-group">
-          <div class="section-title"><span>Kontrol Traffic & LED</span></div>
-          <div class="ctrl-grid">${coreList.map(([s, lbl, ico]) => this._tileHtml(s, lbl, ico)).join("")}</div>
-          ${presetRow(dlNum, "Limit Download WiFi")}
-          ${presetRow(ulNum, "Limit Upload WiFi")}
-        </div>
-
-        ${data.ssids.length > 0 ? `
-          <div class="ctrl-group">
-            <div class="section-title"><span>Jaringan WiFi (${data.ssids.length})</span></div>
-            <div class="m3-group-list ssid-list">${data.ssids.map((s) => this._ssidRowHtml(s)).join("")}</div>
-          </div>` : ""}
-
-        ${fwList.length > 0 ? `
-          <div class="ctrl-group fw-group">
-            <div class="section-title"><span style="display:inline-flex;align-items:center;gap:6px">${_m3Icon("shield", "m3-ico-sm")}<span>Firewall &amp; Keamanan (${fwList.length})</span></span></div>
-            <div class="ctrl-grid">${fwList.map(([s, lbl, ico]) => this._tileHtml(s, lbl, ico)).join("")}</div>
-          </div>` : ""}
-
-        ${advList.length > 0 ? `
-          <div class="ctrl-group">
-            <div class="section-title"><span>Fitur Router, VPN & LED</span></div>
-            <div class="ctrl-grid">${advList.map(([s, lbl, ico]) => this._tileHtml(s, lbl, ico)).join("")}</div>
-          </div>` : ""}
-      `;
-    });
-  }
-
-  _renderNetwork(data) {
-    const gwAttr = (data.gateway && data.gateway.attributes) || {};
-    const wanAttr = (data.activeWan && data.activeWan.attributes) || {};
     const clientAttrs = (data.clients && data.clients.attributes) || {};
-    const byVlan = clientAttrs.by_vlan || {};
-    const vlansList = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
-    const pfRules = (data.portForwards && data.portForwards.attributes && data.portForwards.attributes.rules) || [];
-    const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
-    const cpuMissing = !data.cpu || _num(data.cpu.state) === null;
-    const memMissing = !data.memory || _num(data.memory.state) === null;
-    const rebId = data.rebootButton ? data.rebootButton.entity_id : "";
+    const totalClients = data.clients ? _num(data.clients.state, 0) : 0;
+    const wired = data.wired ? _num(data.wired.state, 0) : _num(clientAttrs.wired, 0);
+    const wireless = data.wireless ? _num(data.wireless.state, 0) : _num(clientAttrs.wireless, 0);
+    const blocked = data.blocked ? _num(data.blocked.state, 0) : 0;
 
-    const fp = JSON.stringify([
-      data.gateway && data.gateway.state,
-      data.activeWan && data.activeWan.state,
-      wanAttr.public_ip,
-      wanAttr.gateway,
-      wanAttr.dns,
-      wanAttr.protocol,
-      byVlan,
-      vlansList,
-      pfRules,
-      topoDevs,
-      data.pppoe.map((p) => `${p.entity_id}:${p.state}`),
-      cpuMissing,
-      memMissing,
-      rebId,
-      Boolean(data._isPreview),
-    ]);
-
-    this._setSectionHtml("sec-network", "network", fp, () => {
-      const totalClients = Math.max(1, Object.values(byVlan).reduce((a, b) => a + Number(b || 0), 0));
-      const vlanColors = { main: "var(--m3-primary)", iot: "var(--m3-tertiary)", cctv: "var(--m3-secondary)", guest: "var(--m3-warn)" };
-
-      return `
-        <div class="net-grid">
-          <div>
-            <div class="section-title"><span>Informasi WAN & Gateway</span></div>
-            <div class="m3-group-list">
-              <div class="m3-group-item net-kv-item"><span class="net-kv-lbl">${_m3Icon("router", "m3-ico-sm")}<span>Model / Mode</span></span><span class="net-kv-val">${_esc((data.gateway && data.gateway.state) || "EG105G-V3")} (${_esc(gwAttr.forward_mode || "router")})</span></div>
-              <div class="m3-group-item net-kv-item"><span class="net-kv-lbl">${_m3Icon("swap_horiz", "m3-ico-sm")}<span>Active WAN</span></span><span class="net-kv-val">${_esc((data.activeWan && data.activeWan.state) || "-")} (${_esc(wanAttr.protocol || "-")})</span></div>
-              <div class="m3-group-item net-kv-item"><span class="net-kv-lbl">${_m3Icon("public", "m3-ico-sm")}<span>IP Publik / Gateway</span></span><span class="net-kv-val">${_esc(wanAttr.public_ip || "-")} / ${_esc(wanAttr.gateway || "-")}</span></div>
-              <div class="m3-group-item net-kv-item"><span class="net-kv-lbl">${_m3Icon("dns", "m3-ico-sm")}<span>DNS</span></span><span class="net-kv-val">${_esc(_fmtDns(wanAttr.dns))}</span></div>
-              ${data.pppoe.map((p) => `<div class="m3-group-item net-kv-item"><span class="net-kv-lbl">${_m3Icon("cable", "m3-ico-sm")}<span>${_esc(_cleanLabel(p, p.entity_id.split(".")[1]))}</span></span><span class="net-kv-val">${_esc(p.state)} (drops: ${_esc(p.attributes && p.attributes.drop_count)})</span></div>`).join("")}
-            </div>
-          </div>
-
-          ${Object.keys(byVlan).length > 0 ? `
-            <div class="ctrl-group" style="margin-bottom:0">
-              <div class="section-title"><span>Distribusi Client per VLAN</span></div>
-              ${Object.entries(byVlan).map(([name, cnt]) => {
-                const pct = Math.round((Number(cnt || 0) / totalClients) * 100);
-                const toneClr = vlanColors[_vlanMeta(name).tone] || "var(--m3-primary)";
-                return `
-                  <div class="vlan-row">
-                    <div class="vlan-top"><span>${_esc(name)}</span><span>${Number(cnt || 0)} (${pct}%)</span></div>
-                    ${_m3LinearProgressHtml(pct, toneClr, 12)}
-                  </div>
-                `;
-              }).join("")}
-            </div>` : ""}
-
-          ${vlansList.length > 0 ? `
-            <div>
-              <div class="section-title"><span>Segmen VLAN & Isolasi (${vlansList.length})</span></div>
-              <div class="m3-group-list">
-                ${vlansList.map((v) => {
-                  const meta = _vlanMeta(v.name);
-                  return `
-                    <div class="m3-group-item net-kv-item">
-                      <span class="net-kv-lbl">${_m3Icon(meta.icon, "m3-ico-sm")}<span>${_esc(v.name)} (VLAN ${_esc(v.vlan_id || "-")})</span></span>
-                      <span class="net-kv-val" style="display:inline-flex;align-items:center;gap:5px">${_esc(v.cidr || v.gateway || "-")} • ${Number(v.count || 0)} client${v.isolated ? _m3Icon("lock", "m3-ico-sm") : ""}</span>
-                    </div>
-                  `;
-                }).join("")}
-              </div>
-            </div>` : ""}
-
-          ${topoDevs.length > 0 ? `
-            <div>
-              <div class="section-title"><span>Perangkat Reyee Hilir (${topoDevs.length})</span></div>
-              <div class="m3-group-list">
-                ${topoDevs.map((d) => `
-                  <div class="m3-group-item net-kv-item">
-                    <span class="net-kv-lbl">${_m3Icon("hub", "m3-ico-sm")}<span>${_esc(d.name || d.model)} (${_esc(d.ip || "-")})</span></span>
-                    <span class="net-kv-val" style="display:inline-flex;align-items:center;gap:4px;color:${d.online ? "var(--m3-ok)" : "var(--m3-bad)"}">${_m3Icon(d.online ? "check_circle" : "warning", "m3-ico-sm")}<span>${d.online ? "Online" : "Offline"}</span></span>
-                  </div>
-                `).join("")}
-              </div>
-            </div>` : ""}
-
-          ${pfRules.length > 0 ? `
-            <div>
-              <div class="section-title"><span>Port Forwarding (${pfRules.length})</span></div>
-              <div class="m3-group-list">
-                ${pfRules.map((r) => `
-                  <div class="m3-group-item net-kv-item">
-                    <span class="net-kv-lbl">${_m3Icon("alt_route", "m3-ico-sm")}<span>${_esc(r.name)} (${_esc(r.protocol || "TCP")})</span></span>
-                    <span class="net-kv-val" style="display:inline-flex;align-items:center;gap:4px">WAN:${_esc(r.wan_port)} ${_m3Icon("arrow_forward", "m3-ico-sm")} ${_esc(r.lan_ip)}:${_esc(r.lan_port)}</span>
-                  </div>
-                `).join("")}
-              </div>
-            </div>` : ""}
-
-          ${cpuMissing && memMissing ? `<div class="hint-pill">${_m3Icon("info", "m3-ico")}<span>CPU/RAM/Uptime belum tersedia via eWeb pada firmware ini. Aktifkan <strong>SNMPv2c fallback</strong> opsional di Configure bila diperlukan.</span></div>` : ""}
-
-          <div class="ctrl-group" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:0">
-            <div>
-              <div style="font-size:13.5px;font-weight:800">Diagnostik API eWeb Router</div>
-              <div style="font-size:11.5px;color:var(--m3-on-surface-variant);margin-top:2px">Periksa modul JSON aktif &amp; kirim hasilnya ke Notifications HA.</div>
-            </div>
-            <button class="pill-btn m3-ripple" data-action="deep-probe">${_m3Icon("bug_report", "m3-ico")}<span>Deep API Probe</span></button>
-          </div>
-
-          ${rebId || data._isPreview ? `
-            <div class="danger-zone" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-              <div>
-                <div style="font-size:13.5px;font-weight:800">Pemeliharaan Router</div>
-                <div class="sub-muted">Restart EG105G-V3 akan memutus koneksi jaringan sementara (±60 detik).</div>
-              </div>
-              <button class="pill-btn m3-ripple danger-btn" data-action="reboot" data-entity="${_esc(rebId)}">${_m3Icon("power", "m3-ico")}<span>Reboot Router</span></button>
-            </div>` : ""}
+    const fp = `${totalClients}|${wired}|${wireless}|${blocked}`;
+    this._setSectionHtml("sec-stats", "stats", fp, () => `
+      <div class="stat-grid">
+        <div class="stat-tile" data-action="jump-clients" data-filter="all">
+          <div class="stat-num">${totalClients}</div>
+          <div class="stat-lbl">Total Client</div>
         </div>
-      `;
-    });
+        <div class="stat-tile" data-action="jump-clients" data-filter="wired">
+          <div class="stat-num">${wired}</div>
+          <div class="stat-lbl">Client Kabel</div>
+        </div>
+        <div class="stat-tile" data-action="jump-clients" data-filter="wireless">
+          <div class="stat-num">${wireless}</div>
+          <div class="stat-lbl">Client WiFi</div>
+        </div>
+        <div class="stat-tile ${blocked > 0 ? "has-update" : ""}" data-action="jump-clients" data-filter="blocked">
+          <div class="stat-num">${blocked}</div>
+          <div class="stat-lbl">Diblokir</div>
+        </div>
+      </div>
+    `);
   }
 
   _renderClientsSection(data) {
@@ -3191,8 +2991,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     ];
     this._setSectionHtml("client-filters", "clientFilters", this._filter, () =>
       defs.map(([k, lbl]) => `
-        <button class="filter-pill m3-ripple ${this._filter === k ? "active" : ""}" data-action="filter-clients" data-filter="${k}">
-          ${this._filter === k ? _m3Icon("check", "m3-ico-sm") : ""}<span>${lbl}</span>
+        <button class="filter-pill ${this._filter === k ? "active" : ""}" data-action="filter-clients" data-filter="${k}">
+          ${this._filter === k ? _uiIconSvg("check") : ""}<span>${lbl}</span>
         </button>
       `).join("")
     );
@@ -3206,10 +3006,10 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       this._setSectionHtml("client-vlan-filters", "clientVlanFilters", `${this._vlanFilter}|${JSON.stringify(vlansList.map((v) => [v.name, v.count]))}`, () => {
         if (vlansList.length === 0) return "";
         return [
-          `<button class="filter-pill m3-ripple ${this._vlanFilter === "all" ? "active" : ""}" data-action="filter-vlan" data-vlan="all">${this._vlanFilter === "all" ? _m3Icon("check", "m3-ico-sm") : ""}<span>Semua VLAN</span></button>`,
+          `<button class="filter-pill ${this._vlanFilter === "all" ? "active" : ""}" data-action="filter-vlan" data-vlan="all">${this._vlanFilter === "all" ? _uiIconSvg("check") : ""}<span>Semua VLAN</span></button>`,
           ...vlansList.map((v) => `
-            <button class="filter-pill m3-ripple ${this._vlanFilter === v.name ? "active" : ""}" data-action="filter-vlan" data-vlan="${_esc(v.name)}">
-              ${this._vlanFilter === v.name ? _m3Icon("check", "m3-ico-sm") : _m3Icon(_vlanMeta(v.name).icon, "m3-ico-sm")}<span>${_esc(v.name)} (${Number(v.count || 0)})</span>
+            <button class="filter-pill ${this._vlanFilter === v.name ? "active" : ""}" data-action="filter-vlan" data-vlan="${_esc(v.name)}">
+              ${this._vlanFilter === v.name ? _uiIconSvg("check") : _uiIconSvg(_vlanMeta(v.name).icon)}<span>${_esc(v.name)} (${Number(v.count || 0)})</span>
             </button>
           `),
         ].join("");
@@ -3218,12 +3018,17 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const sortBtn = this.shadowRoot.getElementById("client-sort-btn");
     const sortText = this._sortBy === "traffic" ? "Urut: Traffic" : "Urut: Nama";
-    if (sortBtn) sortBtn.innerHTML = `${_m3Icon("sort", "m3-ico-sm")}<span>${_esc(sortText)}</span>`;
+    if (sortBtn) sortBtn.innerHTML = `${_uiIconSvg("sort")}<span>${_esc(sortText)}</span>`;
     this._renderClientsList(data);
   }
 
   _renderClientsList(data) {
     const listEl = this.shadowRoot.getElementById("client-list");
+    if (this._config.show_clients === false) {
+      if (listEl) listEl.innerHTML = `<div class="empty-msg">Daftar client disembunyikan di konfigurasi card.</div>`;
+      return;
+    }
+
     const countLbl = this.shadowRoot.getElementById("clients-count-lbl");
     const activeClients = (data.clients && data.clients.attributes && data.clients.attributes.clients) || [];
     const blockRules = (data.blocked && data.blocked.attributes && data.blocked.attributes.rules) || [];
@@ -3283,7 +3088,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const totalMatching = items.length;
     const limit = Math.max(1, Number(this._config.max_clients || 12));
     const shown = items.slice(0, limit);
-    if (countLbl) countLbl.textContent = `${shown.length} / ${totalMatching}`;
+    if (countLbl) countLbl.textContent = `${shown.length} / ${totalMatching} tampil`;
 
     if (shown.length === 0) {
       listEl.innerHTML = `<div class="empty-msg">Tidak ada client yang cocok dengan filter.</div>`;
@@ -3300,40 +3105,52 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         : c.connection === "offline"
         ? "warning"
         : _vlanMeta(c.vlan).icon;
-      const metaParts = [c.ip || "-", c.vlan || "-", c.ssid ? `${c.ssid}${c.rssi ? ` (${c.rssi} dBm)` : ""}` : ""].filter(Boolean);
+      const shapeKey = c.blocked ? "cookie12_40" : (c.connection === "wireless" ? "clover4_40" : "squircle_40");
+      const toneClass = c.blocked ? "bad" : (c.connection === "wireless" ? "primary" : (c.connection === "wired" ? "secondary" : "neutral"));
       const isBlocked = Boolean(c.blocked);
       const isExpanded = this._expandedMac === c.mac;
       const rateSum = Number(c.down_kbps || 0) + Number(c.up_kbps || 0);
       const bwPct = rateSum > 0 ? Math.max(5, Math.min(100, Math.round((rateSum / maxRate) * 100))) : 0;
 
       return `
-        <div class="m3-group-item client-row ${isBlocked ? "blocked" : ""} ${isExpanded ? "is-expanded" : ""}">
-          <div class="client-main" data-action="expand-client" data-mac="${_esc(c.mac)}">
-            <span class="client-avatar">${_m3Icon(iconName, "m3-ico-lg")}</span>
-            <div class="client-info">
-              <div class="client-name">${_esc(c.name || c.mac)}</div>
-              <div class="client-meta">${_esc(metaParts.join(" • "))}</div>
-              ${bwPct > 0 ? `<div class="bw-mini"><div class="bw-mini-fill" style="width:${bwPct}%"></div></div>` : ""}
-              ${isExpanded ? `
-                <div class="client-detail">
-                  <span>MAC: <strong>${_esc(c.mac)}</strong>${c.ssid ? ` • SSID: ${_esc(c.ssid)}` : ""}${c.connection ? ` • ${_esc(c.connection)}` : " • ARP Aktif"}</span>
-                  <button class="pill-btn m3-ripple" data-action="copy-mac" data-mac="${_esc(c.mac)}">${_m3Icon("content_copy", "m3-ico-sm")}<span>Salin MAC</span></button>
+        <div class="m3-seg-item ${isBlocked ? "blocked" : ""} ${isExpanded ? "is-expanded" : ""}">
+          <div class="row-top">
+            <div class="row-left" data-action="expand-client" data-mac="${_esc(c.mac)}">
+              ${_shapeIconBadgeHtml(shapeKey, _uiIconSvg(iconName), toneClass)}
+              <div class="row-meta">
+                <div class="row-title">
+                  <span>${_esc(c.name || c.mac)}</span>
+                  ${c.vlan && c.vlan !== "-" ? `<span class="badge">${_esc(c.vlan)}</span>` : ""}
                 </div>
-              ` : ""}
+                <div class="row-sub">
+                  <span>${_esc(c.ip || "-")}</span>
+                  ${c.ssid ? `<span>• ${_esc(c.ssid)}${c.rssi ? ` (${_esc(c.rssi)} dBm)` : ""}</span>` : ""}
+                </div>
+                ${bwPct > 0 ? `<div class="bw-mini"><div class="bw-mini-fill" style="width:${bwPct}%"></div></div>` : ""}
+              </div>
+            </div>
+            <div class="row-actions">
+              <div class="rate-stack">
+                <div class="rate-line">${_uiIconSvg("down")}<span>${_esc(_fmtRate(c.down_kbps))}</span></div>
+                <div class="rate-line">${_uiIconSvg("up")}<span>${_esc(_fmtRate(c.up_kbps))}</span></div>
+              </div>
+              <button
+                class="mini-btn ${isBlocked ? "ok" : "danger"}"
+                data-action="${isBlocked ? "unblock-client" : "block-client"}"
+                data-mac="${_esc(c.mac)}"
+                data-name="${_esc(c.name || "")}"
+              >${isBlocked ? "Buka" : "Blokir"}</button>
             </div>
           </div>
-          <div class="client-right">
-            <div class="rate-badge">
-              <div class="rate-line">${_m3Icon("arrow_down", "m3-ico-sm")}<span>${_esc(_fmtRate(c.down_kbps))}</span></div>
-              <div class="rate-line">${_m3Icon("arrow_up", "m3-ico-sm")}<span>${_esc(_fmtRate(c.up_kbps))}</span></div>
+          ${isExpanded ? `
+            <div class="row-detail">
+              <div>MAC: <strong>${_esc(c.mac)}</strong>${c.connection ? ` • Koneksi: ${_esc(c.connection)}` : " • ARP Aktif"}${c.ssid ? ` • SSID: ${_esc(c.ssid)}` : ""}</div>
+              <div class="row-detail-actions">
+                <button class="mini-btn tonal" data-action="copy-mac" data-mac="${_esc(c.mac)}">${_uiIconSvg("copy")} Salin MAC</button>
+                ${c.ip && c.ip !== "Offline" ? `<button class="mini-btn" data-action="copy-text" data-value="${_esc(c.ip)}" data-label="IP Client">${_uiIconSvg("copy")} Salin IP</button>` : ""}
+              </div>
             </div>
-            <button
-              class="act-btn m3-ripple ${isBlocked ? "unblock" : ""}"
-              data-action="${isBlocked ? "unblock-client" : "block-client"}"
-              data-mac="${_esc(c.mac)}"
-              data-name="${_esc(c.name || "")}"
-            >${isBlocked ? "Buka" : "Blokir"}</button>
-          </div>
+          ` : ""}
         </div>
       `;
     }).join("");
@@ -3341,26 +3158,358 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     if (listEl) listEl.scrollTop = prevScroll;
   }
 
+  _segSwitchRow(st, label, iconKind, badgeText = "", subText = "") {
+    const on = this._isSwitchOn(st);
+    const shapeKey = iconKind === "wifi" ? "clover4_40" : (iconKind === "shield" ? "cookie12_40" : "squircle_40");
+    const toneClass = on ? "primary" : "neutral";
+    const ico = iconKind === "wifi" && !on ? "wifi_off" : _ctrlIconName(iconKind);
+    return `
+      <div class="m3-seg-item kv-seg">
+        <div class="kv-seg-left">
+          ${_shapeIconBadgeHtml(shapeKey, _uiIconSvg(ico), toneClass)}
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong>${_esc(label)}</strong>
+              ${badgeText ? `<span class="badge">${_esc(badgeText)}</span>` : ""}
+            </div>
+            <div class="kv-sub">${_esc(subText || (on ? "Aktif" : "Nonaktif"))}</div>
+          </div>
+        </div>
+        ${_m3SwitchHtml(on, `data-action="toggle-switch" data-entity="${_esc(st.entity_id)}" aria-label="${_esc(label)}"`)}
+      </div>
+    `;
+  }
+
+  _renderFullControls(data) {
+    const el = this.shadowRoot.getElementById("sec-controls-full");
+    if (this._config.show_controls === false) {
+      this._setSectionHtml("sec-controls-full", "fullControls", "hidden", () =>
+        `<div class="empty-msg">Kontrol router disembunyikan di konfigurasi card.</div>`
+      );
+      return;
+    }
+
+    const sel = data.primaryWanSelect;
+    const wanOptions = (sel && sel.attributes && sel.attributes.options) || [];
+    const dlNum = data.wifiDownloadLimit;
+    const ulNum = data.wifiUploadLimit;
+
+    const coreList = [
+      data.flowControl && [data.flowControl, "Flow Control", "flow", "Kendali antrian & QoS paket"],
+      data.p2pControl && [data.p2pControl, "Limit P2P", "p2p", "Batasi bandwidth torrent / P2P"],
+      data.forcedFailover && [data.forcedFailover, "Forced WAN Failover", "failover", "Paksa alihkan trafik ke backup WAN"],
+      data.allLeds && [data.allLeds, "Semua LED Perangkat", "led", "Matikan/nyalakan LED fisik di malam hari"],
+    ].filter(Boolean);
+
+    const fwList = (data.firewallRules || []).map((s) => [
+      s,
+      _cleanLabel(s, s.entity_id.split(".")[1]),
+      "shield",
+      `${(s.attributes && s.attributes.src) || "LAN"} → ${(s.attributes && s.attributes.dest) || "WAN"}`,
+    ]);
+    const advList = [
+      ...data.features.map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "shield"]),
+      ...data.vpns.map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "shield"]),
+      ...data.deviceLeds.map((s) => [s, _cleanLabel(s, s.entity_id.split(".")[1]), "led"]),
+    ];
+
+    const fp = [
+      sel ? `${sel.state}:${wanOptions.join(",")}` : "",
+      dlNum ? dlNum.state : "",
+      ulNum ? ulNum.state : "",
+      ...coreList.map(([s]) => `${s.entity_id}:${this._isSwitchOn(s)}`),
+      ...data.ssids.map((s) => `${s.entity_id}:${this._isSwitchOn(s)}`),
+      ...fwList.map(([s]) => `${s.entity_id}:${this._isSwitchOn(s)}`),
+      ...advList.map(([s]) => `${s.entity_id}:${this._isSwitchOn(s)}`),
+    ].join("|");
+
+    this._setSectionHtml("sec-controls-full", "fullControls", fp, () => {
+      const presetRow = (entity, label) => {
+        if (!entity) return "";
+        const cur = _num(entity.state, 0);
+        const presets = [[0, "Unlimited"], [5000, "5M"], [10000, "10M"], [25000, "25M"], [50000, "50M"]];
+        return `
+          <div class="m3-seg-item limit-seg">
+            <div class="limit-seg-head">
+              <span>${_esc(label)}</span>
+              <span class="badge primary">${cur === 0 ? "Unlimited" : `${cur} kbps`}</span>
+            </div>
+            <div class="filter-pills">
+              ${presets.map(([val, lbl]) => `
+                <button class="filter-pill ${cur === val ? "active" : ""}" data-action="set-number" data-entity="${_esc(entity.entity_id)}" data-value="${val}">
+                  ${cur === val ? _uiIconSvg("check") : ""}<span>${lbl}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      };
+
+      const wanGroup = wanOptions.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Multi-WAN &amp; Failover</span><span class="section-meta">${_esc(String(sel.state || "wan").toUpperCase())}</span></div>
+          <div class="action-box">
+            <div class="filter-pills">
+              ${wanOptions.map((opt) => `
+                <button class="filter-pill ${sel.state === opt ? "active" : ""}" data-action="select-wan" data-entity="${_esc(sel.entity_id)}" data-option="${_esc(opt)}">
+                  ${sel.state === opt ? _uiIconSvg("check") : ""}<span>Primary: ${_esc(String(opt).toUpperCase())}</span>
+                </button>`).join("")}
+            </div>
+          </div>
+        </div>
+      ` : "";
+
+      const ssidGroup = data.ssids.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Jaringan WiFi</span><span class="section-meta">${data.ssids.length} SSID</span></div>
+          <div class="m3-seg-list">
+            ${data.ssids.map((s) => {
+              const a = s.attributes || {};
+              const lbl = _cleanLabel(s, `SSID ${a.wlan_id || ""}`, true);
+              const on = this._isSwitchOn(s);
+              return this._segSwitchRow(s, lbl, "wifi", a.vlan ? `VLAN ${a.vlan}` : "", on ? "Menyala" : "Dimatikan");
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const coreAndLimitRows = [
+        ...coreList.map(([s, lbl, ico, sub]) => this._segSwitchRow(s, lbl, ico, "", sub)),
+        presetRow(dlNum, "Limit Download WiFi"),
+        presetRow(ulNum, "Limit Upload WiFi"),
+      ].filter(Boolean);
+
+      const coreGroup = coreAndLimitRows.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Kontrol Traffic &amp; LED</span></div>
+          <div class="m3-seg-list">${coreAndLimitRows.join("")}</div>
+        </div>
+      ` : "";
+
+      const fwGroup = fwList.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Firewall &amp; Keamanan</span><span class="section-meta">${fwList.length} Rule</span></div>
+          <div class="m3-seg-list">
+            ${fwList.map(([s, lbl, ico, sub]) => this._segSwitchRow(s, lbl, ico, "ACL", sub)).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const advGroup = advList.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Fitur Router &amp; VPN</span><span class="section-meta">${advList.length} Fitur</span></div>
+          <div class="m3-seg-list">
+            ${advList.map(([s, lbl, ico]) => this._segSwitchRow(s, lbl, ico)).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      return `${wanGroup}${ssidGroup}${coreGroup}${fwGroup}${advGroup}` || `<div class="empty-msg">Tidak ada entitas kontrol yang tersedia.</div>`;
+    });
+    if (el && el.classList.contains("hidden")) el.classList.remove("hidden");
+  }
+
+  _renderNetwork(data) {
+    const gwAttr = (data.gateway && data.gateway.attributes) || {};
+    const wanAttr = (data.activeWan && data.activeWan.attributes) || {};
+    const clientAttrs = (data.clients && data.clients.attributes) || {};
+    const byVlan = clientAttrs.by_vlan || {};
+    const vlansList = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
+    const pfRules = (data.portForwards && data.portForwards.attributes && data.portForwards.attributes.rules) || [];
+    const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
+    const cpuMissing = !data.cpu || _num(data.cpu.state) === null;
+    const memMissing = !data.memory || _num(data.memory.state) === null;
+    const refId = data.refreshButton ? data.refreshButton.entity_id : "";
+    const rebId = data.rebootButton ? data.rebootButton.entity_id : "";
+
+    const fp = JSON.stringify([
+      data.gateway && data.gateway.state,
+      gwAttr.firmware,
+      gwAttr.serial_number,
+      gwAttr.mac,
+      data.activeWan && data.activeWan.state,
+      wanAttr.public_ip,
+      wanAttr.gateway,
+      wanAttr.dns,
+      wanAttr.protocol,
+      byVlan,
+      vlansList,
+      pfRules,
+      topoDevs,
+      data.pppoe.map((p) => `${p.entity_id}:${p.state}`),
+      cpuMissing,
+      memMissing,
+      refId,
+      rebId,
+      this._spinning,
+      Boolean(data._isPreview),
+    ]);
+
+    this._setSectionHtml("sec-network", "network", fp, () => {
+      const totalClients = Math.max(1, Object.values(byVlan).reduce((a, b) => a + Number(b || 0), 0));
+      const vlanTones = { main: "primary", iot: "tertiary", cctv: "secondary", guest: "warn" };
+      const fullFw = gwAttr.firmware || "-";
+      const shortFw = String(fullFw).split(";")[0].trim();
+
+      const gwRows = [
+        ["Model / Mode", `${(data.gateway && data.gateway.state) || "EG105G-V3"} (${gwAttr.forward_mode || "ROUTER"})`],
+        ["Versi Firmware", shortFw],
+        ["Active WAN", `${(data.activeWan && data.activeWan.state) || "-"} (${wanAttr.protocol || "-"})`],
+        ["IP Publik / Gateway", `${wanAttr.public_ip || "-"} / ${wanAttr.gateway || "-"}`],
+        ["DNS", _fmtDns(wanAttr.dns)],
+      ];
+      if (gwAttr.mac) gwRows.push(["MAC Gateway", gwAttr.mac]);
+      for (const p of data.pppoe) {
+        gwRows.push([_cleanLabel(p, p.entity_id.split(".")[1]), `${p.state} (drops: ${(p.attributes && p.attributes.drop_count) ?? 0})`]);
+      }
+
+      const vlanBarsHtml = Object.keys(byVlan).length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Distribusi Client per VLAN</span><span class="section-meta">${Object.keys(byVlan).length} VLAN</span></div>
+          <div class="m3-seg-list">
+            ${Object.entries(byVlan).map(([name, cnt]) => {
+              const pct = Math.round((Number(cnt || 0) / totalClients) * 100);
+              const tone = vlanTones[_vlanMeta(name).tone] || "primary";
+              return `
+                <div class="m3-seg-item">
+                  <div class="bar-head">
+                    <span>${_esc(name)}</span>
+                    <span>${Number(cnt || 0)} client • <strong>${pct}%</strong></span>
+                  </div>
+                  ${_m3ProgressBarHtml(pct, tone, true)}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const vlanSegHtml = vlansList.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Segmen VLAN &amp; Isolasi</span><span class="section-meta">${vlansList.length} Segmen</span></div>
+          <div class="m3-seg-list">
+            ${vlansList.map((v) => {
+              const meta = _vlanMeta(v.name);
+              const toneCls = meta.tone === "iot" ? "tertiary" : meta.tone === "cctv" ? "secondary" : "primary";
+              return `
+                <div class="m3-seg-item kv-seg">
+                  <div class="kv-seg-left">
+                    ${_shapeIconBadgeHtml(meta.shape, _uiIconSvg(meta.icon), toneCls)}
+                    <div>
+                      <strong>${_esc(v.name)}</strong> (VLAN ${_esc(v.vlan_id || "-")})
+                      <div class="kv-sub">${_esc(v.cidr || v.gateway || "-")} • ${Number(v.count || 0)} client</div>
+                    </div>
+                  </div>
+                  <span class="badge ${v.isolated ? "warn" : "ok"}">${v.isolated ? "Terisolasi" : "Terbuka"}</span>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const topoHtml = topoDevs.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Perangkat Reyee Hilir</span><span class="section-meta">${topoDevs.length} Perangkat</span></div>
+          <div class="m3-seg-list">
+            ${topoDevs.map((d) => `
+              <div class="m3-seg-item kv-seg">
+                <div class="kv-seg-left">
+                  ${_shapeIconBadgeHtml("squircle_40", _uiIconSvg("hub"), d.online ? "primary" : "bad")}
+                  <div>
+                    <strong>${_esc(d.name || d.model)}</strong>
+                    <div class="kv-sub">${_esc(d.model || "Reyee")} • ${_esc(d.ip || "-")}</div>
+                  </div>
+                </div>
+                <span class="badge ${d.online ? "ok" : "bad"}">${d.online ? "Online" : "Offline"}</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const pfHtml = pfRules.length > 0 ? `
+        <div class="group-section">
+          <div class="section-title"><span>Port Forwarding</span><span class="section-meta">${pfRules.length} Rule</span></div>
+          <div class="m3-seg-list">
+            ${pfRules.map((r) => `
+              <div class="m3-seg-item kv-seg">
+                <div class="kv-seg-left">
+                  ${_shapeIconBadgeHtml("squircle_40", _uiIconSvg("alt_route"), "primary")}
+                  <div>
+                    <strong>${_esc(r.name)}</strong> (${_esc(r.protocol || "TCP")})
+                    <div class="kv-sub">WAN:${_esc(r.wan_port)} → ${_esc(r.lan_ip)}:${_esc(r.lan_port)}</div>
+                  </div>
+                </div>
+                <span class="badge ok">Aktif</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const snmpHintHtml = cpuMissing && memMissing ? `
+        <div class="group-section">
+          <div class="hint-pill">${_uiIconSvg("info")}<span>CPU/RAM/Uptime belum tersedia via eWeb pada firmware ini. Aktifkan <strong>SNMPv2c fallback</strong> opsional di Configure bila diperlukan.</span></div>
+        </div>
+      ` : "";
+
+      return `
+        <div class="group-section">
+          <div class="section-title"><span>Informasi WAN &amp; Gateway</span></div>
+          <div class="m3-seg-list">
+            ${gwRows.map(([k, v]) => `
+              <div class="m3-seg-item kv-seg">
+                <span style="color:var(--md-sys-color-on-surface-variant)">${_esc(k)}</span>
+                <strong>${_esc(v)}</strong>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+        ${vlanBarsHtml}
+        ${vlanSegHtml}
+        ${topoHtml}
+        ${pfHtml}
+        ${snmpHintHtml}
+        <div class="group-section">
+          <div class="section-title"><span>Kontrol Daya &amp; Diagnostik</span></div>
+          <div class="action-box">
+            <div class="action-groups">
+              <div class="pill-group">
+                <button class="pill-btn ${this._spinning ? "spinning" : ""}" data-action="press" data-entity="${_esc(refId)}">
+                  <span class="spin-ico">${_uiIconSvg("refresh")}</span> Segarkan Data
+                </button>
+                <button class="pill-btn tonal-alt" data-action="deep-probe">${_uiIconSvg("probe")} Deep API Probe</button>
+              </div>
+              ${rebId || data._isPreview ? `
+                <div class="pill-group">
+                  <button class="pill-btn danger-tonal" data-action="reboot" data-entity="${_esc(rebId)}">
+                    ${_uiIconSvg("restart")} Reboot Router
+                  </button>
+                </div>
+              ` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
   _callService(domain, service, serviceData) {
     if (!this._hass || typeof this._hass.callService !== "function") return;
     this._hass.callService(domain, service, serviceData);
   }
 
-  _entryId() {
-    const gw = this._discovered && this._discovered.gateway;
-    return (gw && gw.attributes && gw.attributes.entry_id) || undefined;
-  }
-
   _handleClick(ev) {
-    const target = ev.target.closest ? ev.target.closest("[data-action]") : null;
+    const target = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
     if (!target) return;
 
     const action = target.dataset.action;
 
     if (action === "switch-tab" && target.dataset.tab) {
       this._activeTab = target.dataset.tab;
-      this._renderTabBar(this._discovered || PREVIEW_STATES);
-      this._syncTabVisibility(true);
+      this._renderTabBar();
+      this._applyLayoutVisibility(true);
       return;
     }
 
@@ -3368,9 +3517,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       this._filter = target.dataset.filter || "all";
       this._vlanFilter = "all";
       this._activeTab = "clients";
-      this._renderTabBar(this._discovered || PREVIEW_STATES);
+      this._renderTabBar();
       this._renderClientsSection(this._discovered || PREVIEW_STATES);
-      this._syncTabVisibility(true);
+      this._applyLayoutVisibility(true);
       return;
     }
 
@@ -3378,9 +3527,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       this._filter = "all";
       this._vlanFilter = target.dataset.vlan;
       this._activeTab = "clients";
-      this._renderTabBar(this._discovered || PREVIEW_STATES);
+      this._renderTabBar();
       this._renderClientsSection(this._discovered || PREVIEW_STATES);
-      this._syncTabVisibility(true);
+      this._applyLayoutVisibility(true);
       return;
     }
 
@@ -3434,8 +3583,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return;
     }
 
-    if (action === "press" && target.dataset.entity) {
-      const entityId = target.dataset.entity;
+    if (action === "press" || action === "refresh") {
+      const entityId = target.dataset.entity || "";
       this._runOrConfirm({
         title: "Perbarui Data Router?",
         desc: "Mengambil status port, client, VLAN, dan traffic terbaru langsung dari router.",
@@ -3443,12 +3592,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         danger: false,
         exec: () => {
           this._spinning = true;
-          this._renderHeader(this._discovered || PREVIEW_STATES);
-          this._callService("button", "press", { entity_id: entityId });
+          this._renderNetwork(this._discovered || PREVIEW_STATES);
+          if (entityId) {
+            this._callService("button", "press", { entity_id: entityId });
+          }
           this._showToast("Memperbarui data router...");
           setTimeout(() => {
             this._spinning = false;
-            if (this._discovered) this._renderHeader(this._discovered);
+            if (this._discovered) this._renderNetwork(this._discovered);
           }, 900);
         },
       });
@@ -3465,6 +3616,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         exec: () => {
           if (entityId) {
             this._callService("button", "press", { entity_id: entityId });
+          } else {
+            const eid = this._entryId();
+            this._callService(DOMAIN, "reboot", eid && eid !== "preview" ? { entry_id: eid } : {});
           }
           this._showToast("Perintah reboot dikirim ke EG105G-V3");
         },
@@ -3535,7 +3689,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           const fresh = this._hass && this._hass.states && this._hass.states[entityId];
           const offNow = this._isSwitchOn(fresh);
           this._optimistic.set(entityId, { target: offNow ? "off" : "on", ts: Date.now() });
-          this._renderQuickControls(this._discovered || PREVIEW_STATES);
+          this._renderResources(this._discovered || PREVIEW_STATES);
           this._renderFullControls(this._discovered || PREVIEW_STATES);
           this._callService("switch", "toggle", { entity_id: entityId });
           this._showToast(`${label} ${offNow ? "dimatikan" : "dinyalakan"}...`);
@@ -3653,13 +3807,13 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 }
 
 const _EDITOR_CHECKS = [
-  ["animations", "Animasi Pegas & Ink Ripple"],
+  ["animations", "Animasi Spring M3"],
   ["require_confirm", "Konfirmasi Semua Tombol"],
-  ["show_traffic", "Traffic WAN Hero & Wavy Flow"],
+  ["show_resources", "Gauge CPU, RAM & Client"],
+  ["show_traffic", "Traffic WAN Live"],
   ["show_ports", "Visual 5 Port RJ45"],
-  ["show_resources", "CPU, RAM & Uptime"],
-  ["show_controls", "Quick Controls"],
-  ["show_clients", "Daftar Client & Blokir"],
+  ["show_clients", "Segmen VLAN & Daftar Client"],
+  ["show_controls", "Tab Kontrol & WiFi SSID"],
   ["compact", "Mode Ringkas (Compact)"],
 ];
 
@@ -3669,21 +3823,20 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = { ...DEFAULT_CONFIG };
     this._hass = null;
-    this._shellBuilt = false;
-    this._devFp = "";
+    this._built = false;
+    this._devicesFp = null;
   }
 
   setConfig(config) {
-    this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
+    this._config = _normalizeThemeConfig(config);
     this._ensureShell();
-    this._syncDeviceOptions();
-    this._syncValues();
+    this._sync();
   }
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._shellBuilt) return;
-    this._syncDeviceOptions();
+    this._ensureShell();
+    this._sync();
   }
 
   _emit(updated) {
@@ -3701,7 +3854,11 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       for (const dev of Object.values(this._hass.devices)) {
         const ids = dev.identifiers || [];
         if (ids.some((pair) => Array.isArray(pair) && pair[0] === DOMAIN) && !dev.via_device_id) {
-          list.push({ id: dev.id, name: dev.name || dev.model || dev.id });
+          const cleanModel = _cleanDeviceLabel(dev.model || "", "Ruijie Reyee EG105G").replace(/\s*\([^)]+\)\s*$/, "") || "Ruijie Reyee EG105G";
+          list.push({
+            id: dev.id,
+            name: _cleanDeviceLabel(dev.name || dev.model || dev.id, cleanModel),
+          });
         }
       }
     }
@@ -3709,140 +3866,165 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
   }
 
   _ensureShell() {
-    if (this._shellBuilt) return;
+    if (this._built) return;
+    this._built = true;
+
     this.shadowRoot.innerHTML = `
       <style>
+        :host {
+          display: block;
+          --md-ed-primary: var(--primary-color, #0b57d0);
+          --md-ed-primary-filled: var(--md-ed-primary);
+          --md-ed-surface: var(--ha-card-background, var(--card-background-color, #ffffff));
+          --md-ed-text: var(--primary-text-color, #1d1b20);
+          --md-ed-muted: var(--secondary-text-color, #49454f);
+          --md-ed-container: color-mix(in srgb, var(--md-ed-surface) 92%, var(--md-ed-text) 8%);
+          --md-ed-container-high: color-mix(in srgb, var(--md-ed-surface) 86%, var(--md-ed-text) 14%);
+          --md-ed-outline: color-mix(in srgb, var(--md-ed-text) 38%, transparent);
+        }
         .ed {
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, sans-serif);
-          padding: 8px 0;
-          color: var(--md-sys-color-on-surface, var(--primary-text-color, inherit));
+          display: flex; flex-direction: column; gap: 12px; padding: 4px 0;
+          font-family: "Roboto Flex", "Google Sans", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
+          color: var(--md-ed-text);
         }
-        .ed-card {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-          padding: 16px;
-          border-radius: 24px;
-          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
-          background: var(--md-sys-color-surface-container-low, var(--ha-card-background, var(--secondary-background-color, rgba(128, 128, 128, 0.08))));
-        }
-        .row { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-        .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-        label {
-          font-size: 11.5px;
-          font-weight: 700;
-          letter-spacing: 0.02em;
-          color: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #9aa396));
-        }
-        input[type="text"], input[type="number"], select {
-          width: 100%;
+        .ed-field {
+          background: var(--md-ed-container);
+          border-radius: 14px 14px 4px 4px;
+          padding: 8px 12px 6px 12px;
+          border-bottom: 1.5px solid var(--md-ed-outline);
+          transition: border-color 150ms ease, background-color 150ms ease;
           min-width: 0;
-          box-sizing: border-box;
-          padding: 11px 14px;
-          border-radius: 16px;
-          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
-          background: var(--md-sys-color-surface-container-highest, var(--secondary-background-color, var(--card-background-color, rgba(128, 128, 128, 0.14))));
-          color: var(--md-sys-color-on-surface, var(--primary-text-color, inherit));
-          font-family: inherit;
-          font-size: 13px;
-          font-weight: 600;
-          outline: 2px solid transparent;
-          transition: outline-color 0.16s ease;
         }
-        input[type="text"]:focus, input[type="number"]:focus, select:focus {
-          outline-color: var(--md-sys-color-primary, var(--primary-color, #b4d0a7));
+        .ed-field:focus-within {
+          background: var(--md-ed-container-high);
+          border-bottom: 2px solid var(--md-ed-primary);
+        }
+        .ed-field label {
+          display: block; font-size: 11px; font-weight: 700; color: var(--md-ed-muted);
+          margin-bottom: 3px; letter-spacing: 0.01em;
+        }
+        .ed-field label.ed-lbl-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .ed-swatch-dot {
+          width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; display: inline-block;
+          background: var(--md-ed-primary);
+          border: 1px solid color-mix(in srgb, var(--md-ed-text) 25%, transparent);
+        }
+        .ed-field:focus-within label { color: var(--md-ed-primary); }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        input[type="text"], input[type="number"], select {
+          width: 100%; min-width: 0; box-sizing: border-box; border: none; background: transparent;
+          color: var(--md-ed-text); font-size: 13px; font-weight: 600; font-family: inherit;
+          outline: none; padding: 2px 0;
+        }
+        .ed-sec-lbl {
+          font-size: 12px; font-weight: 800; color: var(--md-ed-text); margin-top: 2px;
         }
         .checks { display: flex; flex-direction: column; gap: 3px; }
         .chk {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          padding: 11px 14px;
-          border-radius: 6px;
-          background: var(--md-sys-color-surface-container, var(--secondary-background-color, rgba(128, 128, 128, 0.1)));
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--md-sys-color-on-surface, var(--primary-text-color, inherit));
-          cursor: pointer;
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          font-size: 12.5px; font-weight: 600; cursor: pointer;
+          padding: 10px 14px; border-radius: 6px;
+          background: var(--md-ed-container); color: var(--md-ed-text);
         }
-        .chk:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
-        .chk:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
-        .chk input[type="checkbox"] {
-          accent-color: var(--md-sys-color-primary, var(--primary-color, #b4d0a7));
-          width: 18px;
-          height: 18px;
-          cursor: pointer;
+        .chk:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+        .chk:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+        .chk input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        .ed-sw-track {
+          position: relative; width: 46px; height: 28px; border-radius: 9999px; flex-shrink: 0;
+          background: var(--md-ed-container-high); border: 2px solid var(--md-ed-outline);
+          box-sizing: border-box; display: inline-flex; align-items: center;
+          transition: background-color 180ms ease, border-color 180ms ease;
+        }
+        .ed-sw-thumb {
+          width: 14px; height: 14px; border-radius: 50%; background: var(--md-ed-outline);
+          color: #ffffff; display: inline-flex; align-items: center; justify-content: center;
+          transform: translateX(5px);
+          transition: transform 320ms cubic-bezier(0.42, 1.67, 0.21, 0.90), width 250ms ease, height 250ms ease;
+        }
+        .chk.is-checked .ed-sw-track { background: var(--md-ed-primary-filled); border-color: var(--md-ed-primary-filled); }
+        .chk.is-checked .ed-sw-thumb {
+          width: 20px; height: 20px; background: #ffffff;
+          color: var(--md-ed-primary);
+          transform: translateX(20px);
         }
       </style>
       <div class="ed">
-        <div class="ed-card">
-          <div class="row">
-            <label for="ed-title">Judul Card (Opsional)</label>
-            <input id="ed-title" type="text" placeholder="Otomatis dari model router" />
-          </div>
-          <div class="row">
-            <label for="ed-dev">Perangkat Router</label>
-            <select id="ed-dev">
-              <option value="">Otomatis (EG105G Pertama)</option>
+        <div class="ed-field">
+          <label for="ed-title">Judul Card (Opsional)</label>
+          <input id="ed-title" type="text" placeholder="Otomatis dari model router" />
+        </div>
+        <div class="ed-field">
+          <label for="ed-dev">Perangkat Router Ruijie</label>
+          <select id="ed-dev">
+            <option value="">Otomatis (EG105G Pertama)</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-layout">Mode Tampilan</label>
+            <select id="ed-layout">
+              <option value="tabbed">Tabbed</option>
+              <option value="stacked">Stacked</option>
             </select>
           </div>
-          <div class="grid-2">
-            <div class="row">
-              <label for="ed-layout">Mode Tampilan</label>
-              <select id="ed-layout">
-                <option value="tabbed">Tabbed (4 Tab Rapi)</option>
-                <option value="stacked">Stacked (Semua Terbuka)</option>
-              </select>
-            </div>
-            <div class="row">
-              <label for="ed-tab">Tab Awal</label>
-              <select id="ed-tab">
-                <option value="overview">Overview</option>
-                <option value="clients">Clients</option>
-                <option value="controls">Kontrol</option>
-                <option value="network">Jaringan</option>
-              </select>
-            </div>
-          </div>
-          <div class="row">
-            <label for="ed-scheme">Skema Warna M3</label>
-            <select id="ed-scheme">
-              <option value="auto">Auto (Material You / Tema HA)</option>
-              <option value="olive_sage">Material Sage (Dark)</option>
-              <option value="tonal_ocean">Tonal Ocean (Dark)</option>
-              <option value="expressive_indigo">Expressive Indigo (Dark)</option>
-              <option value="emerald_sage">Emerald Sage (Dark)</option>
-              <option value="vibrant_violet">Vibrant Violet (Dark)</option>
-              <option value="material_light">Material Light (Cerahan Siang)</option>
+          <div class="ed-field">
+            <label for="ed-tab">Tab Awal</label>
+            <select id="ed-tab">
+              <option value="overview">Ringkasan</option>
+              <option value="clients">Client</option>
+              <option value="controls">Kontrol</option>
+              <option value="network">Jaringan</option>
             </select>
-          </div>
-          <div class="grid-2">
-            <div class="row">
-              <label for="ed-motion">Gaya Animasi M3</label>
-              <select id="ed-motion">
-                <option value="expressive">Expressive (Spring)</option>
-                <option value="standard">Standard (Halus)</option>
-              </select>
-            </div>
-            <div class="row">
-              <label for="ed-max">Maks. Client</label>
-              <input id="ed-max" type="number" min="1" max="80" />
-            </div>
           </div>
         </div>
-        <div class="ed-card">
-          <div class="checks">
-            ${_EDITOR_CHECKS.map(([k, lbl]) => `
-              <label class="chk">
-                <span>${lbl}</span>
-                <input id="ed-chk-${k}" type="checkbox" data-key="${k}" />
-              </label>
-            `).join("")}
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-color-theme" class="ed-lbl-row">
+              <span>Tema Warna</span>
+              <span class="ed-swatch-dot" id="ed-swatch-dot"></span>
+            </label>
+            <select id="ed-color-theme">
+              ${Object.entries(COLOR_THEMES).map(([k, v]) => `<option value="${_esc(k)}">${_esc(v.label)}</option>`).join("")}
+            </select>
           </div>
+          <div class="ed-field">
+            <label for="ed-theme-mode">Mode Tema</label>
+            <select id="ed-theme-mode">
+              <option value="auto">Otomatis</option>
+              <option value="dark">Gelap</option>
+              <option value="light">Terang</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-net-style">Gaya Jaringan</label>
+            <select id="ed-net-style">
+              ${Object.entries(NETWORK_STYLES).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="ed-field">
+            <label for="ed-net-speed">Animasi Trafik</label>
+            <select id="ed-net-speed">
+              ${Object.entries(NETWORK_SPEED_MODES).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="ed-field">
+          <label for="ed-max">Maksimal Client Ditampilkan</label>
+          <input id="ed-max" type="number" min="1" max="80" />
+        </div>
+        <div class="ed-sec-lbl">Opsi Tampilan &amp; Animasi M3</div>
+        <div class="checks">
+          ${_EDITOR_CHECKS.map(([k, lbl]) => `
+            <label class="chk" id="chk-row-${k}">
+              <span>${lbl}</span>
+              <input id="chk-inp-${k}" type="checkbox" data-key="${k}" />
+              <span class="ed-sw-track">
+                <span class="ed-sw-thumb" id="chk-thumb-${k}"></span>
+              </span>
+            </label>
+          `).join("")}
         </div>
       </div>
     `;
@@ -3877,11 +4059,21 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     root.getElementById("ed-tab").addEventListener("change", (e) => {
       this._emit({ ...this._config, default_tab: e.target ? e.target.value : "overview" });
     });
-    root.getElementById("ed-scheme").addEventListener("change", (e) => {
-      this._emit({ ...this._config, color_scheme: e.target ? e.target.value : "auto" });
+    root.getElementById("ed-color-theme").addEventListener("change", (e) => {
+      this._emit({ ...this._config, color_theme: e.target ? e.target.value : "auto" });
+      this._sync();
     });
-    root.getElementById("ed-motion").addEventListener("change", (e) => {
-      this._emit({ ...this._config, motion_scheme: e.target ? e.target.value : "expressive" });
+    root.getElementById("ed-theme-mode").addEventListener("change", (e) => {
+      this._emit({ ...this._config, theme_mode: e.target ? e.target.value : "auto" });
+      this._sync();
+    });
+    root.getElementById("ed-net-style").addEventListener("change", (e) => {
+      this._emit({ ...this._config, network_style: e.target ? e.target.value : "fiber" });
+      this._sync();
+    });
+    root.getElementById("ed-net-speed").addEventListener("change", (e) => {
+      this._emit({ ...this._config, network_speed_mode: e.target ? e.target.value : "realtime" });
+      this._sync();
     });
 
     const maxEl = root.getElementById("ed-max");
@@ -3899,60 +4091,97 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       this._emit({ ...this._config, max_clients: Math.max(1, Number.isFinite(n) && raw !== "" ? n : 12) });
     });
 
-    for (const [k] of _EDITOR_CHECKS) {
-      const chkEl = root.getElementById(`ed-chk-${k}`);
-      if (chkEl) {
-        chkEl.addEventListener("change", (e) => {
-          this._emit({ ...this._config, [k]: Boolean(e.target ? e.target.checked : chkEl.checked) });
-        });
-      }
-    }
-
-    this._shellBuilt = true;
+    root.querySelectorAll("input[type='checkbox']").forEach((el) => {
+      el.addEventListener("change", (e) => {
+        const key = e.target.dataset.key;
+        this._emit({ ...this._config, [key]: Boolean(e.target.checked) });
+        this._sync();
+      });
+    });
   }
 
-  _syncDeviceOptions() {
-    if (!this._shellBuilt) return;
-    const devs = this._devices();
-    const fp = JSON.stringify(devs);
-    if (fp === this._devFp) return;
-    const devEl = this.shadowRoot.getElementById("ed-dev");
-    if (!devEl) return;
-    const active = this.shadowRoot.activeElement || null;
-    if (active && active === devEl) return;
-    this._devFp = fp;
-    devEl.innerHTML = `
-      <option value="">Otomatis (EG105G Pertama)</option>
-      ${devs.map((d) => `<option value="${_esc(d.id)}">${_esc(d.name)}</option>`).join("")}
-    `;
-    devEl.value = this._config.device_id || "";
-  }
-
-  _syncValues() {
-    if (!this._shellBuilt) return;
-    const c = this._config;
+  _sync() {
     const root = this.shadowRoot;
+    if (!root || !this._built) return;
+    const c = this._config || DEFAULT_CONFIG;
     const active = root.activeElement || null;
 
-    const assignIfIdle = (id, val) => {
-      const el = root.getElementById(id);
-      if (el && el !== active && el.value !== val) {
-        el.value = val;
+    const titleEl = root.getElementById("ed-title");
+    if (titleEl && active !== titleEl) {
+      const nextTitle = c.title || "";
+      if (titleEl.value !== nextTitle) titleEl.value = nextTitle;
+    }
+
+    const devEl = root.getElementById("ed-dev");
+    if (devEl) {
+      const devs = this._devices();
+      const devsFp = JSON.stringify(devs);
+      if (devsFp !== this._devicesFp && active !== devEl) {
+        this._devicesFp = devsFp;
+        devEl.innerHTML = `<option value="">Otomatis (EG105G Pertama)</option>${
+          devs.map((d) => `<option value="${_esc(d.id)}" ${c.device_id === d.id ? "selected" : ""}>${_esc(d.name)}</option>`).join("")
+        }`;
       }
-    };
+      const nextDev = c.device_id || "";
+      if (active !== devEl && devEl.value !== nextDev) devEl.value = nextDev;
+    }
 
-    assignIfIdle("ed-title", c.title || "");
-    assignIfIdle("ed-dev", c.device_id || "");
-    assignIfIdle("ed-layout", c.layout === "stacked" ? "stacked" : "tabbed");
-    assignIfIdle("ed-tab", c.default_tab || "overview");
-    assignIfIdle("ed-scheme", c.color_scheme || "auto");
-    assignIfIdle("ed-motion", c.motion_scheme === "standard" ? "standard" : "expressive");
-    assignIfIdle("ed-max", String(Number(c.max_clients || 12)));
+    const layoutEl = root.getElementById("ed-layout");
+    if (layoutEl && active !== layoutEl) {
+      const nextLayout = c.layout === "stacked" ? "stacked" : "tabbed";
+      if (layoutEl.value !== nextLayout) layoutEl.value = nextLayout;
+    }
 
+    const tabEl = root.getElementById("ed-tab");
+    if (tabEl && active !== tabEl) {
+      const nextTab = c.default_tab || "overview";
+      if (tabEl.value !== nextTab) tabEl.value = nextTab;
+    }
+
+    const colorEl = root.getElementById("ed-color-theme");
+    const nextColor = COLOR_THEMES[c.color_theme] ? c.color_theme : "auto";
+    if (colorEl && active !== colorEl && colorEl.value !== nextColor) {
+      colorEl.value = nextColor;
+    }
+    const swatchEl = root.getElementById("ed-swatch-dot");
+    if (swatchEl && swatchEl.style) {
+      swatchEl.style.background = (COLOR_THEMES[nextColor] && COLOR_THEMES[nextColor].swatch) || "var(--md-ed-primary)";
+    }
+
+    const modeEl = root.getElementById("ed-theme-mode");
+    if (modeEl && active !== modeEl) {
+      const nextMode = ["auto", "dark", "light"].includes(c.theme_mode) ? c.theme_mode : "auto";
+      if (modeEl.value !== nextMode) modeEl.value = nextMode;
+    }
+
+    const netStyleEl = root.getElementById("ed-net-style");
+    if (netStyleEl && active !== netStyleEl) {
+      const nextNetStyle = NETWORK_STYLES[c.network_style] ? c.network_style : "fiber";
+      if (netStyleEl.value !== nextNetStyle) netStyleEl.value = nextNetStyle;
+    }
+
+    const netSpeedEl = root.getElementById("ed-net-speed");
+    if (netSpeedEl && active !== netSpeedEl) {
+      const nextNetSpeed = NETWORK_SPEED_MODES[c.network_speed_mode] ? c.network_speed_mode : "realtime";
+      if (netSpeedEl.value !== nextNetSpeed) netSpeedEl.value = nextNetSpeed;
+    }
+
+    const maxEl = root.getElementById("ed-max");
+    if (maxEl && active !== maxEl) {
+      const nextMax = String(Math.max(1, Number(c.max_clients || 12)));
+      if (maxEl.value !== nextMax) maxEl.value = nextMax;
+    }
+
+    const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
     for (const [k] of _EDITOR_CHECKS) {
-      const chkEl = root.getElementById(`ed-chk-${k}`);
-      if (chkEl) {
-        chkEl.checked = k === "compact" ? Boolean(c[k]) : c[k] !== false;
+      const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
+      const inp = root.getElementById(`chk-inp-${k}`);
+      if (inp) inp.checked = checked;
+      const row = root.getElementById(`chk-row-${k}`);
+      if (row) row.classList.toggle("is-checked", checked);
+      const thumb = root.getElementById(`chk-thumb-${k}`);
+      if (thumb && thumb.innerHTML !== (checked ? checkSvg : "")) {
+        thumb.innerHTML = checked ? checkSvg : "";
       }
     }
   }
@@ -3977,5 +4206,10 @@ if (typeof window !== "undefined") {
       preview: true,
     });
   }
-  console.info(`%c RUIJIE-REYEE-EG105G-CARD %c v${CARD_VERSION} `, "color:#20361a;background:#b4d0a7;font-weight:700", "color:#b4d0a7;background:#181c15;font-weight:700");
+  console.info(
+    `%c RUIJIE-REYEE-EG105G-CARD %c v${CARD_VERSION} M3 Expressive `,
+    "color:#fff;background:#0b57d0;font-weight:700;border-radius:6px 0 0 6px;padding:2px 4px",
+    "color:#062e6f;background:#d3e3fd;font-weight:700;border-radius:0 6px 6px 0;padding:2px 6px"
+  );
 }
+})();

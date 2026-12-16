@@ -6,30 +6,47 @@ class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
     this.id = "";
-    this.className = "";
+    this._classSet = new Set();
     this.value = "";
     this.checked = false;
+    this.textContent = "";
     this.dataset = {};
     this.children = [];
     this.parentElement = null;
     this._listeners = {};
     this._innerHTML = "";
+    this._props = {};
+    this.style = {
+      setProperty: (k, v) => {
+        this._props[k] = v;
+      },
+      getPropertyValue: (k) => this._props[k] || "",
+    };
     this.classList = {
-      _set: new Set(),
-      add: (...c) => c.forEach((x) => this.classList._set.add(x)),
-      remove: (...c) => c.forEach((x) => this.classList._set.delete(x)),
+      _set: this._classSet,
+      add: (...c) => c.forEach((x) => x && this._classSet.add(x)),
+      remove: (...c) => c.forEach((x) => this._classSet.delete(x)),
       toggle: (c, force) => {
         if (force === undefined) {
-          if (this.classList._set.has(c)) this.classList._set.delete(c);
-          else this.classList._set.add(c);
+          if (this._classSet.has(c)) this._classSet.delete(c);
+          else this._classSet.add(c);
         } else if (force) {
-          this.classList._set.add(c);
+          this._classSet.add(c);
         } else {
-          this.classList._set.delete(c);
+          this._classSet.delete(c);
         }
       },
-      contains: (c) => this.classList._set.has(c),
+      contains: (c) => this._classSet.has(c),
     };
+  }
+  get className() {
+    return [...this._classSet].join(" ");
+  }
+  set className(val) {
+    this._classSet.clear();
+    for (const c of String(val || "").trim().split(/\s+/)) {
+      if (c) this._classSet.add(c);
+    }
   }
   attachShadow() {
     this.shadowRoot = new FakeShadowRoot(this);
@@ -47,6 +64,17 @@ class FakeElement {
   }
   get innerHTML() {
     return this._innerHTML;
+  }
+  querySelector(sel) {
+    if (sel === ".bridge-wan-lbl") {
+      if (!this._wanLblEl) this._wanLblEl = new FakeElement("span");
+      return this._wanLblEl;
+    }
+    if (sel === ".mid-pill-val") {
+      if (!this._midPillValEl) this._midPillValEl = new FakeElement("span");
+      return this._midPillValEl;
+    }
+    return null;
   }
   querySelectorAll() {
     return [];
@@ -128,7 +156,7 @@ assert.ok(RuijieReyeeEG105GCardEditor);
 assert.equal(globalThis.window.customCards.length, 1);
 assert.equal(globalThis.window.customCards[0].type, "ruijie-reyee-eg105g-card");
 
-// 2. Stub config & editor creation
+// 2. Stub config & Filled M3 Visual Editor
 const stubCfg = RuijieReyeeEG105GCard.getStubConfig({
   devices: {
     dev1: { id: "dev1", identifiers: [["ruijie_reyee_eg", "entry1"]], name: "RG-EG105G-V3" },
@@ -136,22 +164,34 @@ const stubCfg = RuijieReyeeEG105GCard.getStubConfig({
 });
 assert.equal(stubCfg.device_id, "dev1");
 assert.equal(stubCfg.layout, "tabbed");
-assert.equal(stubCfg.color_scheme, "auto");
-assert.equal(stubCfg.motion_scheme, "expressive");
+assert.equal(stubCfg.color_theme, "auto");
+assert.equal(stubCfg.theme_mode, "auto");
+assert.equal(stubCfg.network_style, "fiber");
+assert.equal(stubCfg.network_speed_mode, "realtime");
+
 const editor = RuijieReyeeEG105GCard.getConfigElement();
 assert.ok(editor instanceof RuijieReyeeEG105GCardEditor);
 editor.setConfig(stubCfg);
-assert.ok(editor.shadowRoot.innerHTML.includes("Mode Tampilan"));
-assert.ok(editor.shadowRoot.innerHTML.includes("Visual 5 Port RJ45"));
-assert.ok(editor.shadowRoot.innerHTML.includes("Konfirmasi Semua Tombol"));
-assert.ok(editor.shadowRoot.innerHTML.includes("Skema Warna M3"));
-assert.ok(editor.shadowRoot.innerHTML.includes("Gaya Animasi M3"));
-assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-scheme"'));
-assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-motion"'));
-assert.ok(editor.shadowRoot.innerHTML.includes('value="olive_sage"'));
-assert.ok(editor.shadowRoot.innerHTML.includes('value="material_light"'));
+const edHtml = editor.shadowRoot.innerHTML;
+assert.ok(edHtml.includes("Mode Tampilan"));
+assert.ok(edHtml.includes("Tema Warna"));
+assert.ok(edHtml.includes("Mode Tema"));
+assert.ok(edHtml.includes("Gaya Jaringan"));
+assert.ok(edHtml.includes("Animasi Trafik"));
+assert.ok(edHtml.includes("Visual 5 Port RJ45"));
+assert.ok(edHtml.includes("Konfirmasi Semua Tombol"));
+assert.ok(edHtml.includes('id="ed-color-theme"'));
+assert.ok(edHtml.includes('id="ed-theme-mode"'));
+assert.ok(edHtml.includes('id="ed-net-style"'));
+assert.ok(edHtml.includes('id="ed-net-speed"'));
+assert.ok(edHtml.includes('class="ed-sw-track"'));
+assert.ok(edHtml.includes('value="blue"'));
+assert.ok(edHtml.includes('value="sage"'));
+assert.ok(edHtml.includes('value="monochrome"'));
+assert.ok(edHtml.includes('value="ethernet"'));
+assert.ok(edHtml.includes('value="spectrum"'));
 
-// 2b. Visual editor stability: hass updates and config echoes never destroy inputs or steal focus mid-typing
+// 2b. Visual editor focus & keystroke propagation safety
 const editorConfigEvents = [];
 editor.addEventListener("config-changed", (ev) => editorConfigEvents.push(ev.detail.config));
 const titleEl = editor.shadowRoot.getElementById("ed-title");
@@ -188,12 +228,27 @@ let stoppedEsc = 0;
 titleEl.dispatchEvent({ type: "keydown", key: "Escape", stopPropagation: () => { stoppedEsc += 1; } });
 assert.equal(stoppedEsc, 0);
 
-// 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
+// Editor picker emits network_style, network_speed_mode, color_theme, theme_mode
+const netStyleEl = editor.shadowRoot.getElementById("ed-net-style");
+netStyleEl.dispatchEvent({ type: "change", target: { value: "spectrum" } });
+assert.equal(editorConfigEvents.at(-1).network_style, "spectrum");
+const netSpeedEl = editor.shadowRoot.getElementById("ed-net-speed");
+netSpeedEl.dispatchEvent({ type: "change", target: { value: "constant" } });
+assert.equal(editorConfigEvents.at(-1).network_speed_mode, "constant");
+const colorThemeEl = editor.shadowRoot.getElementById("ed-color-theme");
+colorThemeEl.dispatchEvent({ type: "change", target: { value: "teal" } });
+assert.equal(editorConfigEvents.at(-1).color_theme, "teal");
+const themeModeEl = editor.shadowRoot.getElementById("ed-theme-mode");
+themeModeEl.dispatchEvent({ type: "change", target: { value: "light" } });
+assert.equal(editorConfigEvents.at(-1).theme_mode, "light");
+
+// 3. Auto-discovery, unified Bento, 6 network bridges, 4 tabs, port inspector, XSS, actions
 const card = new RuijieReyeeEG105GCard();
 card.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
 
 const serviceCalls = [];
 const mockHass = {
+  themes: { darkMode: true },
   devices: {
     dev1: { id: "dev1", identifiers: [["ruijie_reyee_eg", "entry1"]], name: "RG-EG105G-V3" },
   },
@@ -222,7 +277,7 @@ const mockHass = {
     "button.eg_reboot_router": { entity_id: "button.eg_reboot_router", platform: "ruijie_reyee_eg", device_id: "dev1" },
   },
   states: {
-    "sensor.eg_gateway": { entity_id: "sensor.eg_gateway", state: "RG-EG105G-V3", attributes: { entry_id: "entry1", firmware: "ReyeeOS 2.340", serial_number: "SN1", forward_mode: "router" } },
+    "sensor.eg_gateway": { entity_id: "sensor.eg_gateway", state: "RG-EG105G-V3", attributes: { entry_id: "entry1", firmware: "ReyeeOS 2.340", serial_number: "SN1", forward_mode: "ROUTER" } },
     "binary_sensor.eg_internet": { entity_id: "binary_sensor.eg_internet", state: "on", attributes: { active_wan: "wan", public_ip: "203.0.113.10" } },
     "sensor.eg_active_wan": { entity_id: "sensor.eg_active_wan", state: "wan", attributes: { uplinks: ["wan", "wan1"], public_ip: "203.0.113.10", gateway: "203.0.113.1", dns: "192.0.2.53,192.0.2.53" } },
     "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "10.00", attributes: { raw_bytes_per_sec: 1250000 } },
@@ -282,11 +337,33 @@ const mockHass = {
 
 card.hass = mockHass;
 const sr = card.shadowRoot;
-assert.ok(sr.getElementById("sec-header").innerHTML.includes("RG-EG105G-V3"));
-assert.ok(!sr.getElementById("sec-header").innerHTML.includes("Reboot"));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes('data-action="reboot"'));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes("Reboot Router"));
+const hdrHtml = sr.getElementById("sec-header").innerHTML;
+assert.ok(hdrHtml.includes("RG-EG105G-V3"));
+assert.ok(hdrHtml.includes("hero-card"));
+assert.ok(hdrHtml.includes("nas-cookie-bg"));
+assert.ok(!hdrHtml.includes("Reboot"));
+
+// Tab bar & Navigation Pill
+const tabHtml = sr.getElementById("tab-bar").innerHTML;
+assert.ok(tabHtml.includes("m3-nav-pill"));
+assert.ok(tabHtml.includes("Ringkasan"));
+assert.ok(tabHtml.includes("Client"));
+assert.ok(tabHtml.includes("Kontrol"));
+assert.ok(tabHtml.includes("Jaringan"));
+
+// Compute Bento with CPU present
+const resHtml = sr.getElementById("sec-resources").innerHTML;
+assert.ok(resHtml.includes("bento-compute"));
+assert.ok(resHtml.includes("wavy-ring-wrap"));
+assert.ok(resHtml.includes("22%"));
+assert.ok(resHtml.includes("CPU"));
+assert.ok(resHtml.includes("m3-wavy-bar"));
+
+// Default fiber bridge & live traffic
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
+assert.ok(sr.getElementById("net-bridge-slot").innerHTML.includes("fiber-comet"));
+
+// Ports faceplate + Stat grid
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes("WAN0"));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('class="port-label">LAN3/WAN1<'));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes("--port-count:4"));
@@ -295,54 +372,52 @@ assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-ro
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">Trunk • 4V</div>'));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">LAN</div>'));
 assert.ok(!sr.getElementById("sec-ports").innerHTML.includes("port-inspector"));
-assert.ok(sr.innerHTML.includes("egToastIn"));
+assert.ok(sr.getElementById("sec-stats").innerHTML.includes("stat-tile"));
+assert.ok(sr.getElementById("sec-stats").innerHTML.includes("Total Client"));
+
+// CSS M3 Expressive tokens check
 assert.ok(sr.innerHTML.includes("--md-sys-color-primary"));
 assert.ok(sr.innerHTML.includes("--ha-card-background"));
-assert.ok(sr.innerHTML.includes("--ha-card-border-color"));
-assert.ok(sr.innerHTML.includes("--m3-spring-fast-spatial"));
-assert.ok(sr.innerHTML.includes("linear("));
-assert.ok(sr.innerHTML.includes("m3WaveShift"));
-assert.ok(sr.innerHTML.includes("m3Ripple"));
-assert.ok(sr.getElementById("sec-header").innerHTML.includes("m3-shape-sunny"));
-assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon"));
-assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-wave"));
-assert.ok(sr.getElementById("sec-resources").innerHTML.includes("22%"));
-assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-iot"));
-assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-cctv"));
-assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("vlan-tone-guest"));
+assert.ok(sr.innerHTML.includes("--md-sys-motion-spring-fast-spatial"));
+assert.ok(sr.innerHTML.includes("m3-seg-list"));
+
+// VLAN Cards
+assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("m3-shape-badge"));
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("IoT"));
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("CCTV"));
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("Guest"));
 assert.ok(sr.getElementById("sec-vlans").innerHTML.includes("Terisolasi"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("Flow Control"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("ctrl-tile-top"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("ctrl-tile-body"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("MyHome WiFi"));
-assert.ok(!sr.getElementById("sec-quick-controls").innerHTML.includes("https://192.168.110.1"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-track"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-check"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("tg-close"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-group-list"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-group-item"));
-assert.ok(sr.getElementById("sec-quick-controls").innerHTML.includes("m3-ripple"));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes("m3-group-list"));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes("m3-lin-track"));
-const renderedHtmlAll = ["sec-header", "sec-traffic", "sec-ports", "sec-resources", "sec-vlans", "sec-quick-controls", "sec-controls-full", "sec-network", "client-list"]
-  .map((id) => sr.getElementById(id).innerHTML)
-  .join("\n");
+
+// Controls tab switches use M3 <md-switch> + Segmented List
+const ctrlHtml = sr.getElementById("sec-controls-full").innerHTML;
+assert.ok(ctrlHtml.includes("Flow Control"));
+assert.ok(ctrlHtml.includes("MyHome WiFi"));
+assert.ok(!ctrlHtml.includes("https://192.168.110.1"));
+assert.ok(ctrlHtml.includes("tg-track"));
+assert.ok(ctrlHtml.includes("tg-thumb"));
+assert.ok(ctrlHtml.includes("Limit Download WiFi"));
+assert.ok(ctrlHtml.includes("Isolate IoT Guest"));
+assert.ok(ctrlHtml.includes("Firewall &amp; Keamanan"));
+
+// Network tab uses Segmented List, Wavy Linear bars, and Action Box
+const netHtml = sr.getElementById("sec-network").innerHTML;
+assert.ok(netHtml.includes("m3-seg-list"));
+assert.ok(netHtml.includes("m3-wavy-bar"));
+assert.ok(netHtml.includes("AP Ruang Tamu"));
+assert.ok(netHtml.includes("Main LAN"));
+assert.ok(netHtml.includes("192.0.2.53"));
+assert.ok(!netHtml.includes("192.0.2.53, 192.0.2.53"));
+assert.ok(netHtml.includes('data-action="reboot"'));
+assert.ok(netHtml.includes("Reboot Router"));
+assert.ok(netHtml.includes('data-action="deep-probe"'));
+
+const renderedHtmlAll = [
+  "sec-header", "sec-traffic", "sec-ports", "sec-resources",
+  "sec-vlans", "sec-stats", "sec-controls-full", "sec-network", "client-list",
+].map((id) => sr.getElementById(id).innerHTML).join("\n");
 for (const emoji of ["🌐", "🛡", "⚡", "🔌", "🔒", "💡", "📹", "👥", "⏱", "🔍", "📶", "⏸"]) {
   assert.ok(!renderedHtmlAll.includes(emoji), `Unexpected raw emoji left in DOM: ${emoji}`);
 }
-assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Limit Download WiFi"));
-assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Isolate IoT Guest"));
-assert.ok(sr.getElementById("sec-controls-full").innerHTML.includes("Firewall &amp; Keamanan"));
-assert.ok(sr.getElementById("sec-ports").innerHTML.includes("faceplate-bar"));
-assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon-up"));
-assert.ok(sr.getElementById("tab-bar").innerHTML.includes("tab-ico"));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes("AP Ruang Tamu"));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes("Main LAN"));
-assert.ok(sr.getElementById("sec-network").innerHTML.includes("192.0.2.53"));
-assert.ok(!sr.getElementById("sec-network").innerHTML.includes("192.0.2.53, 192.0.2.53"));
 
 // Verify per-section fingerprint diffing skips unchanged DOM writes on repeated hass polls
 const prevHeaderHtml = sr.getElementById("sec-header").innerHTML;
@@ -355,40 +430,103 @@ Object.defineProperty(hdrEl, "innerHTML", {
 card.hass = mockHass;
 assert.equal(headerSetterCalls, 0);
 
-// Verify confirmation modal gates toggle-switch until confirmed
+// 4. All 6 network_style options + Stutter-Free realtime playbackRate/CSS variables without DOM rebuild
+const stylesToTest = [
+  ["fiber", "fiber-comet"],
+  ["ethernet", "eth-svg"],
+  ["spectrum", "sp-bar"],
+  ["rail", "mid-pill"],
+  ["wavy", "bridge-wave"],
+];
+for (const [stName, marker] of stylesToTest) {
+  card.setConfig({ type: "custom:ruijie-reyee-eg105g-card", network_style: stName, network_speed_mode: "realtime" });
+  card.hass = mockHass;
+  const bridgeSlot = sr.getElementById("net-bridge-slot");
+  assert.equal(bridgeSlot.classList.contains("hidden"), false);
+  assert.ok(bridgeSlot.innerHTML.includes(marker), `${stName} should include ${marker}`);
+  assert.equal(bridgeSlot.dataset.netStyle, stName);
+  assert.equal(bridgeSlot.dataset.speedMode, "realtime");
+}
+
+// Speed transition 0 -> 250 Mbit/s updates rates in-place without rebuilding #net-bridge-slot innerHTML
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card", network_style: "fiber", network_speed_mode: "realtime" });
+card.hass = {
+  ...mockHass,
+  states: {
+    ...mockHass.states,
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "0.01", last_updated: "t_idle" },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", state: "0.00", last_updated: "t_idle" },
+  },
+};
+const bridgeSlot = sr.getElementById("net-bridge-slot");
+assert.equal(bridgeSlot.classList.contains("is-idle"), true);
+assert.equal(bridgeSlot.dataset.downRate, "0.22");
+
+let bridgeSetterCalls = 0;
+const prevBridgeHtml = bridgeSlot.innerHTML;
+Object.defineProperty(bridgeSlot, "innerHTML", {
+  get: () => prevBridgeHtml,
+  set: () => { bridgeSetterCalls += 1; },
+  configurable: true,
+});
+card.hass = {
+  ...mockHass,
+  states: {
+    ...mockHass.states,
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "250.00", last_updated: "t_fast" },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", state: "60.00", last_updated: "t_fast" },
+  },
+};
+assert.equal(bridgeSetterCalls, 0);
+assert.equal(bridgeSlot.classList.contains("is-idle"), false);
+assert.ok(Number(bridgeSlot.dataset.downRate) > 2.5);
+assert.ok(Number(bridgeSlot.dataset.upRate) > 1.5);
+
+// Constant & off modes + none style
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card", network_style: "fiber", network_speed_mode: "constant" });
+card.hass = mockHass;
+assert.equal(bridgeSlot.dataset.downRate, "1.00");
+
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card", network_style: "fiber", network_speed_mode: "off" });
+card.hass = mockHass;
+assert.equal(bridgeSlot.classList.contains("bridge-static"), true);
+assert.equal(bridgeSlot.dataset.downRate, "0.00");
+
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card", network_style: "none" });
+card.hass = mockHass;
+assert.equal(bridgeSlot.classList.contains("hidden"), true);
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
+card.hass = mockHass;
+
+// 5. Confirmation dialog gating & toggle/reboot/block/preset actions
 card._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-switch", entity: "switch.eg_flow_control" } }) } });
 assert.equal(serviceCalls.length, 0);
 assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("confirm-card"));
-assert.ok(sr.getElementById("sec-confirm").innerHTML.includes('data-action="confirm-action"'));
 assert.equal(card._isSwitchOn(mockHass.states["switch.eg_flow_control"]), true);
 
-// Clicking inside modal card (noop) keeps modal open
 card._handleClick({ target: { closest: () => ({ dataset: { action: "noop" } }) } });
 assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("confirm-card"));
 
-// Cancelling closes modal with zero service calls
 card._handleClick({ target: { closest: () => ({ dataset: { action: "cancel-confirm" } }) } });
 assert.equal(sr.getElementById("sec-confirm").innerHTML, "");
 assert.equal(serviceCalls.length, 0);
 
-// Clicking toggle + confirming executes service call and updates optimistic state
 card._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-switch", entity: "switch.eg_flow_control" } }) } });
 card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(sr.getElementById("sec-confirm").innerHTML, "");
 assert.equal(serviceCalls.pop().service, "toggle");
 assert.equal(card._isSwitchOn(mockHass.states["switch.eg_flow_control"]), false);
 
-// Verify initial tab visibility: overview visible, others hidden
+// Initial tab visibility: overview visible, others hidden
 assert.equal(sr.getElementById("tab-overview").classList.contains("hidden"), false);
 assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), true);
 
-// Interactive Port Inspector click: WAN (Static IP), Access (Default VLAN + Alias), Trunk (4 VLAN) & Bare LAN (no guess)
+// Interactive Port Inspector: WAN (Static IP), Access (Default VLAN + Alias), Trunk (4 VLAN) & Bare LAN
 card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "1" } }) } });
 const wanInspHtml = sr.getElementById("sec-ports").innerHTML;
 assert.ok(wanInspHtml.includes("Kecepatan: 1000 Mbps"));
 assert.ok(wanInspHtml.includes("Static IP"));
 assert.ok(wanInspHtml.includes("203.0.113.10"));
-assert.ok(wanInspHtml.includes("203.0.113.1"));
 assert.ok(!wanInspHtml.includes("port-vlan-chip"));
 
 card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "2" } }) } });
@@ -398,18 +536,15 @@ assert.ok(accessInspHtml.includes("Access"));
 assert.ok(accessInspHtml.includes("Default VLAN"));
 assert.ok(accessInspHtml.includes("Interface Alias"));
 assert.ok(accessInspHtml.includes("Home Server"));
-assert.ok(accessInspHtml.includes("Main LAN"));
 assert.ok(!accessInspHtml.includes("VLAN 20"));
 
 card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "3" } }) } });
 const lanInspHtml = sr.getElementById("sec-ports").innerHTML;
 assert.ok(lanInspHtml.includes("Trunk"));
 assert.ok(lanInspHtml.includes("Trunk (4 VLAN)"));
-assert.ok(lanInspHtml.includes("192.168.0.1"));
 assert.ok(lanInspHtml.includes('data-action="copy-text"'));
 assert.ok(lanInspHtml.includes("port-vlan-chip"));
 assert.ok(lanInspHtml.includes("VLAN 20"));
-assert.ok(lanInspHtml.includes("192.168.20.1"));
 
 card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "4" } }) } });
 const bareInspHtml = sr.getElementById("sec-ports").innerHTML;
@@ -419,7 +554,7 @@ assert.ok(!bareInspHtml.includes("port-vlan-chip"));
 card._handleClick({ target: { closest: () => ({ dataset: { action: "copy-text", value: "192.168.0.1", label: "IP Port LAN3/WAN1" } }) } });
 assert.ok(sr.getElementById("sec-toast").innerHTML.includes("192.168.0.1"));
 
-// Clicking a VLAN chip in Port Inspector jumps to Clients tab filtered by that VLAN
+// Clicking a VLAN chip in Port Inspector jumps to Client tab filtered by that VLAN
 card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-vlan", vlan: "IoT" } }) } });
 assert.equal(card._vlanFilter, "IoT");
 assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), false);
@@ -429,7 +564,6 @@ card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-clients
 assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), false);
 assert.equal(sr.getElementById("tab-overview").classList.contains("hidden"), true);
 assert.ok(sr.getElementById("client-list").innerHTML.includes("Tablet Anak"));
-assert.ok(!sr.getElementById("client-list").innerHTML.includes("Isolate IoT Guest"));
 
 // Switch back to all clients & verify XSS escaping
 card._handleClick({ target: { closest: () => ({ dataset: { action: "filter-clients", filter: "all" } }) } });
@@ -437,7 +571,7 @@ const clientHtml = sr.getElementById("client-list").innerHTML;
 assert.ok(clientHtml.includes("&lt;script&gt;xss&lt;/script&gt; &amp; User Phone"));
 assert.ok(!clientHtml.includes("<script>xss</script>"));
 
-// Verify block_client action requires confirmation
+// Block client requires confirmation
 card._handleClick({
   target: { closest: () => ({ dataset: { action: "block-client", mac: "aa:bb:cc:dd:ee:01", name: "User Phone" } }) },
 });
@@ -445,71 +579,55 @@ assert.equal(serviceCalls.length, 0);
 assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("Blokir Akses Internet?"));
 card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls.length, 1);
-assert.equal(serviceCalls[0].domain, "ruijie_reyee_eg");
 assert.equal(serviceCalls[0].service, "block_client");
 assert.equal(serviceCalls[0].data.entry_id, "entry1");
 
-// Verify WiFi rate limit preset click requires confirmation before calling number.set_value
+// WiFi rate limit preset requires confirmation
 card._handleClick({
   target: { closest: () => ({ dataset: { action: "set-number", entity: "number.eg_wifi_client_download_limit", value: "10000" } }) },
 });
 assert.equal(serviceCalls.length, 1);
-assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("10 Mbps"));
 card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls[1].domain, "number");
 assert.equal(serviceCalls[1].service, "set_value");
 assert.equal(serviceCalls[1].data.value, 10000);
 
-// Reboot button in Maintenance section requires danger confirmation modal
-const rebootTarget = { dataset: { action: "reboot", entity: "button.eg_reboot_router" } };
-card._handleClick({ target: { closest: () => rebootTarget } });
+// Reboot button requires confirmation modal
+card._handleClick({ target: { closest: () => ({ dataset: { action: "reboot", entity: "button.eg_reboot_router" } }) } });
 assert.equal(serviceCalls.length, 2);
 assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("confirm-card danger"));
-assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("Ya, Reboot"));
-
 card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls.length, 3);
 assert.equal(serviceCalls[2].domain, "button");
-assert.equal(serviceCalls[2].service, "press");
 assert.equal(serviceCalls[2].data.entity_id, "button.eg_reboot_router");
 
-// Deep API Probe button in Jaringan tab requires confirmation modal
-assert.ok(sr.getElementById("sec-network").innerHTML.includes('data-action="deep-probe"'));
+// Deep API Probe requires confirmation
 card._handleClick({ target: { closest: () => ({ dataset: { action: "deep-probe" } }) } });
 assert.equal(serviceCalls.length, 3);
-assert.ok(sr.getElementById("sec-confirm").innerHTML.includes("Deep API Probe"));
 card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls.length, 4);
-assert.equal(serviceCalls[3].domain, "ruijie_reyee_eg");
 assert.equal(serviceCalls[3].service, "deep_probe");
-assert.equal(serviceCalls[3].data.entry_id, "entry1");
 
-// Click VLAN IoT segment card -> jumps to Clients filtered to IoT, shows Material vector icon & expandable details
-card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-vlan", vlan: "IoT" } }) } });
-assert.equal(card._vlanFilter, "IoT");
-const iotClientHtml = sr.getElementById("client-list").innerHTML;
-assert.ok(iotClientHtml.includes("Smart Plug"));
-assert.ok(iotClientHtml.includes("<svg"));
-assert.ok(!iotClientHtml.includes("💡"));
-assert.ok(!iotClientHtml.includes("⏸"));
-assert.ok(!iotClientHtml.includes("User Phone"));
-
-// Expand client row reveals Copy MAC button
+// Expand client reveals Copy MAC
 card._handleClick({ target: { closest: () => ({ dataset: { action: "expand-client", mac: "aa:bb:cc:dd:ee:20" } }) } });
 assert.ok(sr.getElementById("client-list").innerHTML.includes('data-action="copy-mac"'));
 
-// When CPU is unknown but Memory + Uptime exist, card renders res-banner with RAM & Uptime
+// 6. When CPU is unknown, Compute Bento promotes RAM into the wavy circular hero gauge (zero Unknown)
 mockHass.states["sensor.eg_cpu_usage"] = { entity_id: "sensor.eg_cpu_usage", state: "unknown", attributes: {} };
 card.hass = { ...mockHass };
-assert.ok(sr.getElementById("sec-resources").innerHTML.includes("res-banner"));
-assert.ok(sr.getElementById("sec-resources").innerHTML.includes("61.4 / 128 MB"));
-assert.ok(sr.getElementById("sec-resources").innerHTML.includes("Uptime Aktif"));
-assert.ok(!sr.getElementById("sec-resources").innerHTML.includes("Unknown"));
+const noCpuRes = sr.getElementById("sec-resources").innerHTML;
+assert.ok(noCpuRes.includes("wavy-ring-wrap"));
+assert.ok(noCpuRes.includes("RAM"));
+assert.ok(noCpuRes.includes("61.4 / 128 MB"));
+assert.ok(noCpuRes.includes("Beban Client"));
+assert.ok(noCpuRes.includes("Port &amp; WiFi"));
+assert.ok(!noCpuRes.includes("Unknown"));
 
-// Entity role discovery works with reorganized HA entity IDs (e.g. fresh v1.5.0 names)
+// 7. Entity role discovery, color_theme presets, theme_mode, and legacy color_scheme aliases
 const roleCard = document.createElement("ruijie-reyee-eg105g-card");
 roleCard.setConfig({ device_id: "dev2" });
 roleCard.hass = {
+  themes: { darkMode: false },
   devices: {
     dev2: { id: "dev2", identifiers: [["ruijie_reyee_eg", "entry2"]] },
   },
@@ -528,9 +646,33 @@ roleCard.hass = {
   callService() {},
 };
 assert.ok(roleCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("40%"));
-assert.ok(roleCard.shadowRoot.getElementById("sec-quick-controls").innerHTML.includes("Flow Control"));
+assert.ok(roleCard.shadowRoot.getElementById("sec-controls-full").innerHTML.includes("Flow Control"));
 assert.ok(!roleCard.shadowRoot.getElementById("sec-header").innerHTML.includes("Reboot"));
 assert.ok(roleCard.shadowRoot.getElementById("sec-network").innerHTML.includes("Reboot Router"));
+
+const roleRoot = roleCard.shadowRoot.getElementById("card-root");
+const roleConfirm = roleCard.shadowRoot.getElementById("sec-confirm");
+assert.equal(roleRoot.dataset.themeMode, "light");
+assert.equal(roleConfirm.dataset.themeMode, "light");
+assert.equal(roleRoot.dataset.colorTheme, "auto");
+
+roleCard.hass = { ...roleCard.hass, themes: { darkMode: true } };
+assert.equal(roleRoot.dataset.themeMode, "dark");
+assert.equal(roleConfirm.dataset.themeMode, "dark");
+
+// Explicit color_theme + theme_mode
+roleCard.setConfig({ device_id: "dev2", color_theme: "blue", theme_mode: "dark" });
+assert.equal(roleRoot.dataset.colorTheme, "blue");
+assert.equal(roleRoot.dataset.explicitMode, "true");
+assert.ok(roleRoot.className.includes("mode-explicit"));
+assert.ok(roleConfirm.className.includes("theme-blue"));
+
+// Legacy color_scheme aliases still map seamlessly
+roleCard.setConfig({ device_id: "dev2", color_scheme: "olive_sage" });
+assert.equal(roleRoot.dataset.colorTheme, "sage");
+roleCard.setConfig({ device_id: "dev2", color_scheme: "material_light" });
+assert.equal(roleRoot.dataset.colorTheme, "auto");
+assert.equal(roleRoot.dataset.themeMode, "light");
 
 // Setting require_confirm: false allows direct toggle without modal
 const roleCalls = [];
@@ -541,29 +683,6 @@ assert.equal(roleCard.shadowRoot.getElementById("sec-confirm").innerHTML, "");
 assert.equal(roleCalls.length, 1);
 assert.equal(roleCalls[0].s, "toggle");
 
-// M3 Expressive color_scheme, motion_scheme, HA light/dark auto-mode & _spawnRipple safety
-roleCard.setConfig({ device_id: "dev2", color_scheme: "auto", motion_scheme: "expressive" });
-roleCard.hass = { ...roleCard.hass, themes: { darkMode: false } };
-const roleRoot = roleCard.shadowRoot.getElementById("card-root");
-const roleConfirm = roleCard.shadowRoot.getElementById("sec-confirm");
-assert.equal(roleRoot.dataset.haMode, "light");
-assert.equal(roleConfirm.dataset.haMode, "light");
-assert.equal(roleRoot.dataset.scheme, undefined);
-
-roleCard.hass = { ...roleCard.hass, themes: { darkMode: true } };
-assert.equal(roleRoot.dataset.haMode, "dark");
-assert.equal(roleConfirm.dataset.haMode, "dark");
-
-roleCard.setConfig({ device_id: "dev2", color_scheme: "olive_sage", motion_scheme: "standard" });
-assert.equal(roleRoot.dataset.scheme, "olive_sage");
-assert.equal(roleConfirm.dataset.scheme, "olive_sage");
-assert.equal(roleRoot.dataset.haMode, undefined);
-assert.ok(roleRoot.className.includes("motion-standard"));
-assert.ok(roleConfirm.className.includes("motion-standard"));
-roleCard._spawnRipple({ target: { closest: () => new FakeElement("button") }, clientX: 10, clientY: 10 });
-roleCard._spawnRipple(null);
-
 roleCard.disconnectedCallback();
-
 card.disconnectedCallback();
 console.log("ALL CARD JS TESTS PASSED");

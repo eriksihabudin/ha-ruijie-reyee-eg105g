@@ -9,7 +9,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-2.1.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.2.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -20,11 +20,17 @@ Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk r
 
 ## 📸 Tampilan Dashboard Card
 
-| Overview & Hybrid Port Inspector | Manajemen Client & Filter VLAN |
+<p align="center">
+  <img src="docs/screenshots/overview-port-inspector.png" alt="Ruijie Reyee EG105G Card - Ringkasan, Traffic Live, dan Port Inspector (Dark Mode)" width="460" />
+</p>
+
+| Tab Client (Filter VLAN & Blokir) | Tab Kontrol (Multi-WAN, WiFi & Firewall) |
 | :---: | :---: |
-| ![Overview & Hybrid Port Inspector](docs/screenshots/overview-port-inspector.png) | ![Manajemen Client & Filter VLAN](docs/screenshots/tab-clients.png) |
-| **Kontrol Cepat, WiFi SSID & Firewall** | **Detail Jaringan, VLAN & Topologi** |
-| ![Kontrol Cepat, WiFi SSID & Firewall](docs/screenshots/tab-controls.png) | ![Detail Jaringan, VLAN & Topologi](docs/screenshots/tab-network.png) |
+| <img src="docs/screenshots/tab-clients.png" alt="Tab Client & Filter VLAN Ruijie Reyee EG105G" width="420" /> | <img src="docs/screenshots/tab-controls.png" alt="Tab Kontrol WiFi SSID & Firewall Ruijie Reyee EG105G" width="420" /> |
+
+| Tab Jaringan (WAN, VLAN, Topologi & Daya) | Light Mode & Visual Card Editor |
+| :---: | :---: |
+| <img src="docs/screenshots/tab-network.png" alt="Tab Jaringan, VLAN & Topologi Ruijie Reyee EG105G" width="420" /> | <img src="docs/screenshots/card-light-editor.png" alt="Light Mode dan Visual Card Editor Ruijie Reyee EG105G" width="480" /> |
 
 > *Seluruh tangkapan layar dirender langsung dari komponen `ruijie-reyee-eg105g-card` dengan data simulasi (`RFC 1918 / RFC 5737`).*
 
@@ -105,31 +111,33 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.1.1` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.2.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.1.0` — Material Design 3 Expressive & Seamless HA Theme)
-- **Zero-Emoji Material Symbols Rounded & Elevasi Tonal Harmonis:** Seluruh ikon UI memakai vektor Material Symbols Rounded (`100%` bebas emoji OS yang tidak konsisten) di atas tangga permukaan tonal **Material Design 3 Expressive (`m3.material.io`)** yang tenang, bebas blok merah/neon mencolok, dengan kontras optimal di mode gelap maupun terang.
-- **Material You Dynamic Color Dark & Light (`--md-sys-color-*` & `--ha-card-*`):** Mode `color_scheme: auto` menyatu langsung dengan `--ha-card-background`, `--ha-card-border-color`, `--md-sys-color-*` (**Material You Theme / Utilities**, **Fluvy**, maupun tema bawaan HA Dark/Light), atau pilih salah satu dari 6 skema kurasi M3E (**`olive_sage`**, **`tonal_ocean`**, **`expressive_indigo`**, **`emerald_sage`**, **`vibrant_violet`**, dan **`material_light`**).
-- **Editorial Hero Bento & Bahasa 35 Bentuk (Sunny-12 / Cookie-8 / Clover-4):** Header menonjolkan ikon router **Sunny-12** bernapas lembut, bagian traffic mengusung dua *Hero Bento Card* (`primary-container` & `tertiary-container`) + jalur **Wavy WAN Flow Track** & chip salin IP Publik, serta tiap segmen VLAN memiliki bentuk organik berbeda (*Clover-4* untuk IoT, *Cookie-8* untuk CCTV).
-- **Floating Pill Navigation Toolbar & Spring Physics (`linear()`):** Bar navigasi 4 tab melayang berbentuk pill penuh dengan tab aktif `primary` berpegas (`expressive` / `standard`), *shape morphing* sudut di setiap interaksi, dan efek **Pointer Ink Ripple**.
-- **Android 16 Grouped Lists & Switch Material Web Asli (`52×32px`):** Daftar Client, WiFi SSID, WAN Info, Topologi, Port Forwarding, dan Visual Editor tersusun ala *Grouped List* M3E (`22px` luar / `6px` dalam, jarak `3px`); seluruh switch kontrol memakai proporsi Material Web `<md-switch icons>` lengkap dengan ikon **`✓` (ON)** dan **`✕` (OFF)** di dalam thumb.
-- **Track-Gap Gauges, Segmented Linear Bars & Dialog Konfirmasi M3E:** Indikator Circular Progress M3E dengan celah & *stop dot*, progress linear bersegmen tebal (`8px`–`12px`), search bar pill penuh dengan Filter Chip berikon centang, **Port Inspector** real-time (`Interface Type`, `VLAN`, `Interface Alias`, mode WAN `S`/`D`/`P`), serta dialog konfirmasi M3E sebelum perintah router dijalankan (`require_confirm: true`).
+### Fitur Utama Card (`v2.2.0` — Unified M3 Expressive Architecture)
+- **Harmoni Tema Home Assistant & 8 Preset Warna:** Menggunakan hierarki netral *Surface Container* M3 (`surface-container-lowest` hingga `highest`) yang selaras dengan tema Dark/Light Home Assistant (`--ha-card-background`, `--primary-color`) — lengkap dengan 8 pilihan **Tema Warna** (`auto`, `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, `monochrome`), **Mode Tema** (`auto`, `dark`, `light`), serta kompatibilitas mundur dengan opsi `color_scheme` versi sebelumnya.
+- **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** menyesuaikan kecepatan Download/Upload Mbit/s tanpa patah lewat `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline.
+- **Editorial Hero Banner & M3 Navigation Bar:** Kartu hero bertingkat dengan status *eyebrow pill*, chip mode/firmware/IP publik salin cepat/uptime, emblem router *12-lobed scalloped cookie*, serta bilah **Material 3 Navigation Bar** dengan indikator pill memantul (*spring physics*).
+- **Asymmetric Compute Bento & Wavy Progress Indicators:** Tata letak bento asimetris menampilkan **Wavy Circular Progress Ring** (CPU saat SNMP aktif, atau otomatis mempromosikan RAM saat lokal eWeb tanpa SNMP agar bersih tanpa `Unknown`) serta **Wavy & Flat Linear Progress** berjeda dengan *stop dot*.
+- **Shape-Shifting 5-Port RJ45 Inspector:** Faceplate 1 baris 5 port RJ45 dengan *Shape Library* M3 (`clover4`, `squircle`) yang bermorfosis menjadi `cookie12` saat dipilih untuk membuka **Port Inspector** (`Interface Type`, `VLAN`, `Interface Alias`, mode WAN `S`/`D`/`P`, kecepatan, duplex, salin IP, & filter VLAN cepat).
+- **Segmented Lists, Connected Filters, Switch `@material/web` (`52×32px`) & Filled M3 Visual Editor:** Kotak pencarian pill `44px`, filter pill berikon centang, **Segmented Lists** rapi di tab Client/Kontrol/Jaringan, dialog konfirmasi sebelum mengeksekusi perintah router (`require_confirm: true`), serta editor konfigurasi *filled M3* yang menjaga fokus input tetap stabil saat mengetik.
 
 ### Opsi Konfigurasi YAML Card
 ```yaml
 type: custom:ruijie-reyee-eg105g-card
 title: Ruijie Reyee EG105G-V3
+color_theme: auto
+theme_mode: auto
+network_style: fiber
+network_speed_mode: realtime
 layout: tabbed
 default_tab: overview
-color_scheme: auto
-motion_scheme: expressive
 animations: true
 require_confirm: true
+show_resources: true
 show_traffic: true
 show_ports: true
-show_resources: true
-show_controls: true
 show_clients: true
+show_controls: true
 compact: false
 max_clients: 12
 ```
@@ -138,17 +146,19 @@ max_clients: 12
 | :--- | :--- | :--- |
 | `title` | *otomatis* | Judul header card (kosongkan untuk menggunakan model router). |
 | `device_id` | *otomatis* | ID perangkat EG105G (opsional jika hanya ada 1 router). |
+| `color_theme` | `auto` | Preset aksen warna: `auto` (ikut tema HA), `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, atau `monochrome`. |
+| `theme_mode` | `auto` | Mode terang/gelap: `auto` (ikut tema HA), `dark`, atau `light`. |
+| `network_style` | `fiber` | Gaya bridge trafik WAN: `fiber`, `ethernet`, `spectrum`, `rail`, `wavy`, atau `none` (sembunyikan). |
+| `network_speed_mode` | `realtime` | Kecepatan animasi trafik: `realtime` (sesuai Mbit/s live), `constant`, atau `off` (statis). |
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |
-| `color_scheme` | `auto` | `auto` (adaptasi otomatis `--md-sys-color-*` & `--ha-card-*` tema HA Dark/Light), `olive_sage`, `tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`, atau `material_light`. |
-| `motion_scheme` | `expressive` | `expressive` (animasi pegas M3E dengan bounce halus) atau `standard` (halus tanpa overshoot). |
-| `animations` | `true` | Aktifkan wavy flow, shape morph, ink ripple, dan transisi spring UI. |
+| `animations` | `true` | Aktifkan wavy progress, flow bridge, ink ripple, dan transisi spring UI. |
 | `require_confirm` | `true` | Tampilkan dialog konfirmasi sebelum menjalankan perintah router dari tombol/switch mana pun. |
-| `show_traffic` | `true` | Tampilkan grafik sparkline Download/Upload WAN. |
+| `show_resources` | `true` | Tampilkan bento gauge CPU/RAM, Client, & Port. |
+| `show_traffic` | `true` | Tampilkan Network Flow Bridge & grafik sparkline Download/Upload WAN. |
 | `show_ports` | `true` | Tampilkan strip chassis 5 port RJ45 dalam 1 baris. |
-| `show_resources` | `true` | Tampilkan Memory, CPU (jika aktif), Uptime & statistik client. |
-| `show_controls` | `true` | Tampilkan switcher WAN & tombol kontrol cepat. |
-| `show_clients` | `true` | Tampilkan daftar client, pencarian, dan tombol blokir/buka. |
+| `show_clients` | `true` | Tampilkan segmen VLAN, statistik client, daftar client, dan tombol blokir/buka. |
+| `show_controls` | `true` | Tampilkan tab Kontrol Multi-WAN, WiFi SSID, QoS & Firewall. |
 | `compact` | `false` | Mode tampilan lebih ringkas. |
 | `max_clients` | `12` | Jumlah maksimum client yang ditampilkan di daftar. |
 

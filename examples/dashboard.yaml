@@ -6,16 +6,20 @@ views:
     cards:
       - type: custom:ruijie-reyee-eg105g-card
         title: Ruijie Reyee EG105G-V3
+        color_theme: auto
+        theme_mode: auto
+        network_style: fiber
+        network_speed_mode: realtime
         layout: tabbed
         default_tab: overview
-        color_scheme: auto
-        motion_scheme: expressive
         animations: true
+        require_confirm: true
+        show_resources: true
         show_traffic: true
         show_ports: true
-        show_resources: true
-        show_controls: true
         show_clients: true
+        show_controls: true
+        compact: false
         max_clients: 15
 
       - type: history-graph
