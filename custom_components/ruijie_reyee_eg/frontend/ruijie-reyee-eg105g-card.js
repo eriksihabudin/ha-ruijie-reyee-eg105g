@@ -11,7 +11,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.0.1";
+const CARD_VERSION = "2.1.0";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -401,14 +401,16 @@ function _radialGaugeSvg(pct, label, color) {
 }
 
 function _rj45Svg(color, active, selected = false) {
-  const bodyFill = selected ? "rgba(0,0,0,0.22)" : "var(--m3-surface-container-lowest)";
-  const cavityFill = selected ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.52)";
-  const strokeClr = selected ? "currentColor" : color;
+  const bodyFill = selected
+    ? "color-mix(in srgb, var(--m3-surface-container-lowest) 70%, transparent)"
+    : "var(--m3-surface-container-lowest)";
+  const cavityFill = selected ? "rgba(16, 20, 24, 0.72)" : "rgba(16, 20, 24, 0.78)";
+  const strokeClr = selected ? "var(--m3-primary)" : color;
   return `
     <svg class="rj45-svg" viewBox="0 0 38 32" aria-hidden="true">
       <rect x="2" y="2" width="34" height="28" rx="8" fill="${bodyFill}" stroke="${strokeClr}" stroke-width="1.6"/>
       <path d="M9 11 H29 V23 H23 V26 H15 V23 H9 Z" fill="${cavityFill}"/>
-      <path d="M12 12 V17 M15.5 12 V17 M19 12 V17 M22.5 12 V17 M26 12 V17" stroke="${active ? (selected ? "currentColor" : "var(--m3-warn)") : "var(--m3-outline)"}" stroke-width="1.45" stroke-linecap="round" opacity="${active ? "0.95" : "0.45"}"/>
+      <path d="M12 12 V17 M15.5 12 V17 M19 12 V17 M22.5 12 V17 M26 12 V17" stroke="${active ? "var(--m3-warn)" : "var(--m3-outline)"}" stroke-width="1.45" stroke-linecap="round" opacity="${active ? "0.95" : "0.45"}"/>
     </svg>
   `;
 }
@@ -429,7 +431,7 @@ function _routerHeroSvg(online, spinning = false) {
         <circle cx="24.8" cy="33.4" r="1.05" fill="${container}"/>
         <circle cx="28.2" cy="33.4" r="1.05" fill="${container}"/>
         <rect x="31.3" y="32.0" width="5.4" height="2.8" rx="1.4" fill="${ledColor}"/>
-        ${online ? `<circle cx="35.1" cy="33.4" r="0.7" fill="#b8ffe0"/>` : ""}
+        ${online ? `<circle cx="35.1" cy="33.4" r="0.7" fill="rgba(255,255,255,0.78)"/>` : ""}
       </g>
     </svg>
   `;
@@ -459,52 +461,6 @@ const CARD_CSS = `
   :host {
     display: block;
 
-    /* Level 0: Material 3 Base Color Roles (auto-inherits HA Material 3 / Material You Utilities) */
-    --m3-surface: var(--md-sys-color-surface, var(--ha-card-background, var(--card-background-color, #111418)));
-    --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color, #e0e3e8));
-    --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #a7b1c2));
-    --m3-primary: var(--md-sys-color-primary, var(--primary-color, #93cdf6));
-    --m3-on-primary: var(--md-sys-color-on-primary, #00344d);
-    --m3-secondary: var(--md-sys-color-secondary, #b7c9d8);
-    --m3-tertiary: var(--md-sys-color-tertiary, #79daac);
-    --m3-on-tertiary: var(--md-sys-color-on-tertiary, #003824);
-    --m3-error: var(--md-sys-color-error, #ffb4ab);
-    --m3-on-error: var(--md-sys-color-on-error, #690005);
-
-    /* Level 1: Tonal Surface Elevation Hierarchy */
-    --m3-surface-container-lowest: var(--md-sys-color-surface-container-lowest, color-mix(in srgb, var(--m3-surface) 92%, #000000));
-    --m3-surface-container-low: var(--md-sys-color-surface-container-low, color-mix(in srgb, var(--m3-surface) 94%, var(--m3-on-surface)));
-    --m3-surface-container: var(--md-sys-color-surface-container, var(--m3-surface));
-    --m3-surface-container-high: var(--md-sys-color-surface-container-high, color-mix(in srgb, var(--m3-surface) 88%, var(--m3-on-surface)));
-    --m3-surface-container-highest: var(--md-sys-color-surface-container-highest, color-mix(in srgb, var(--m3-surface) 81%, var(--m3-on-surface)));
-    --m3-outline: var(--md-sys-color-outline, color-mix(in srgb, var(--m3-on-surface-variant) 58%, transparent));
-    --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, color-mix(in srgb, var(--m3-on-surface) 14%, transparent)));
-
-    /* Level 2: Rich Tonal Containers */
-    --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 24%, var(--m3-surface-container-high)));
-    --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-on-surface));
-    --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 16%, var(--m3-surface-container-highest)));
-    --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
-    --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 22%, var(--m3-surface-container-high)));
-    --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-on-surface));
-    --m3-error-container: var(--md-sys-color-error-container, color-mix(in srgb, #ef4444 24%, var(--m3-surface-container-high)));
-    --m3-on-error-container: var(--md-sys-color-on-error-container, #ffdad6);
-
-    /* Level 3: Semantic Roles */
-    --m3-down: var(--m3-primary);
-    --m3-up: var(--m3-tertiary);
-    --m3-ok: var(--m3-tertiary);
-    --m3-warn: #f8be56;
-    --m3-bad: var(--m3-error);
-
-    --eg-accent: var(--m3-primary);
-    --eg-ok: var(--m3-ok);
-    --eg-bad: var(--m3-bad);
-    --eg-down: var(--m3-down);
-    --eg-up: var(--m3-up);
-    --eg-text: var(--m3-on-surface);
-    --eg-muted: var(--m3-on-surface-variant);
-
     /* M3 Expressive Shape Tokens */
     --m3-shape-xs: 6px;
     --m3-shape-sm: 10px;
@@ -530,155 +486,287 @@ const CARD_CSS = `
     }
   }
 
+  /* Level 0–3 Auto Theme Tokens (inherits Nerwyn Material You --md-sys-color-*, Fluvy, or HA Dark) */
+  ha-card, #sec-confirm {
+    --m3-surface: var(--md-sys-color-surface, var(--primary-background-color, #11140f));
+    --m3-card-bg: var(--ha-card-background, var(--md-sys-color-surface-container-low, var(--card-background-color, #181c15)));
+    --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color, #e1e4da));
+    --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #a7afa0));
+    --m3-primary: var(--md-sys-color-primary, var(--primary-color, #b4d0a7));
+    --m3-on-primary: var(--md-sys-color-on-primary, var(--text-primary-color, #1d3317));
+    --m3-secondary: var(--md-sys-color-secondary, color-mix(in srgb, var(--m3-primary) 42%, var(--m3-on-surface-variant)));
+    --m3-tertiary: var(--md-sys-color-tertiary, var(--accent-color, #9ccbc9));
+    --m3-on-tertiary: var(--md-sys-color-on-tertiary, #0d3334);
+    --m3-error: var(--md-sys-color-error, var(--error-color, #f2b8b5));
+    --m3-on-error: var(--md-sys-color-on-error, #601410);
+
+    /* Non-inverted 5-tier Tonal Elevation Ladder */
+    --m3-surface-container-lowest: var(--md-sys-color-surface-container-lowest, color-mix(in srgb, var(--m3-card-bg) 78%, #000000));
+    --m3-surface-container-low: var(--md-sys-color-surface-container-low, var(--m3-card-bg));
+    --m3-surface-container: var(--md-sys-color-surface-container, color-mix(in srgb, var(--m3-card-bg) 93%, var(--m3-on-surface)));
+    --m3-surface-container-high: var(--md-sys-color-surface-container-high, color-mix(in srgb, var(--m3-card-bg) 87%, var(--m3-on-surface)));
+    --m3-surface-container-highest: var(--md-sys-color-surface-container-highest, color-mix(in srgb, var(--m3-card-bg) 80%, var(--m3-on-surface)));
+    --m3-outline: var(--md-sys-color-outline, color-mix(in srgb, var(--m3-on-surface-variant) 55%, transparent));
+    --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, color-mix(in srgb, var(--m3-on-surface) 13%, transparent)));
+
+    /* Harmonized Tonal Containers */
+    --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 24%, var(--m3-surface-container-high)));
+    --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-on-surface));
+    --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 14%, var(--m3-surface-container-high)));
+    --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
+    --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 24%, var(--m3-surface-container-high)));
+    --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-on-surface));
+    --m3-error-container: var(--md-sys-color-error-container, color-mix(in srgb, var(--m3-error) 24%, var(--m3-surface-container-high)));
+    --m3-on-error-container: var(--md-sys-color-on-error-container, #f9dedc);
+
+    /* Semantic Roles */
+    --m3-down: var(--m3-primary);
+    --m3-up: var(--m3-tertiary);
+    --m3-ok: var(--success-color, #8dd3a5);
+    --m3-warn: var(--warning-color, #e8c26b);
+    --m3-bad: var(--m3-error);
+
+    --eg-accent: var(--m3-primary);
+    --eg-ok: var(--m3-ok);
+    --eg-bad: var(--m3-bad);
+    --eg-down: var(--m3-down);
+    --eg-up: var(--m3-up);
+    --eg-text: var(--m3-on-surface);
+    --eg-muted: var(--m3-on-surface-variant);
+  }
+
+  /* Auto Light Mode (adapts Material You Light or standard HA Light themes) */
+  ha-card:not([data-scheme])[data-ha-mode="light"],
+  #sec-confirm:not([data-scheme])[data-ha-mode="light"] {
+    --m3-surface: var(--md-sys-color-surface, var(--primary-background-color, #f4f6f9));
+    --m3-card-bg: var(--ha-card-background, var(--md-sys-color-surface-container-low, var(--card-background-color, #ffffff)));
+    --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color, #191c18));
+    --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #44483f));
+    --m3-primary: var(--md-sys-color-primary, var(--primary-color, #3d6838));
+    --m3-on-primary: var(--md-sys-color-on-primary, #ffffff);
+    --m3-secondary: var(--md-sys-color-secondary, color-mix(in srgb, var(--m3-primary) 42%, var(--m3-on-surface-variant)));
+    --m3-tertiary: var(--md-sys-color-tertiary, var(--accent-color, #256768));
+    --m3-on-tertiary: var(--md-sys-color-on-tertiary, #ffffff);
+    --m3-error: var(--md-sys-color-error, var(--error-color, #ba1a1a));
+    --m3-on-error: var(--md-sys-color-on-error, #ffffff);
+
+    --m3-surface-container-lowest: var(--md-sys-color-surface-container-lowest, #ffffff);
+    --m3-surface-container-low: var(--md-sys-color-surface-container-low, var(--m3-card-bg));
+    --m3-surface-container: var(--md-sys-color-surface-container, color-mix(in srgb, var(--m3-card-bg) 95%, var(--m3-on-surface)));
+    --m3-surface-container-high: var(--md-sys-color-surface-container-high, color-mix(in srgb, var(--m3-card-bg) 90%, var(--m3-on-surface)));
+    --m3-surface-container-highest: var(--md-sys-color-surface-container-highest, color-mix(in srgb, var(--m3-card-bg) 85%, var(--m3-on-surface)));
+    --m3-outline: var(--md-sys-color-outline, color-mix(in srgb, var(--m3-on-surface-variant) 55%, transparent));
+    --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, color-mix(in srgb, var(--m3-on-surface) 14%, transparent)));
+
+    --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 18%, var(--m3-card-bg)));
+    --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-on-surface));
+    --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 12%, var(--m3-card-bg)));
+    --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
+    --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 18%, var(--m3-card-bg)));
+    --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-on-surface));
+    --m3-error-container: var(--md-sys-color-error-container, #ffdad6);
+    --m3-on-error-container: var(--md-sys-color-on-error-container, #410002);
+
+    --m3-down: var(--m3-primary);
+    --m3-up: var(--m3-tertiary);
+    --m3-ok: var(--success-color, #146c43);
+    --m3-warn: var(--warning-color, #9a5b00);
+    --m3-bad: var(--m3-error);
+
+    --eg-accent: var(--m3-primary);
+    --eg-ok: var(--m3-ok);
+    --eg-bad: var(--m3-bad);
+    --eg-down: var(--m3-down);
+    --eg-up: var(--m3-up);
+    --eg-text: var(--m3-on-surface);
+    --eg-muted: var(--m3-on-surface-variant);
+  }
+
   /* Curated M3 Expressive Dark & Light Palettes */
+  ha-card[data-scheme="olive_sage"], #sec-confirm[data-scheme="olive_sage"] {
+    --m3-surface: #11140f;
+    --m3-card-bg: #181c15;
+    --m3-on-surface: #e1e4da;
+    --m3-on-surface-variant: #a7afa0;
+    --m3-surface-container-lowest: #0d100b;
+    --m3-surface-container-low: #181c15;
+    --m3-surface-container: #1f241c;
+    --m3-surface-container-high: #282e24;
+    --m3-surface-container-highest: #333a2e;
+    --m3-outline: #8d9387;
+    --m3-outline-variant: rgba(195, 200, 188, 0.14);
+    --m3-primary: #b4d0a7;
+    --m3-on-primary: #20361a;
+    --m3-primary-container: #364d2e;
+    --m3-on-primary-container: #d0ecc2;
+    --m3-secondary: #bfcbad;
+    --m3-secondary-container: #3f4a39;
+    --m3-on-secondary-container: #dbe7c8;
+    --m3-tertiary: #a0cfd0;
+    --m3-on-tertiary: #003738;
+    --m3-tertiary-container: #1e4d4f;
+    --m3-on-tertiary-container: #bcebed;
+    --m3-error: #f2b8b5;
+    --m3-on-error: #601410;
+    --m3-error-container: #8c1d18;
+    --m3-on-error-container: #f9dedc;
+    --m3-down: #b4d0a7; --m3-up: #a0cfd0; --m3-ok: #96d6a8; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
+    --eg-accent: #b4d0a7; --eg-ok: #96d6a8; --eg-bad: #f2b8b5; --eg-down: #b4d0a7; --eg-up: #a0cfd0; --eg-text: #e1e4da; --eg-muted: #a7afa0;
+  }
+
   ha-card[data-scheme="tonal_ocean"], #sec-confirm[data-scheme="tonal_ocean"] {
     --m3-surface: #0f1419;
+    --m3-card-bg: #171c22;
     --m3-on-surface: #dee3ea;
     --m3-on-surface-variant: #9fb0be;
     --m3-surface-container-lowest: #0a0f14;
     --m3-surface-container-low: #171c22;
-    --m3-surface-container: #1b2026;
-    --m3-surface-container-high: #252c33;
-    --m3-surface-container-highest: #30373f;
-    --m3-outline: #798996;
-    --m3-outline-variant: rgba(159, 176, 190, 0.18);
-    --m3-primary: #84d2fb;
-    --m3-on-primary: #003549;
-    --m3-primary-container: #004d6c;
-    --m3-on-primary-container: #c7e7ff;
+    --m3-surface-container: #1d232b;
+    --m3-surface-container-high: #262e37;
+    --m3-surface-container-highest: #303943;
+    --m3-outline: #7c8c99;
+    --m3-outline-variant: rgba(159, 176, 190, 0.14);
+    --m3-primary: #8fcdf0;
+    --m3-on-primary: #06344b;
+    --m3-primary-container: #184359;
+    --m3-on-primary-container: #cce9ff;
     --m3-secondary: #b5cad9;
-    --m3-secondary-container: #2c4455;
+    --m3-secondary-container: #314452;
     --m3-on-secondary-container: #d2e7f7;
-    --m3-tertiary: #78dca9;
-    --m3-on-tertiary: #003824;
-    --m3-tertiary-container: #005136;
-    --m3-on-tertiary-container: #95f9c4;
-    --m3-error: #ffb4ab;
-    --m3-on-error: #690005;
-    --m3-error-container: #93000a;
-    --m3-on-error-container: #ffdad6;
-    --m3-down: #84d2fb; --m3-up: #78dca9; --m3-ok: #78dca9; --m3-bad: #ffb4ab;
-    --eg-accent: #84d2fb; --eg-ok: #78dca9; --eg-bad: #ffb4ab; --eg-down: #84d2fb; --eg-up: #78dca9; --eg-text: #dee3ea; --eg-muted: #9fb0be;
+    --m3-tertiary: #84d5b1;
+    --m3-on-tertiary: #063726;
+    --m3-tertiary-container: #134736;
+    --m3-on-tertiary-container: #aaf3cf;
+    --m3-error: #f2b8b5;
+    --m3-on-error: #601410;
+    --m3-error-container: #8c1d18;
+    --m3-on-error-container: #f9dedc;
+    --m3-down: #8fcdf0; --m3-up: #84d5b1; --m3-ok: #7fd4a8; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
+    --eg-accent: #8fcdf0; --eg-ok: #7fd4a8; --eg-bad: #f2b8b5; --eg-down: #8fcdf0; --eg-up: #84d5b1; --eg-text: #dee3ea; --eg-muted: #9fb0be;
   }
 
   ha-card[data-scheme="expressive_indigo"], #sec-confirm[data-scheme="expressive_indigo"] {
     --m3-surface: #12131b;
+    --m3-card-bg: #191b24;
     --m3-on-surface: #e3e2ee;
     --m3-on-surface-variant: #a8acc2;
     --m3-surface-container-lowest: #0d0e15;
     --m3-surface-container-low: #191b24;
-    --m3-surface-container: #1d1f29;
-    --m3-surface-container-high: #272a36;
-    --m3-surface-container-highest: #323542;
+    --m3-surface-container: #20232f;
+    --m3-surface-container-high: #292d3b;
+    --m3-surface-container-highest: #333747;
     --m3-outline: #82869c;
-    --m3-outline-variant: rgba(168, 172, 194, 0.18);
+    --m3-outline-variant: rgba(168, 172, 194, 0.14);
     --m3-primary: #bac3ff;
     --m3-on-primary: #1a2878;
-    --m3-primary-container: #303f9f;
+    --m3-primary-container: #313d78;
     --m3-on-primary-container: #dee0ff;
     --m3-secondary: #c1c5dc;
-    --m3-secondary-container: #3e4463;
+    --m3-secondary-container: #3d435e;
     --m3-on-secondary-container: #dfe2fb;
-    --m3-tertiary: #efb8c8;
+    --m3-tertiary: #e6b8c9;
     --m3-on-tertiary: #492532;
-    --m3-tertiary-container: #633b48;
+    --m3-tertiary-container: #5c3947;
     --m3-on-tertiary-container: #ffd8e4;
-    --m3-error: #ffb4ab;
-    --m3-on-error: #690005;
-    --m3-error-container: #93000a;
-    --m3-on-error-container: #ffdad6;
-    --m3-down: #bac3ff; --m3-up: #efb8c8; --m3-ok: #7ddda9; --m3-bad: #ffb4ab;
-    --eg-accent: #bac3ff; --eg-ok: #7ddda9; --eg-bad: #ffb4ab; --eg-down: #bac3ff; --eg-up: #efb8c8; --eg-text: #e3e2ee; --eg-muted: #a8acc2;
+    --m3-error: #f2b8b5;
+    --m3-on-error: #601410;
+    --m3-error-container: #8c1d18;
+    --m3-on-error-container: #f9dedc;
+    --m3-down: #bac3ff; --m3-up: #e6b8c9; --m3-ok: #8ad3a7; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
+    --eg-accent: #bac3ff; --eg-ok: #8ad3a7; --eg-bad: #f2b8b5; --eg-down: #bac3ff; --eg-up: #e6b8c9; --eg-text: #e3e2ee; --eg-muted: #a8acc2;
   }
 
   ha-card[data-scheme="emerald_sage"], #sec-confirm[data-scheme="emerald_sage"] {
     --m3-surface: #101512;
+    --m3-card-bg: #171d19;
     --m3-on-surface: #dee5df;
     --m3-on-surface-variant: #9eb0a5;
     --m3-surface-container-lowest: #0b0f0d;
     --m3-surface-container-low: #171d19;
-    --m3-surface-container: #1b211d;
-    --m3-surface-container-high: #252c27;
-    --m3-surface-container-highest: #303732;
+    --m3-surface-container: #1d2520;
+    --m3-surface-container-high: #262f29;
+    --m3-surface-container-highest: #303a34;
     --m3-outline: #798a80;
-    --m3-outline-variant: rgba(158, 176, 165, 0.18);
-    --m3-primary: #82d9a8;
-    --m3-on-primary: #00391f;
-    --m3-primary-container: #005231;
-    --m3-on-primary-container: #9ef6c3;
+    --m3-outline-variant: rgba(158, 176, 165, 0.14);
+    --m3-primary: #8fd6ae;
+    --m3-on-primary: #073821;
+    --m3-primary-container: #1b4b32;
+    --m3-on-primary-container: #b7f3cf;
     --m3-secondary: #b5ccb9;
-    --m3-secondary-container: #354b3e;
+    --m3-secondary-container: #34483c;
     --m3-on-secondary-container: #d0e8d7;
-    --m3-tertiary: #9fd0ea;
-    --m3-on-tertiary: #003549;
-    --m3-tertiary-container: #1a4c62;
-    --m3-on-tertiary-container: #c3e8ff;
-    --m3-error: #ffb4ab;
-    --m3-on-error: #690005;
-    --m3-error-container: #93000a;
-    --m3-on-error-container: #ffdad6;
-    --m3-down: #82d9a8; --m3-up: #9fd0ea; --m3-ok: #82d9a8; --m3-bad: #ffb4ab;
-    --eg-accent: #82d9a8; --eg-ok: #82d9a8; --eg-bad: #ffb4ab; --eg-down: #82d9a8; --eg-up: #9fd0ea; --eg-text: #dee5df; --eg-muted: #9eb0a5;
+    --m3-tertiary: #a2cde2;
+    --m3-on-tertiary: #063448;
+    --m3-tertiary-container: #1b485b;
+    --m3-on-tertiary-container: #c5e8fa;
+    --m3-error: #f2b8b5;
+    --m3-on-error: #601410;
+    --m3-error-container: #8c1d18;
+    --m3-on-error-container: #f9dedc;
+    --m3-down: #8fd6ae; --m3-up: #a2cde2; --m3-ok: #8fd6ae; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
+    --eg-accent: #8fd6ae; --eg-ok: #8fd6ae; --eg-bad: #f2b8b5; --eg-down: #8fd6ae; --eg-up: #a2cde2; --eg-text: #dee5df; --eg-muted: #9eb0a5;
   }
 
   ha-card[data-scheme="vibrant_violet"], #sec-confirm[data-scheme="vibrant_violet"] {
     --m3-surface: #15121b;
+    --m3-card-bg: #1d1923;
     --m3-on-surface: #e7e0ee;
     --m3-on-surface-variant: #b3a8c4;
     --m3-surface-container-lowest: #100d15;
     --m3-surface-container-low: #1d1923;
-    --m3-surface-container: #211d28;
-    --m3-surface-container-high: #2b2734;
-    --m3-surface-container-highest: #363240;
+    --m3-surface-container: #24202c;
+    --m3-surface-container-high: #2e2938;
+    --m3-surface-container-highest: #383344;
     --m3-outline: #8d829e;
-    --m3-outline-variant: rgba(179, 168, 196, 0.18);
-    --m3-primary: #d3bcff;
+    --m3-outline-variant: rgba(179, 168, 196, 0.14);
+    --m3-primary: #d0bcff;
     --m3-on-primary: #381e72;
-    --m3-primary-container: #4f378b;
+    --m3-primary-container: #49387a;
     --m3-on-primary-container: #eaddff;
     --m3-secondary: #ccc2dc;
-    --m3-secondary-container: #4a4158;
+    --m3-secondary-container: #453d54;
     --m3-on-secondary-container: #e8def8;
-    --m3-tertiary: #80d9c8;
-    --m3-on-tertiary: #003731;
-    --m3-tertiary-container: #005047;
-    --m3-on-tertiary-container: #9df5e4;
-    --m3-error: #ffb4ab;
-    --m3-on-error: #690005;
-    --m3-error-container: #93000a;
-    --m3-on-error-container: #ffdad6;
-    --m3-down: #d3bcff; --m3-up: #80d9c8; --m3-ok: #80d9c8; --m3-bad: #ffb4ab;
-    --eg-accent: #d3bcff; --eg-ok: #80d9c8; --eg-bad: #ffb4ab; --eg-down: #d3bcff; --eg-up: #80d9c8; --eg-text: #e7e0ee; --eg-muted: #b3a8c4;
+    --m3-tertiary: #8cd3c6;
+    --m3-on-tertiary: #063631;
+    --m3-tertiary-container: #194a43;
+    --m3-on-tertiary-container: #a8f0e2;
+    --m3-error: #f2b8b5;
+    --m3-on-error: #601410;
+    --m3-error-container: #8c1d18;
+    --m3-on-error-container: #f9dedc;
+    --m3-down: #d0bcff; --m3-up: #8cd3c6; --m3-ok: #8ad3a7; --m3-warn: #e8c26b; --m3-bad: #f2b8b5;
+    --eg-accent: #d0bcff; --eg-ok: #8ad3a7; --eg-bad: #f2b8b5; --eg-down: #d0bcff; --eg-up: #8cd3c6; --eg-text: #e7e0ee; --eg-muted: #b3a8c4;
   }
 
   ha-card[data-scheme="material_light"], #sec-confirm[data-scheme="material_light"] {
-    --m3-surface: #f8f9fc;
+    --m3-surface: #f4f6fa;
+    --m3-card-bg: #ffffff;
     --m3-on-surface: #191c20;
-    --m3-on-surface-variant: #43474e;
+    --m3-on-surface-variant: #444952;
     --m3-surface-container-lowest: #ffffff;
-    --m3-surface-container-low: #f0f3f8;
-    --m3-surface-container: #eaedf4;
-    --m3-surface-container-high: #e3e8f0;
-    --m3-surface-container-highest: #dce2ec;
-    --m3-outline: #73777f;
-    --m3-outline-variant: #c3c7cf;
-    --m3-primary: #006398;
+    --m3-surface-container-low: #f7f9fc;
+    --m3-surface-container: #f1f4f9;
+    --m3-surface-container-high: #e8edf5;
+    --m3-surface-container-highest: #dfe5ef;
+    --m3-outline: #737882;
+    --m3-outline-variant: rgba(25, 28, 32, 0.11);
+    --m3-primary: #0b6190;
     --m3-on-primary: #ffffff;
-    --m3-primary-container: #cce5ff;
-    --m3-on-primary-container: #001d31;
+    --m3-primary-container: #d3e9fb;
+    --m3-on-primary-container: #07283d;
     --m3-secondary: #51606f;
-    --m3-secondary-container: #d5e4f5;
-    --m3-on-secondary-container: #0f1d2a;
-    --m3-tertiary: #006c4c;
+    --m3-secondary-container: #dce6f2;
+    --m3-on-secondary-container: #132231;
+    --m3-tertiary: #116b4d;
     --m3-on-tertiary: #ffffff;
-    --m3-tertiary-container: #8af8c8;
-    --m3-on-tertiary-container: #002114;
-    --m3-error: #ba1a1a;
+    --m3-tertiary-container: #c7f0dc;
+    --m3-on-tertiary-container: #08291d;
+    --m3-error: #b3261e;
     --m3-on-error: #ffffff;
-    --m3-error-container: #ffdad6;
-    --m3-on-error-container: #410002;
-    --m3-down: #006398; --m3-up: #006c4c; --m3-ok: #006c4c; --m3-warn: #9a5b00; --m3-bad: #ba1a1a;
-    --eg-accent: #006398; --eg-ok: #006c4c; --eg-bad: #ba1a1a; --eg-down: #006398; --eg-up: #006c4c; --eg-text: #191c20; --eg-muted: #43474e;
+    --m3-error-container: #f9dedc;
+    --m3-on-error-container: #410e0b;
+    --m3-down: #0b6190; --m3-up: #116b4d; --m3-ok: #146c43; --m3-warn: #9a5b00; --m3-bad: #b3261e;
+    --eg-accent: #0b6190; --eg-ok: #146c43; --eg-bad: #b3261e; --eg-down: #0b6190; --eg-up: #116b4d; --eg-text: #191c20; --eg-muted: #444952;
   }
 
   /* Standard Motion Scheme (Critically Damped, Zero Bounce) */
@@ -787,20 +875,24 @@ const CARD_CSS = `
     animation: m3Ripple 520ms cubic-bezier(0.2, 0, 0, 1) forwards;
   }
 
-  /* Main Surface Container (Borderless M3 Expressive Shell) */
+  /* Main Surface Container (Seamless HA / Material You Card Shell) */
   ha-card {
     display: block;
     position: relative;
     overflow: hidden;
-    background: var(--m3-surface-container);
+    background: var(--m3-card-bg);
     color: var(--m3-on-surface);
     border-radius: var(--ha-card-border-radius, var(--m3-shape-xxl));
     padding: 20px;
-    border: none;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.14);
+    border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--m3-outline-variant));
+    box-shadow: var(--ha-card-box-shadow, none);
     box-sizing: border-box;
     font-variant-numeric: tabular-nums;
     font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, -apple-system, sans-serif);
+  }
+  ha-card[data-scheme] {
+    border: 1px solid var(--m3-outline-variant);
+    box-shadow: none;
   }
   .compact { padding: 14px; }
   .hidden { display: none !important; }
@@ -885,8 +977,16 @@ const CARD_CSS = `
     font-size: 12px;
     font-weight: 700;
   }
-  .pill.online { background: var(--m3-tertiary-container); color: var(--m3-on-tertiary-container); }
-  .pill.offline { background: var(--m3-error-container); color: var(--m3-on-error-container); }
+  .pill.online {
+    background: color-mix(in srgb, var(--m3-ok) 15%, var(--m3-surface-container-high));
+    color: var(--m3-ok);
+    border: 1px solid color-mix(in srgb, var(--m3-ok) 26%, transparent);
+  }
+  .pill.offline {
+    background: color-mix(in srgb, var(--m3-error) 15%, var(--m3-surface-container-high));
+    color: var(--m3-error);
+    border: 1px solid color-mix(in srgb, var(--m3-error) 28%, transparent);
+  }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .pill.online .dot { animation: egPulse 2.4s ease-in-out infinite; }
 
@@ -925,7 +1025,12 @@ const CARD_CSS = `
   }
   .pill-btn:hover { transform: translateY(-1px); }
   .pill-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.96); }
-  .pill-btn.danger-btn { background: var(--m3-error); color: var(--m3-on-error); padding: 9px 18px; }
+  .pill-btn.danger-btn {
+    background: color-mix(in srgb, var(--m3-error) 16%, var(--m3-surface-container-high));
+    color: var(--m3-error);
+    border: 1px solid color-mix(in srgb, var(--m3-error) 34%, transparent);
+    padding: 9px 18px;
+  }
 
   /* 2. Editorial Hero Traffic Bento Cards + Expressive Wavy WAN Bridge */
   .hero-traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -940,8 +1045,16 @@ const CARD_CSS = `
     transition: transform var(--m3-spring-fast-spatial);
   }
   .flow-card:hover { transform: translateY(-2px); }
-  .flow-card.down { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
-  .flow-card.up { background: var(--m3-tertiary-container); color: var(--m3-on-tertiary-container); }
+  .flow-card.down {
+    background: linear-gradient(155deg, color-mix(in srgb, var(--m3-primary-container) 54%, var(--m3-surface-container)), color-mix(in srgb, var(--m3-primary-container) 22%, var(--m3-surface-container)));
+    color: var(--m3-on-surface);
+    border: 1px solid color-mix(in srgb, var(--m3-primary) 20%, transparent);
+  }
+  .flow-card.up {
+    background: linear-gradient(155deg, color-mix(in srgb, var(--m3-tertiary-container) 50%, var(--m3-surface-container)), color-mix(in srgb, var(--m3-tertiary-container) 20%, var(--m3-surface-container)));
+    color: var(--m3-on-surface);
+    border: 1px solid color-mix(in srgb, var(--m3-tertiary) 20%, transparent);
+  }
   .flow-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .flow-lbl-wrap { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; }
   .flow-ico-badge {
@@ -959,7 +1072,8 @@ const CARD_CSS = `
     font-weight: 700;
     border-radius: var(--m3-shape-full);
     padding: 3px 9px;
-    background: color-mix(in srgb, currentColor 12%, transparent);
+    background: color-mix(in srgb, var(--m3-on-surface) 8%, transparent);
+    color: var(--m3-on-surface-variant);
   }
   .flow-val { font-size: 30px; font-weight: 800; line-height: 1.04; letter-spacing: -0.03em; margin-top: 2px; }
   .flow-unit { font-size: 12.5px; font-weight: 700; opacity: 0.78; margin-left: 4px; }
@@ -972,7 +1086,7 @@ const CARD_CSS = `
     margin-top: 10px;
     padding: 7px 8px 7px 14px;
     border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     font-size: 11.5px;
     font-weight: 700;
     color: var(--m3-on-surface-variant);
@@ -1009,8 +1123,9 @@ const CARD_CSS = `
     margin-top: 16px;
     padding: 5px;
     border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container-highest);
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
+    background: var(--m3-surface-container-high);
+    border: 1px solid var(--m3-outline-variant);
+    box-shadow: none;
   }
   .tab-btn {
     border: none;
@@ -1054,7 +1169,7 @@ const CARD_CSS = `
   /* 4. Sculptural 5-Port Switchboard & Tonal Inspector */
   .faceplate-shell {
     border-radius: 28px;
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     padding: 14px;
   }
   .faceplate-bar {
@@ -1072,8 +1187,9 @@ const CARD_CSS = `
     border-radius: var(--m3-shape-full);
     font-size: 11px;
     font-weight: 700;
-    background: var(--m3-tertiary-container);
-    color: var(--m3-on-tertiary-container);
+    background: color-mix(in srgb, var(--m3-ok) 15%, var(--m3-surface-container-high));
+    color: var(--m3-ok);
+    border: 1px solid color-mix(in srgb, var(--m3-ok) 24%, transparent);
   }
   .faceplate {
     display: grid;
@@ -1094,7 +1210,7 @@ const CARD_CSS = `
     min-width: 0;
     overflow: hidden;
     border-radius: 18px;
-    background: var(--m3-surface-container);
+    background: var(--m3-surface-container-lowest);
     cursor: pointer;
     border: none;
     transition: border-radius var(--m3-spring-fast-spatial),
@@ -1106,9 +1222,9 @@ const CARD_CSS = `
   .port-tile:active { border-radius: var(--m3-shape-sm); transform: scale(0.94); }
   .port-tile.selected {
     border-radius: 24px;
-    background: var(--m3-primary);
-    color: var(--m3-on-primary) !important;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+    background: color-mix(in srgb, var(--m3-primary-container) 78%, var(--m3-surface-container-high));
+    color: var(--m3-on-primary-container) !important;
+    box-shadow: inset 0 0 0 1.5px var(--m3-primary), 0 4px 12px rgba(0, 0, 0, 0.14);
   }
   .port-top { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 700; white-space: nowrap; width: 100%; max-width: 100%; }
   .port-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -1131,9 +1247,9 @@ const CARD_CSS = `
     color: var(--m3-on-primary-container);
     flex-shrink: 0;
   }
-  .port-tile.selected .port-wan-code { background: var(--m3-on-primary); color: var(--m3-primary); }
+  .port-tile.selected .port-wan-code { background: var(--m3-primary); color: var(--m3-on-primary); }
   .port-role { font-size: 9.5px; font-weight: 600; color: var(--m3-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
-  .port-tile.selected .port-role, .port-tile.selected .port-speed { color: var(--m3-on-primary) !important; }
+  .port-tile.selected .port-role, .port-tile.selected .port-speed { color: var(--m3-on-primary-container) !important; }
 
   /* Android 16 / M3 Expressive Grouped List Architecture */
   .m3-group-list {
@@ -1143,7 +1259,7 @@ const CARD_CSS = `
   }
   .m3-group-item {
     border-radius: var(--m3-shape-xs);
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     transition: border-radius var(--m3-spring-fast-spatial), background-color var(--m3-spring-fast-effects);
   }
   .m3-group-item:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
@@ -1164,7 +1280,7 @@ const CARD_CSS = `
   .port-insp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .port-insp-title { display: flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 800; flex-wrap: wrap; }
   .port-insp-status { padding: 3px 10px; border-radius: var(--m3-shape-full); font-size: 10px; font-weight: 800; letter-spacing: 0.04em; }
-  .port-insp-status.up { background: var(--m3-tertiary-container); color: var(--m3-on-tertiary-container); }
+  .port-insp-status.up { background: color-mix(in srgb, var(--m3-ok) 15%, var(--m3-surface-container-highest)); color: var(--m3-ok); border: 1px solid color-mix(in srgb, var(--m3-ok) 26%, transparent); }
   .port-insp-status.down { background: var(--m3-surface-container-highest); color: var(--m3-on-surface-variant); }
   .port-insp-mode { padding: 3px 10px; border-radius: var(--m3-shape-full); font-size: 10.5px; font-weight: 700; background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
   .port-kv-item {
@@ -1238,7 +1354,7 @@ const CARD_CSS = `
   /* 5. M3 Expressive Track-Gap Gauges, Segmented Linear Bars & Stat Bento */
   .res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
   .gauge-card {
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     border-radius: 26px;
     padding: 14px 16px;
     display: flex;
@@ -1258,7 +1374,7 @@ const CARD_CSS = `
 
   .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .stat-tile {
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     border-radius: 22px;
     padding: 12px 8px;
     display: flex;
@@ -1270,7 +1386,11 @@ const CARD_CSS = `
   }
   .stat-tile:hover { border-radius: 26px; background: var(--m3-surface-container-high); transform: translateY(-2px); }
   .stat-tile:active { border-radius: 12px; transform: scale(0.95); }
-  .stat-tile.has-blocked { background: var(--m3-error-container); color: var(--m3-on-error-container); }
+  .stat-tile.has-blocked {
+    background: color-mix(in srgb, var(--m3-error-container) 32%, var(--m3-surface-container));
+    color: var(--m3-on-surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m3-error) 28%, transparent);
+  }
   .stat-ico-pill {
     width: 28px;
     height: 28px;
@@ -1282,10 +1402,14 @@ const CARD_CSS = `
     color: var(--m3-on-surface-variant);
     margin-bottom: 2px;
   }
-  .stat-tile.has-blocked .stat-ico-pill { background: var(--m3-error); color: var(--m3-on-error); }
+  .stat-tile.has-blocked .stat-ico-pill {
+    background: color-mix(in srgb, var(--m3-error) 18%, var(--m3-surface-container-high));
+    color: var(--m3-error);
+  }
   .stat-num { font-size: 22px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+  .stat-tile.has-blocked .stat-num { color: var(--m3-error); }
   .stat-lbl { font-size: 11px; font-weight: 700; color: var(--m3-on-surface-variant); }
-  .stat-tile.has-blocked .stat-lbl { color: var(--m3-on-error-container); }
+  .stat-tile.has-blocked .stat-lbl { color: var(--m3-on-surface-variant); }
 
   /* 6. Expressive VLAN Segment Bento (Distinct M3 Shapes) */
   .res-banner { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -1293,7 +1417,7 @@ const CARD_CSS = `
   .uptime-card {
     flex: 1;
     min-width: 145px;
-    background: var(--m3-secondary-container);
+    background: color-mix(in srgb, var(--m3-secondary-container) 62%, var(--m3-surface-container));
     color: var(--m3-on-secondary-container);
     border-radius: 26px;
     padding: 14px 16px;
@@ -1308,8 +1432,8 @@ const CARD_CSS = `
 
   .vlan-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .vlan-card {
-    background: var(--m3-surface-container-low);
-    border: none;
+    background: var(--m3-surface-container);
+    border: 1px solid var(--m3-outline-variant);
     border-radius: 26px;
     padding: 14px 15px;
     cursor: pointer;
@@ -1348,16 +1472,16 @@ const CARD_CSS = `
   .vlan-card:hover .vlan-shape-bg { transform: rotate(10deg) scale(1.06); }
   .vlan-shape-ico { position: absolute; width: 17px; height: 17px; }
 
-  .vlan-tone-main { background: color-mix(in srgb, var(--m3-primary-container) 18%, var(--m3-surface-container-low)); }
+  .vlan-tone-main { background: color-mix(in srgb, var(--m3-primary-container) 14%, var(--m3-surface-container)); }
   .vlan-tone-main .vlan-ico { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
-  .vlan-tone-iot { background: color-mix(in srgb, var(--m3-tertiary-container) 18%, var(--m3-surface-container-low)); }
+  .vlan-tone-iot { background: color-mix(in srgb, var(--m3-tertiary-container) 14%, var(--m3-surface-container)); }
   .vlan-shape-badge.vlan-tone-iot { background: transparent; color: var(--m3-tertiary-container); }
   .vlan-shape-badge.vlan-tone-iot .vlan-shape-ico { color: var(--m3-on-tertiary-container); }
-  .vlan-tone-cctv { background: color-mix(in srgb, var(--m3-secondary-container) 20%, var(--m3-surface-container-low)); }
+  .vlan-tone-cctv { background: color-mix(in srgb, var(--m3-secondary-container) 14%, var(--m3-surface-container)); }
   .vlan-shape-badge.vlan-tone-cctv { background: transparent; color: var(--m3-secondary-container); }
   .vlan-shape-badge.vlan-tone-cctv .vlan-shape-ico { color: var(--m3-on-secondary-container); }
-  .vlan-tone-guest { background: color-mix(in srgb, var(--m3-warn) 7%, var(--m3-surface-container-low)); }
-  .vlan-tone-guest .vlan-ico { border-radius: 50%; background: color-mix(in srgb, var(--m3-warn) 24%, var(--m3-surface-container-high)); color: var(--m3-warn); }
+  .vlan-tone-guest { background: color-mix(in srgb, var(--m3-warn) 5%, var(--m3-surface-container)); }
+  .vlan-tone-guest .vlan-ico { border-radius: 50%; background: color-mix(in srgb, var(--m3-warn) 18%, var(--m3-surface-container-high)); color: var(--m3-warn); }
 
   .vlan-wifi-chip {
     display: inline-flex;
@@ -1383,7 +1507,7 @@ const CARD_CSS = `
     border-radius: var(--m3-shape-full);
     font-size: 10px;
     font-weight: 700;
-    background: color-mix(in srgb, var(--m3-warn) 20%, var(--m3-surface-container-high));
+    background: color-mix(in srgb, var(--m3-warn) 14%, var(--m3-surface-container-high));
     color: var(--m3-warn);
   }
 
@@ -1399,7 +1523,7 @@ const CARD_CSS = `
     min-width: 0;
     border-radius: 26px;
     border: none;
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     color: var(--m3-on-surface);
     font-family: inherit;
     cursor: pointer;
@@ -1408,7 +1532,11 @@ const CARD_CSS = `
   }
   .ctrl-tile:hover { border-radius: 30px; transform: translateY(-2px); }
   .ctrl-tile:active { border-radius: 16px; transform: scale(0.96); }
-  .ctrl-tile.on { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+  .ctrl-tile.on {
+    background: color-mix(in srgb, var(--m3-primary-container) 44%, var(--m3-surface-container));
+    color: var(--m3-on-surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m3-primary) 24%, transparent);
+  }
   .ctrl-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
   .ctrl-tile-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
   .ctrl-tile-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
@@ -1426,15 +1554,15 @@ const CARD_CSS = `
   }
   .ctrl-tile.on .ctrl-ico, .ssid-row.on .ctrl-ico {
     border-radius: 50%;
-    background: var(--m3-primary);
-    color: var(--m3-on-primary);
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
   }
   .ctrl-txt { min-width: 0; flex: 1; }
   .ctrl-name { font-size: 13.5px; font-weight: 800; line-height: 1.25; }
   .ctrl-tile .ctrl-name { white-space: normal; overflow-wrap: anywhere; }
   .ssid-row .ctrl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ctrl-state { font-size: 11px; color: var(--m3-on-surface-variant); font-weight: 600; margin-top: 2px; }
-  .ctrl-tile.on .ctrl-state, .ssid-row.on .ctrl-state { color: var(--m3-on-primary-container); opacity: 0.85; }
+  .ctrl-tile.on .ctrl-state, .ssid-row.on .ctrl-state { color: var(--m3-primary); opacity: 1; }
 
   /* Material Web <md-switch icons> 52x32 Track */
   .tg-track {
@@ -1488,14 +1616,14 @@ const CARD_CSS = `
     gap: 12px;
     padding: 13px 15px;
     border: none;
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     color: var(--m3-on-surface);
     font-family: inherit;
     cursor: pointer;
     text-align: left;
   }
   .ssid-row:active { border-radius: 22px; transform: scale(0.99); }
-  .ssid-row.on { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+  .ssid-row.on { background: color-mix(in srgb, var(--m3-primary-container) 28%, var(--m3-surface-container)); color: var(--m3-on-surface); }
   .vlan-pill {
     display: inline-block;
     margin-left: 6px;
@@ -1503,17 +1631,19 @@ const CARD_CSS = `
     border-radius: var(--m3-shape-full);
     font-size: 10px;
     font-weight: 700;
-    background: color-mix(in srgb, currentColor 12%, transparent);
+    background: color-mix(in srgb, var(--m3-on-surface) 10%, transparent);
     vertical-align: middle;
   }
 
   .ctrl-group {
     background: var(--m3-surface-container-low);
+    border: 1px solid var(--m3-outline-variant);
     border-radius: 28px;
     padding: 16px;
     margin-bottom: 10px;
   }
-  .fw-group { background: color-mix(in srgb, var(--m3-warn) 8%, var(--m3-surface-container-low)); }
+  .fw-group { background: var(--m3-surface-container-low); border: 1px solid color-mix(in srgb, var(--m3-warn) 24%, transparent); }
+  .fw-group .section-title svg { color: var(--m3-warn); }
 
   /* Connected Segmented Button Group & Filter Chips */
   .seg-row { display: flex; gap: 4px; flex-wrap: wrap; background: var(--m3-surface-container-highest); padding: 4px; border-radius: var(--m3-shape-full); }
@@ -1608,7 +1738,7 @@ const CARD_CSS = `
     padding: 7px 13px;
     border-radius: var(--m3-shape-sm);
     border: 1px solid var(--m3-outline-variant);
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
     color: var(--m3-on-surface-variant);
     font-family: inherit;
     font-size: 11.5px;
@@ -1634,11 +1764,16 @@ const CARD_CSS = `
     justify-content: space-between;
     gap: 12px;
     padding: 12px 14px;
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
   }
   .client-row.is-expanded { border-radius: 22px; background: var(--m3-surface-container-high); }
-  .client-row.blocked { border-radius: 22px; background: var(--m3-error-container); color: var(--m3-on-error-container); }
-  .client-row.blocked .client-meta, .client-row.blocked .rate-badge { color: var(--m3-on-error-container); opacity: 0.85; }
+  .client-row.blocked {
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--m3-error-container) 30%, var(--m3-surface-container));
+    color: var(--m3-on-surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m3-error) 26%, transparent);
+  }
+  .client-row.blocked .client-meta, .client-row.blocked .rate-badge { color: var(--m3-on-surface-variant); opacity: 1; }
   .client-avatar {
     width: 40px;
     height: 40px;
@@ -1650,7 +1785,11 @@ const CARD_CSS = `
     background: var(--m3-surface-container-highest);
     color: var(--m3-primary);
   }
-  .client-row.blocked .client-avatar { border-radius: 50%; background: var(--m3-error); color: var(--m3-on-error); }
+  .client-row.blocked .client-avatar {
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--m3-error) 20%, var(--m3-surface-container-high));
+    color: var(--m3-error);
+  }
   .client-main { min-width: 0; flex: 1; cursor: pointer; display: flex; align-items: center; gap: 11px; }
   .client-info { min-width: 0; flex: 1; }
   .client-name { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1676,17 +1815,21 @@ const CARD_CSS = `
   .act-btn {
     padding: 8px 15px;
     border-radius: var(--m3-shape-full);
-    border: none;
+    border: 1px solid color-mix(in srgb, var(--m3-error) 24%, transparent);
     font-family: inherit;
     font-size: 11.5px;
     font-weight: 700;
     cursor: pointer;
-    background: var(--m3-error-container);
-    color: var(--m3-on-error-container);
+    background: color-mix(in srgb, var(--m3-error) 13%, var(--m3-surface-container-high));
+    color: var(--m3-error);
     transition: border-radius var(--m3-spring-fast-spatial), transform var(--m3-spring-fast-spatial);
   }
   .act-btn:active { border-radius: var(--m3-shape-sm); transform: scale(0.95); }
-  .act-btn.unblock { background: var(--m3-tertiary); color: var(--m3-on-tertiary); }
+  .act-btn.unblock {
+    background: color-mix(in srgb, var(--m3-ok) 16%, var(--m3-surface-container-high));
+    color: var(--m3-ok);
+    border-color: color-mix(in srgb, var(--m3-ok) 30%, transparent);
+  }
 
   /* 9. Network Tab: Grouped Rows & Error Maintenance Surface */
   .net-grid { display: flex; flex-direction: column; gap: 12px; }
@@ -1697,7 +1840,7 @@ const CARD_CSS = `
     gap: 10px;
     padding: 12px 15px;
     font-size: 12.5px;
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
   }
   .net-kv-lbl { display: inline-flex; align-items: center; gap: 9px; color: var(--m3-on-surface-variant); font-weight: 600; min-width: 0; }
   .net-kv-val { font-weight: 800; color: var(--m3-on-surface); text-align: right; }
@@ -1712,16 +1855,17 @@ const CARD_CSS = `
     color: var(--m3-on-surface-variant);
     padding: 12px 15px;
     border-radius: 20px;
-    background: var(--m3-surface-container-low);
+    background: var(--m3-surface-container);
   }
   .empty-msg { font-size: 12.5px; color: var(--m3-on-surface-variant); padding: 18px; text-align: center; }
   .danger-zone {
     border-radius: 28px;
     padding: 16px;
-    background: var(--m3-error-container);
-    color: var(--m3-on-error-container);
+    background: color-mix(in srgb, var(--m3-error-container) 28%, var(--m3-surface-container));
+    color: var(--m3-on-surface);
+    border: 1px solid color-mix(in srgb, var(--m3-error) 26%, transparent);
   }
-  .danger-zone .sub-muted { font-size: 11.5px; opacity: 0.85; margin-top: 2px; }
+  .danger-zone .sub-muted { font-size: 11.5px; color: var(--m3-on-surface-variant); opacity: 1; margin-top: 2px; }
 
   /* 10. M3 Expressive Confirmation Dialog */
   .confirm-backdrop {
@@ -1741,6 +1885,7 @@ const CARD_CSS = `
     width: min(380px, 100%);
     background: var(--m3-surface-container-high);
     color: var(--m3-on-surface);
+    border: 1px solid var(--m3-outline-variant);
     border-radius: var(--m3-shape-xl);
     padding: 24px;
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
@@ -1753,7 +1898,10 @@ const CARD_CSS = `
     font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, -apple-system, sans-serif);
     box-sizing: border-box;
   }
-  .confirm-card.danger { background: color-mix(in srgb, var(--m3-error-container) 32%, var(--m3-surface-container-high)); }
+  .confirm-card.danger {
+    background: var(--m3-surface-container-high);
+    border-color: color-mix(in srgb, var(--m3-error) 28%, transparent);
+  }
   .confirm-ico-wrap {
     position: relative;
     width: 56px;
@@ -1763,10 +1911,10 @@ const CARD_CSS = `
     justify-content: center;
     color: var(--m3-primary-container);
   }
-  .confirm-card.danger .confirm-ico-wrap { color: var(--m3-error-container); }
+  .confirm-card.danger .confirm-ico-wrap { color: color-mix(in srgb, var(--m3-error-container) 58%, var(--m3-surface-container-highest)); }
   .confirm-shape-bg { width: 56px; height: 56px; }
   .confirm-ico-svg { position: absolute; width: 26px; height: 26px; color: var(--m3-on-primary-container); }
-  .confirm-card.danger .confirm-ico-svg { color: var(--m3-on-error-container); }
+  .confirm-card.danger .confirm-ico-svg { color: var(--m3-error); }
   .confirm-title { font-size: 19px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; }
   .confirm-desc { font-size: 13px; color: var(--m3-on-surface-variant); line-height: 1.5; max-width: 310px; }
   .confirm-actions { display: flex; justify-content: flex-end; width: 100%; gap: 8px; margin-top: 4px; }
@@ -1889,14 +2037,32 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     return true;
   }
 
-  _applySchemeAndMotion(el, scheme, motionStandard, noAnim, extraClasses = []) {
+  _detectHaMode() {
+    if (this._hass && this._hass.themes && typeof this._hass.themes.darkMode === "boolean") {
+      return this._hass.themes.darkMode ? "dark" : "light";
+    }
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches) {
+      return "light";
+    }
+    return "dark";
+  }
+
+  _applySchemeAndMotion(el, scheme, motionStandard, noAnim, extraClasses = [], haMode = "dark") {
     if (!el) return;
     if (scheme && scheme !== "auto") {
-      if (el.dataset) el.dataset.scheme = scheme;
+      if (el.dataset) {
+        el.dataset.scheme = scheme;
+        delete el.dataset.haMode;
+      }
       if (typeof el.setAttribute === "function") el.setAttribute("data-scheme", scheme);
+      if (typeof el.removeAttribute === "function") el.removeAttribute("data-ha-mode");
     } else {
-      if (el.dataset) delete el.dataset.scheme;
+      if (el.dataset) {
+        delete el.dataset.scheme;
+        el.dataset.haMode = haMode;
+      }
       if (typeof el.removeAttribute === "function") el.removeAttribute("data-scheme");
+      if (typeof el.setAttribute === "function") el.setAttribute("data-ha-mode", haMode);
     }
     const nextClasses = [...extraClasses];
     if (motionStandard) nextClasses.push("motion-standard");
@@ -2156,6 +2322,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const confirmHost = root.getElementById("sec-confirm");
     const online = data.internet ? data.internet.state === "on" : true;
     const scheme = this._config.color_scheme || "auto";
+    const haMode = this._detectHaMode();
     const motionStandard = this._config.motion_scheme === "standard";
     const noAnim = this._config.animations === false;
 
@@ -2163,8 +2330,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     if (this._config.compact) cardExtra.push("compact");
     if (!online) cardExtra.push("is-offline");
 
-    this._applySchemeAndMotion(card, scheme, motionStandard, noAnim, cardExtra);
-    this._applySchemeAndMotion(confirmHost, scheme, motionStandard, noAnim, []);
+    this._applySchemeAndMotion(card, scheme, motionStandard, noAnim, cardExtra, haMode);
+    this._applySchemeAndMotion(confirmHost, scheme, motionStandard, noAnim, [], haMode);
 
     this._renderHeader(data);
     this._renderToast();
@@ -2466,8 +2633,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
         return `
           <div class="port-tile m3-ripple ${isUp ? "is-up" : ""} ${selected ? "selected" : ""}" style="color:${color}" data-action="inspect-port" data-port-id="${_esc(pid)}" title="${_esc(tip)}">
-            <div class="port-top" style="color:${selected ? "var(--m3-on-primary)" : "var(--m3-on-surface)"}">
-              <span class="port-led ${isUp ? "blink" : ""}" style="background:${selected ? "var(--m3-on-primary)" : color}"></span>
+            <div class="port-top" style="color:${selected ? "var(--m3-on-primary-container)" : "var(--m3-on-surface)"}">
+              <span class="port-led ${isUp ? "blink" : ""}" style="background:${selected ? (isUp ? "var(--m3-ok)" : "var(--m3-on-primary-container)") : color}"></span>
               <span class="port-label">${_esc(panel)}</span>
             </div>
             ${_rj45Svg(color, isUp, selected)}
@@ -3536,7 +3703,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           gap: 14px;
           font-family: var(--paper-font-body1_-_font-family, "Plus Jakarta Sans", "Roboto", system-ui, sans-serif);
           padding: 8px 0;
-          color: var(--md-sys-color-on-surface, var(--primary-text-color, #e0e3e8));
+          color: var(--md-sys-color-on-surface, var(--primary-text-color, inherit));
         }
         .ed-card {
           display: flex;
@@ -3544,7 +3711,8 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           gap: 12px;
           padding: 16px;
           border-radius: 24px;
-          background: var(--md-sys-color-surface-container-low, var(--secondary-background-color, rgba(148,163,184,0.08)));
+          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
+          background: var(--md-sys-color-surface-container-low, var(--ha-card-background, var(--secondary-background-color, rgba(128, 128, 128, 0.08))));
         }
         .row { display: flex; flex-direction: column; gap: 5px; }
         .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -3552,14 +3720,14 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           font-size: 11.5px;
           font-weight: 700;
           letter-spacing: 0.02em;
-          color: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #94a3b8));
+          color: var(--md-sys-color-on-surface-variant, var(--secondary-text-color, #9aa396));
         }
         input[type="text"], input[type="number"], select {
           padding: 11px 14px;
           border-radius: 16px;
-          border: none;
-          background: var(--md-sys-color-surface-container-highest, var(--card-background-color, #1e242b));
-          color: var(--md-sys-color-on-surface, var(--primary-text-color, #e0e3e8));
+          border: 1px solid var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
+          background: var(--md-sys-color-surface-container-highest, var(--secondary-background-color, var(--card-background-color, rgba(128, 128, 128, 0.14))));
+          color: var(--md-sys-color-on-surface, var(--primary-text-color, inherit));
           font-family: inherit;
           font-size: 13px;
           font-weight: 600;
@@ -3567,7 +3735,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           transition: outline-color 0.16s ease;
         }
         input[type="text"]:focus, input[type="number"]:focus, select:focus {
-          outline-color: var(--md-sys-color-primary, var(--primary-color, #93cdf6));
+          outline-color: var(--md-sys-color-primary, var(--primary-color, #b4d0a7));
         }
         .checks { display: flex; flex-direction: column; gap: 3px; }
         .chk {
@@ -3577,16 +3745,16 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           gap: 10px;
           padding: 11px 14px;
           border-radius: 6px;
-          background: var(--md-sys-color-surface-container, rgba(148,163,184,0.08));
+          background: var(--md-sys-color-surface-container, var(--secondary-background-color, rgba(128, 128, 128, 0.1)));
           font-size: 13px;
           font-weight: 600;
-          color: var(--md-sys-color-on-surface, var(--primary-text-color, #e0e3e8));
+          color: var(--md-sys-color-on-surface, var(--primary-text-color, inherit));
           cursor: pointer;
         }
         .chk:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
         .chk:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
         .chk input[type="checkbox"] {
-          accent-color: var(--md-sys-color-primary, var(--primary-color, #93cdf6));
+          accent-color: var(--md-sys-color-primary, var(--primary-color, #b4d0a7));
           width: 18px;
           height: 18px;
           cursor: pointer;
@@ -3628,6 +3796,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
               <label for="ed-scheme">Skema Warna M3</label>
               <select id="ed-scheme">
                 <option value="auto" ${(c.color_scheme || "auto") === "auto" ? "selected" : ""}>Auto (Material You / Tema HA)</option>
+                <option value="olive_sage" ${c.color_scheme === "olive_sage" ? "selected" : ""}>Material Sage (Dark)</option>
                 <option value="tonal_ocean" ${c.color_scheme === "tonal_ocean" ? "selected" : ""}>Tonal Ocean (Dark)</option>
                 <option value="expressive_indigo" ${c.color_scheme === "expressive_indigo" ? "selected" : ""}>Expressive Indigo (Dark)</option>
                 <option value="emerald_sage" ${c.color_scheme === "emerald_sage" ? "selected" : ""}>Emerald Sage (Dark)</option>
@@ -3720,5 +3889,5 @@ if (typeof window !== "undefined") {
       preview: true,
     });
   }
-  console.info(`%c RUIJIE-REYEE-EG105G-CARD %c v${CARD_VERSION} `, "color:#00344d;background:#93cdf6;font-weight:700", "color:#93cdf6;background:#111418;font-weight:700");
+  console.info(`%c RUIJIE-REYEE-EG105G-CARD %c v${CARD_VERSION} `, "color:#20361a;background:#b4d0a7;font-weight:700", "color:#b4d0a7;background:#181c15;font-weight:700");
 }

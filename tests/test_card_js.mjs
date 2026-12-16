@@ -148,6 +148,7 @@ assert.ok(editor.shadowRoot.innerHTML.includes("Skema Warna M3"));
 assert.ok(editor.shadowRoot.innerHTML.includes("Gaya Animasi M3"));
 assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-scheme"'));
 assert.ok(editor.shadowRoot.innerHTML.includes('id="ed-motion"'));
+assert.ok(editor.shadowRoot.innerHTML.includes('value="olive_sage"'));
 assert.ok(editor.shadowRoot.innerHTML.includes('value="material_light"'));
 
 // 3. Auto-discovery, 4 tabs, port inspector, gauges, rate limit presets, XSS, actions
@@ -259,6 +260,8 @@ assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-ro
 assert.ok(!sr.getElementById("sec-ports").innerHTML.includes("port-inspector"));
 assert.ok(sr.innerHTML.includes("egToastIn"));
 assert.ok(sr.innerHTML.includes("--md-sys-color-primary"));
+assert.ok(sr.innerHTML.includes("--ha-card-background"));
+assert.ok(sr.innerHTML.includes("--ha-card-border-color"));
 assert.ok(sr.innerHTML.includes("--m3-spring-fast-spatial"));
 assert.ok(sr.innerHTML.includes("linear("));
 assert.ok(sr.innerHTML.includes("m3WaveShift"));
@@ -501,12 +504,23 @@ assert.equal(roleCard.shadowRoot.getElementById("sec-confirm").innerHTML, "");
 assert.equal(roleCalls.length, 1);
 assert.equal(roleCalls[0].s, "toggle");
 
-// M3 Expressive color_scheme, motion_scheme & _spawnRipple safety
-roleCard.setConfig({ device_id: "dev2", color_scheme: "expressive_indigo", motion_scheme: "standard" });
+// M3 Expressive color_scheme, motion_scheme, HA light/dark auto-mode & _spawnRipple safety
+roleCard.setConfig({ device_id: "dev2", color_scheme: "auto", motion_scheme: "expressive" });
+roleCard.hass = { ...roleCard.hass, themes: { darkMode: false } };
 const roleRoot = roleCard.shadowRoot.getElementById("card-root");
 const roleConfirm = roleCard.shadowRoot.getElementById("sec-confirm");
-assert.equal(roleRoot.dataset.scheme, "expressive_indigo");
-assert.equal(roleConfirm.dataset.scheme, "expressive_indigo");
+assert.equal(roleRoot.dataset.haMode, "light");
+assert.equal(roleConfirm.dataset.haMode, "light");
+assert.equal(roleRoot.dataset.scheme, undefined);
+
+roleCard.hass = { ...roleCard.hass, themes: { darkMode: true } };
+assert.equal(roleRoot.dataset.haMode, "dark");
+assert.equal(roleConfirm.dataset.haMode, "dark");
+
+roleCard.setConfig({ device_id: "dev2", color_scheme: "olive_sage", motion_scheme: "standard" });
+assert.equal(roleRoot.dataset.scheme, "olive_sage");
+assert.equal(roleConfirm.dataset.scheme, "olive_sage");
+assert.equal(roleRoot.dataset.haMode, undefined);
 assert.ok(roleRoot.className.includes("motion-standard"));
 assert.ok(roleConfirm.className.includes("motion-standard"));
 roleCard._spawnRipple({ target: { closest: () => new FakeElement("button") }, clientX: 10, clientY: 10 });

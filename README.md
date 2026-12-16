@@ -9,7 +9,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-2.0.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.1.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -105,11 +105,11 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.0.1` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.1.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.0.0` — Ground-Up Material Design 3 Expressive)
-- **Zero-Emoji Material Symbols Rounded & Elevasi Tonal Tanpa Border Kaku:** Seluruh ikon UI kini memakai vektor Material Symbols Rounded (`100%` bebas emoji OS yang tidak konsisten), dibalut kartu permukaan tonal *borderless* khas **Material Design 3 Expressive (`m3.material.io`)**.
-- **Material You Dynamic Color Dark & Light (`--md-sys-color-*`):** Otomatis mengikuti palet dinamis **Material 3 Theme / Material You Utilities** Home Assistant (`color_scheme: auto`), atau memilih salah satu dari 5 skema kurasi M3E (**`tonal_ocean`**, **`expressive_indigo`**, **`emerald_sage`**, **`vibrant_violet`**, dan mode terang **`material_light`**).
+### Fitur Utama Card (`v2.1.0` — Material Design 3 Expressive & Seamless HA Theme)
+- **Zero-Emoji Material Symbols Rounded & Elevasi Tonal Harmonis:** Seluruh ikon UI memakai vektor Material Symbols Rounded (`100%` bebas emoji OS yang tidak konsisten) di atas tangga permukaan tonal **Material Design 3 Expressive (`m3.material.io`)** yang tenang, bebas blok merah/neon mencolok, dengan kontras optimal di mode gelap maupun terang.
+- **Material You Dynamic Color Dark & Light (`--md-sys-color-*` & `--ha-card-*`):** Mode `color_scheme: auto` menyatu langsung dengan `--ha-card-background`, `--ha-card-border-color`, `--md-sys-color-*` (**Material You Theme / Utilities**, **Fluvy**, maupun tema bawaan HA Dark/Light), atau pilih salah satu dari 6 skema kurasi M3E (**`olive_sage`**, **`tonal_ocean`**, **`expressive_indigo`**, **`emerald_sage`**, **`vibrant_violet`**, dan **`material_light`**).
 - **Editorial Hero Bento & Bahasa 35 Bentuk (Sunny-12 / Cookie-8 / Clover-4):** Header menonjolkan ikon router **Sunny-12** bernapas lembut, bagian traffic mengusung dua *Hero Bento Card* (`primary-container` & `tertiary-container`) + jalur **Wavy WAN Flow Track** & chip salin IP Publik, serta tiap segmen VLAN memiliki bentuk organik berbeda (*Clover-4* untuk IoT, *Cookie-8* untuk CCTV).
 - **Floating Pill Navigation Toolbar & Spring Physics (`linear()`):** Bar navigasi 4 tab melayang berbentuk pill penuh dengan tab aktif `primary` berpegas (`expressive` / `standard`), *shape morphing* sudut di setiap interaksi, dan efek **Pointer Ink Ripple**.
 - **Android 16 Grouped Lists & Switch Material Web Asli (`52×32px`):** Daftar Client, WiFi SSID, WAN Info, Topologi, Port Forwarding, dan Visual Editor tersusun ala *Grouped List* M3E (`22px` luar / `6px` dalam, jarak `3px`); seluruh switch kontrol memakai proporsi Material Web `<md-switch icons>` lengkap dengan ikon **`✓` (ON)** dan **`✕` (OFF)** di dalam thumb.
@@ -140,7 +140,7 @@ max_clients: 12
 | `device_id` | *otomatis* | ID perangkat EG105G (opsional jika hanya ada 1 router). |
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |
-| `color_scheme` | `auto` | `auto` (ikuti `--md-sys-color-*` Material You/tema HA), `tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`, atau `material_light`. |
+| `color_scheme` | `auto` | `auto` (adaptasi otomatis `--md-sys-color-*` & `--ha-card-*` tema HA Dark/Light), `olive_sage`, `tonal_ocean`, `expressive_indigo`, `emerald_sage`, `vibrant_violet`, atau `material_light`. |
 | `motion_scheme` | `expressive` | `expressive` (animasi pegas M3E dengan bounce halus) atau `standard` (halus tanpa overshoot). |
 | `animations` | `true` | Aktifkan wavy flow, shape morph, ink ripple, dan transisi spring UI. |
 | `require_confirm` | `true` | Tampilkan dialog konfirmasi sebelum menjalankan perintah router dari tombol/switch mana pun. |
