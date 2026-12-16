@@ -9,7 +9,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-2.2.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.2.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -111,12 +111,12 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.2.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.2.1` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.2.0` — Unified M3 Expressive Architecture)
+### Fitur Utama Card (`v2.2.1` — Unified M3 Expressive Architecture)
 - **Harmoni Tema Home Assistant & 8 Preset Warna:** Menggunakan hierarki netral *Surface Container* M3 (`surface-container-lowest` hingga `highest`) yang selaras dengan tema Dark/Light Home Assistant (`--ha-card-background`, `--primary-color`) — lengkap dengan 8 pilihan **Tema Warna** (`auto`, `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, `monochrome`), **Mode Tema** (`auto`, `dark`, `light`), serta kompatibilitas mundur dengan opsi `color_scheme` versi sebelumnya.
 - **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** menyesuaikan kecepatan Download/Upload Mbit/s tanpa patah lewat `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline.
-- **Editorial Hero Banner & M3 Navigation Bar:** Kartu hero bertingkat dengan status *eyebrow pill*, chip mode/firmware/IP publik salin cepat/uptime, emblem router *12-lobed scalloped cookie*, serta bilah **Material 3 Navigation Bar** dengan indikator pill memantul (*spring physics*).
+- **Editorial Hero Banner & M3 Navigation Bar:** Kartu hero bertingkat ringkas dengan status *eyebrow pill*, chip mode router & versi firmware, emblem router *12-lobed scalloped cookie*, serta bilah **Material 3 Navigation Bar** dengan indikator pill memantul (*spring physics*).
 - **Asymmetric Compute Bento & Wavy Progress Indicators:** Tata letak bento asimetris menampilkan **Wavy Circular Progress Ring** (CPU saat SNMP aktif, atau otomatis mempromosikan RAM saat lokal eWeb tanpa SNMP agar bersih tanpa `Unknown`) serta **Wavy & Flat Linear Progress** berjeda dengan *stop dot*.
 - **Shape-Shifting 5-Port RJ45 Inspector:** Faceplate 1 baris 5 port RJ45 dengan *Shape Library* M3 (`clover4`, `squircle`) yang bermorfosis menjadi `cookie12` saat dipilih untuk membuka **Port Inspector** (`Interface Type`, `VLAN`, `Interface Alias`, mode WAN `S`/`D`/`P`, kecepatan, duplex, salin IP, & filter VLAN cepat).
 - **Segmented Lists, Connected Filters, Switch `@material/web` (`52×32px`) & Filled M3 Visual Editor:** Kotak pencarian pill `44px`, filter pill berikon centang, **Segmented Lists** rapi di tab Client/Kontrol/Jaringan, dialog konfirmasi sebelum mengeksekusi perintah router (`require_confirm: true`), serta editor konfigurasi *filled M3* yang menjaga fokus input tetap stabil saat mengetik.

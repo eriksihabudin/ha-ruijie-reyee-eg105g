@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.0)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.2.0";
+const CARD_VERSION = "2.2.1";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -1081,6 +1081,17 @@ const CARD_CSS = `
     background: var(--md-sys-color-surface-container-high);
     color: var(--md-sys-color-on-surface-variant);
   }
+  .section-meta.clickable {
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: background-color 150ms ease, color 150ms ease, transform 250ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .section-meta.clickable:hover {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+  .section-meta.clickable:active { transform: scale(0.95); }
 
   .inline-toast {
     margin-top: 10px;
@@ -2406,15 +2417,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const fullFw = gwAttr.firmware || (data._isPreview ? "ReyeeOS 2.360.0.2230" : "eWeb Local");
     const shortFw = String(fullFw).split(";")[0].trim();
     const online = data.internet ? data.internet.state === "on" : true;
-    const activeWan = (data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "";
-    const cleanWan = activeWan && activeWan !== "unknown" ? activeWan.toUpperCase() : "";
-    const pubIp = (data.publicIp && data.publicIp.state && data.publicIp.state !== "unknown")
-      ? data.publicIp.state
-      : ((data.internet && data.internet.attributes.public_ip) || "");
-    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
     const modeChip = gwAttr.forward_mode || "ROUTER";
 
-    const fp = `${title}|${online}|${shortFw}|${cleanWan}|${pubIp}|${uptimeStr || ""}|${modeChip}`;
+    const fp = `${title}|${online}|${shortFw}|${modeChip}`;
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hero-card">
         <div class="hero-top">
@@ -2428,8 +2433,6 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             <div class="hdr-sub">
               ${modeChip ? `<span class="hdr-chip">${_esc(String(modeChip).toUpperCase())}</span>` : ""}
               ${shortFw ? `<span class="hdr-chip pill-shape">${_esc(shortFw)}</span>` : ""}
-              ${pubIp ? `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-ip" data-ip="${_esc(pubIp)}" title="Salin IP Publik">${_uiIconSvg("globe")} ${_esc(cleanWan ? `${cleanWan} • ${pubIp}` : pubIp)}</button>` : (cleanWan ? `<span class="hdr-chip pill-shape">${_esc(cleanWan)}</span>` : "")}
-              ${uptimeStr ? `<span class="hdr-chip pill-shape">${_uiIconSvg("clock")} ${_esc(uptimeStr)}</span>` : ""}
             </div>
           </div>
           ${_routerBadgeSvg(online)}
@@ -2665,7 +2668,23 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       : ((data.activeWan && data.activeWan.attributes.public_ip) || (data.internet && data.internet.attributes.public_ip) || "");
     const metaText = pubIp ? `${wanLabel} • ${pubIp}` : wanLabel;
     const metaEl = this.shadowRoot.getElementById("net-iface-meta");
-    if (metaEl && metaEl.textContent !== metaText) metaEl.textContent = metaText;
+    if (metaEl) {
+      if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
+      metaEl.classList.toggle("clickable", Boolean(pubIp));
+      if (pubIp) {
+        if (metaEl.dataset) {
+          metaEl.dataset.action = "copy-ip";
+          metaEl.dataset.ip = pubIp;
+        }
+        metaEl.title = "Klik untuk salin IP Publik";
+      } else {
+        if (metaEl.dataset) {
+          delete metaEl.dataset.action;
+          delete metaEl.dataset.ip;
+        }
+        metaEl.title = "";
+      }
+    }
 
     const netStyle = NETWORK_STYLES[this._config.network_style] ? this._config.network_style : "fiber";
     const speedMode = NETWORK_SPEED_MODES[this._config.network_speed_mode] ? this._config.network_speed_mode : "realtime";

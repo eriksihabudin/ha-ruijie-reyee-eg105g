@@ -342,6 +342,9 @@ assert.ok(hdrHtml.includes("RG-EG105G-V3"));
 assert.ok(hdrHtml.includes("hero-card"));
 assert.ok(hdrHtml.includes("nas-cookie-bg"));
 assert.ok(!hdrHtml.includes("Reboot"));
+assert.ok(!hdrHtml.includes("203.0.113.10"));
+assert.ok(!hdrHtml.includes("WAN •"));
+assert.ok(!hdrHtml.includes("2j 0m"));
 
 // Tab bar & Navigation Pill
 const tabHtml = sr.getElementById("tab-bar").innerHTML;
@@ -351,17 +354,22 @@ assert.ok(tabHtml.includes("Client"));
 assert.ok(tabHtml.includes("Kontrol"));
 assert.ok(tabHtml.includes("Jaringan"));
 
-// Compute Bento with CPU present
+// Compute Bento with CPU present + Uptime in Resources header
 const resHtml = sr.getElementById("sec-resources").innerHTML;
 assert.ok(resHtml.includes("bento-compute"));
 assert.ok(resHtml.includes("wavy-ring-wrap"));
 assert.ok(resHtml.includes("22%"));
 assert.ok(resHtml.includes("CPU"));
+assert.ok(resHtml.includes("Uptime 2j 0m"));
 assert.ok(resHtml.includes("m3-wavy-bar"));
 
-// Default fiber bridge & live traffic
+// Default fiber bridge, live traffic & clickable WAN meta badge
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
 assert.ok(sr.getElementById("net-bridge-slot").innerHTML.includes("fiber-comet"));
+const netMetaEl = sr.getElementById("net-iface-meta");
+assert.equal(netMetaEl.textContent, "WAN • 203.0.113.10");
+assert.equal(netMetaEl.dataset.action, "copy-ip");
+assert.equal(netMetaEl.dataset.ip, "203.0.113.10");
 
 // Ports faceplate + Stat grid
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes("WAN0"));
