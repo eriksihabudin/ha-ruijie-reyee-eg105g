@@ -11,7 +11,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.0.0";
+const CARD_VERSION = "2.0.1";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -423,10 +423,13 @@ function _routerHeroSvg(online, spinning = false) {
       <g class="router-glyph" color="${glyphColor}">
         <path d="M18.5 22.5 A12.5 12.5 0 0 1 35.5 22.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
         <path d="M22.2 25.8 A7 7 0 0 1 31.8 25.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-        <rect x="15" y="29" width="24" height="8.5" rx="4.25" fill="currentColor"/>
-        <circle cx="19.8" cy="33.25" r="1.35" fill="${container}"/>
-        <circle cx="24" cy="33.25" r="1.35" fill="${container}"/>
-        <circle cx="33.5" cy="33.25" r="1.65" fill="${ledColor}"/>
+        <rect x="14" y="29" width="26" height="8.8" rx="4.4" fill="currentColor"/>
+        <circle cx="18.0" cy="33.4" r="1.05" fill="${container}"/>
+        <circle cx="21.4" cy="33.4" r="1.05" fill="${container}"/>
+        <circle cx="24.8" cy="33.4" r="1.05" fill="${container}"/>
+        <circle cx="28.2" cy="33.4" r="1.05" fill="${container}"/>
+        <rect x="31.3" y="32.0" width="5.4" height="2.8" rx="1.4" fill="${ledColor}"/>
+        ${online ? `<circle cx="35.1" cy="33.4" r="0.7" fill="#b8ffe0"/>` : ""}
       </g>
     </svg>
   `;

@@ -1,6 +1,7 @@
 """Unit tests for HA 2026 LOVELACE_DATA frontend registration and enriched sensor attributes."""
 from __future__ import annotations
 
+import struct
 import unittest
 from pathlib import Path
 from typing import Any
@@ -206,6 +207,26 @@ class TestFrontendAndEnrichedSensors(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(wan_attrs["protocol"], "static")
         self.assertEqual(wan_attrs["wan_ip_mode"], "Static IP")
         self.assertEqual(wan_attrs["wan_mode_code"], "S")
+
+    def test_local_brand_assets_exist_and_match_ha_dimensions(self) -> None:
+        brand_dir = Path(__file__).resolve().parents[1] / "custom_components" / "ruijie_reyee_eg" / "brand"
+        expected = {
+            "icon.png": (256, 256),
+            "icon@2x.png": (512, 512),
+            "dark_icon.png": (256, 256),
+            "dark_icon@2x.png": (512, 512),
+            "logo.png": (600, 160),
+            "logo@2x.png": (1200, 320),
+            "dark_logo.png": (600, 160),
+            "dark_logo@2x.png": (1200, 320),
+        }
+        for name, (exp_w, exp_h) in expected.items():
+            path = brand_dir / name
+            self.assertTrue(path.is_file(), f"Missing brand asset: {path}")
+            data = path.read_bytes()
+            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG header: {name}")
+            w, h = struct.unpack(">II", data[16:24])
+            self.assertEqual((w, h), (exp_w, exp_h), f"Unexpected PNG dimensions for {name}")
 
 
 if __name__ == "__main__":
