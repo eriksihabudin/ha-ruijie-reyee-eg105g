@@ -25,7 +25,7 @@ from .const import (
     DEFAULT_ENABLE_PORT_SENSORS,
     DEFAULT_ENABLE_SNMP,
 )
-from .coordinator import ReyeeEGCoordinator
+from .coordinator import ReyeeEGCoordinator, parse_port_configs
 from .entity import ReyeeGatewayEntity
 
 
@@ -37,6 +37,18 @@ def _wan_line_label(ifname: str) -> str:
     """Return non-duplicated WAN interface label such as 'WAN' or 'WAN1'."""
     s = str(ifname or "").strip().upper()
     return s if s.startswith("WAN") else f"WAN {s}"
+
+
+def _format_wan_mode(proto: Any) -> tuple[str | None, str | None]:
+    """Return human WAN IP mode and compact badge code ('S'/'D'/'P')."""
+    low = str(proto or "").strip().lower()
+    if "static" in low:
+        return "Static IP", "S"
+    if "pppoe" in low:
+        return "PPPoE", "P"
+    if "dhcp" in low or "dynamic" in low:
+        return "Dynamic IP", "D"
+    return None, None
 
 
 def _normalize_dns(raw: Any) -> list[str] | None:
@@ -827,8 +839,30 @@ class ReyeePortSensor(ReyeeGatewayEntity, SensorEntity):
         p = self._port()
         duplex = p.get("duplex")
         role = str(p.get("name") or "")
-        is_wan = role.upper().startswith("WAN")
         p_ip = p.get("ipaddr") or None
+
+        all_cfgs = d.get("port_configs") if isinstance(d.get("port_configs"), dict) else {}
+        panel_key = (
+            f"panel:{str(p.get('panel_name') or '').strip().lower()}"
+            if p.get("panel_name")
+            else ""
+        )
+        port_cfg: dict[str, Any] = {}
+        inline_cfg = parse_port_configs([p]).get(self._port_id) if p else None
+        for src_cfg in (
+            all_cfgs.get(self._port_id),
+            all_cfgs.get(panel_key) if panel_key else None,
+            inline_cfg,
+        ):
+            if isinstance(src_cfg, dict):
+                for fk, fv in src_cfg.items():
+                    if fk == "allowed_vlans":
+                        if fv and not port_cfg.get("allowed_vlans"):
+                            port_cfg["allowed_vlans"] = list(fv)
+                    elif fv not in (None, "") and port_cfg.get(fk) in (None, ""):
+                        port_cfg[fk] = fv
+
+        is_wan = role.upper().startswith("WAN") or port_cfg.get("interface_type") == "wan"
 
         attrs: dict[str, Any] = {
             "port_id": self._port_id,
@@ -847,12 +881,19 @@ class ReyeePortSensor(ReyeeGatewayEntity, SensorEntity):
                 if active_wan and isinstance(ipinfo.get(active_wan), dict):
                     wan_detail = ipinfo[active_wan]
             wan_detail = wan_detail or {}
+            proto = port_cfg.get("wan_proto") or wan_detail.get("proto")
+            wan_ip_mode, wan_mode_code = _format_wan_mode(proto)
             attrs.update(
                 {
                     "ip": p_ip or wan_detail.get("ip") or d.get("wan_ip"),
                     "gateway": wan_detail.get("gateway"),
-                    "protocol": wan_detail.get("proto"),
+                    "protocol": proto,
+                    "wan_ip_mode": wan_ip_mode,
+                    "wan_mode_code": wan_mode_code,
+                    "alias": port_cfg.get("alias"),
+                    "interface_type": "WAN",
                     "vlan_mode": None,
+                    "vlan_label": None,
                     "vlans": [],
                 }
             )
@@ -872,52 +913,138 @@ class ReyeePortSensor(ReyeeGatewayEntity, SensorEntity):
             for v in raw_vlans
             if isinstance(v, dict)
         ]
+        all_vlan_ids = {str(v.get("vlan_id")) for v in all_vlans if v.get("vlan_id")}
+
+        def _is_default_vlan_obj(v: dict[str, Any]) -> bool:
+            nm = str(v.get("name") or "").strip().lower()
+            vid = str(v.get("vlan_id") or "")
+            return vid == "1" or nm in ("main", "main lan", "default", "default vlan", "lan")
+
+        def _match_vlan_id(vid: str | None) -> dict[str, Any] | None:
+            if not vid:
+                return None
+            s = str(vid).strip()
+            exact = next((v for v in all_vlans if str(v.get("vlan_id") or "") == s), None)
+            if exact is not None:
+                return exact
+            if s.lower() == "default" or (s == "1" and "1" not in all_vlan_ids):
+                main_v = next((v for v in all_vlans if _is_default_vlan_obj(v)), None)
+                if main_v is not None:
+                    return main_v
+                if all_vlans:
+                    return all_vlans[0]
+            if s.lower() == "default":
+                return None
+            return {
+                "name": f"VLAN {s}",
+                "vlan_id": s,
+                "gateway": p_ip,
+                "cidr": None,
+                "count": 0,
+                "isolated": False,
+            }
+
+        alias = port_cfg.get("alias")
+        explicit_type = port_cfg.get("interface_type")
+        explicit_pvid = port_cfg.get("pvid")
+        allowed_ids: list[str] = list(port_cfg.get("allowed_vlans") or [])
 
         port_vlans: list[dict[str, Any]] = []
         vlan_mode: str | None = None
-        explicit_vid = p.get("vlanid") or p.get("vlan") or p.get("pvid")
-        if explicit_vid is not None and str(explicit_vid).strip() != "":
-            vid_str = str(explicit_vid).strip()
-            matched = next((v for v in all_vlans if str(v.get("vlan_id") or "") == vid_str), None)
-            if matched is None:
-                matched = {
-                    "name": f"VLAN {vid_str}",
-                    "vlan_id": vid_str,
-                    "gateway": p_ip,
-                    "cidr": None,
-                    "count": 0,
-                    "isolated": False,
-                }
-            port_vlans = [matched]
+        interface_type: str | None = None
+        vlan_label: str | None = None
+        native_v: dict[str, Any] | None = None
+
+        if explicit_type in ("trunk", "hybrid") or len(allowed_ids) > 1 or "all" in allowed_ids:
+            vlan_mode = "trunk"
+            interface_type = "Hybrid" if explicit_type == "hybrid" else "Trunk"
+            if "all" in allowed_ids or not allowed_ids:
+                port_vlans = list(all_vlans)
+            else:
+                matched_list: list[dict[str, Any]] = []
+                seen_vids: set[str] = set()
+                for vid in allowed_ids:
+                    mv = _match_vlan_id(vid)
+                    if mv is not None:
+                        key = str(mv.get("vlan_id") or mv.get("name") or vid)
+                        if key not in seen_vids:
+                            seen_vids.add(key)
+                            matched_list.append(mv)
+                port_vlans = matched_list
+            native_v = (
+                _match_vlan_id(explicit_pvid)
+                if explicit_pvid
+                else (port_vlans[0] if port_vlans else None)
+            )
+            vlan_label = f"{interface_type} ({len(port_vlans)} VLAN)" if port_vlans else interface_type
+        elif explicit_type == "access" or explicit_pvid:
             vlan_mode = "access"
+            interface_type = "Access"
+            pvid_to_use = explicit_pvid or (allowed_ids[0] if len(allowed_ids) == 1 else None)
+            matched = (
+                _match_vlan_id(pvid_to_use)
+                if pvid_to_use
+                else next((v for v in all_vlans if _is_default_vlan_obj(v)), all_vlans[0] if all_vlans else None)
+            )
+            if matched is not None:
+                port_vlans = [matched]
+                native_v = matched
+            if pvid_to_use and (
+                str(pvid_to_use).lower() == "default"
+                or str(pvid_to_use) == "1"
+                or (matched and _is_default_vlan_obj(matched))
+            ):
+                vlan_label = "Default VLAN"
+            elif matched is not None:
+                vlan_label = (
+                    f"{matched.get('name')} (VLAN {matched.get('vlan_id')})"
+                    if matched.get("vlan_id")
+                    else str(matched.get("name") or "Default VLAN")
+                )
+            else:
+                vlan_label = "Default VLAN"
         else:
             non_main_gw = [
                 v
                 for v in all_vlans
                 if p_ip
                 and v.get("gateway") == p_ip
-                and str(v.get("name") or "").strip().lower() not in ("main", "main lan", "lan")
+                and not _is_default_vlan_obj(v)
             ]
             if len(non_main_gw) == 1:
-                port_vlans = non_main_gw
+                matched = non_main_gw[0]
                 vlan_mode = "access"
-            else:
+                interface_type = "Access"
+                port_vlans = [matched]
+                native_v = matched
+                vlan_label = (
+                    f"{matched.get('name')} (VLAN {matched.get('vlan_id')})"
+                    if matched.get("vlan_id")
+                    else str(matched.get("name") or "")
+                )
+            elif len(all_vlans) == 1:
+                vlan_mode = "access"
+                interface_type = "Access"
                 port_vlans = all_vlans
-                if len(all_vlans) > 1:
-                    vlan_mode = "trunk"
-                elif len(all_vlans) == 1:
-                    vlan_mode = "access"
-
-        primary_v = next((v for v in port_vlans if p_ip and v.get("gateway") == p_ip), None)
-        if primary_v is None and port_vlans:
-            primary_v = port_vlans[0]
+                native_v = all_vlans[0]
+                vlan_label = "Default VLAN"
+            else:
+                vlan_mode = None
+                interface_type = None
+                port_vlans = []
+                native_v = next((v for v in all_vlans if p_ip and v.get("gateway") == p_ip), None)
+                vlan_label = None
 
         attrs.update(
             {
-                "ip": p_ip or (primary_v.get("gateway") if primary_v else None),
-                "cidr": primary_v.get("cidr") if primary_v else None,
-                "primary_vlan": primary_v.get("name") if primary_v else None,
+                "ip": p_ip or (native_v.get("gateway") if native_v else None),
+                "cidr": native_v.get("cidr") if native_v else None,
+                "alias": alias,
+                "interface_type": interface_type,
                 "vlan_mode": vlan_mode,
+                "vlan_label": vlan_label,
+                "native_vlan": native_v.get("name") if native_v else None,
+                "primary_vlan": native_v.get("name") if native_v else None,
                 "vlans": port_vlans,
             }
         )

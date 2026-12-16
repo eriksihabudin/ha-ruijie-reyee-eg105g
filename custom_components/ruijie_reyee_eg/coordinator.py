@@ -156,6 +156,51 @@ _LUCI_PROBE_SPECS: tuple[tuple[str, str, Any], ...] = (
 
 _DHCP_MODULE_CANDIDATES: tuple[str, ...] = ("dhcp_lease", "dhcpClient", "dhcp_list", "dhcp")
 
+_PORT_CONFIG_CMD_CANDIDATES: tuple[tuple[str, str, Any, bool], ...] = (
+    *[
+        ("devConfig.get", mod, None, False)
+        for mod in (
+            "port_vlan",
+            "vlan_port",
+            "port_info",
+            "port_alias",
+            "port_desc",
+            "port_cfg",
+            "port_config",
+            "port_manage",
+            "port_base",
+            "phy_port",
+            "switch_vlan",
+            "lan_port",
+            "switch_port",
+            "interface",
+            "port",
+            "vlan",
+            "vlan_cfg",
+        )
+    ],
+    *[
+        ("devSta.get", mod, None, False)
+        for mod in ("port_vlan", "vlan_port", "port_info", "port_alias", "phy_port", "vlan")
+    ],
+    ("acConfig.get", "port_vlan", {"groupId": "0"}, False),
+)
+
+_LUCI_PORT_CANDIDATES: tuple[tuple[str, str, Any], ...] = (
+    ("network", "getPort", None),
+    ("network", "getPortInfo", None),
+    ("network", "getPortList", None),
+    ("network", "getPortVlan", None),
+    ("network", "getVlanPort", None),
+    ("network", "getLanPort", None),
+    ("network", "getPortConfig", None),
+    ("port", "getPort", None),
+    ("port", "getPortInfo", None),
+    ("port", "getPortVlan", None),
+    ("vlan", "getPortVlan", None),
+    ("vlan", "getVlanPort", None),
+)
+
 _CPU_CMD_CANDIDATES: tuple[tuple[str, str, Any, bool], ...] = (
     ("devSta.get", "cpu", None, False),
     ("devSta.get", "cpu_stat", None, False),
@@ -711,6 +756,287 @@ def match_vlan(
     return None
 
 
+def _expand_vlan_ids(raw_val: Any) -> list[str]:
+    """Expand VLAN ID lists/ranges (e.g. '1,20,30-32', 'all') into deduplicated strings."""
+    if raw_val is None or raw_val is False:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def _add(tok: str) -> None:
+        if tok and tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+
+    tokens: list[Any]
+    if isinstance(raw_val, (list, tuple, set)):
+        tokens = list(raw_val)
+    elif isinstance(raw_val, (int, float)):
+        tokens = [str(int(raw_val))]
+    elif isinstance(raw_val, str):
+        tokens = [t.strip() for t in re.split(r"[\s,;]+", raw_val) if t.strip()]
+    else:
+        return []
+
+    for tok in tokens:
+        if isinstance(tok, dict):
+            tok = tok.get("vlan_id") or tok.get("vlanId") or tok.get("vlanid") or tok.get("id")
+        if tok is None:
+            continue
+        s = str(tok).strip()
+        if not s:
+            continue
+        low = s.lower()
+        if low in ("all", "any", "*"):
+            return ["all"]
+        if low in ("default", "default vlan", "default_vlan"):
+            _add("default")
+            continue
+        rm = re.fullmatch(r"(\d+)\s*-\s*(\d+)", s)
+        if rm:
+            a, b = int(rm.group(1)), int(rm.group(2))
+            if a <= b:
+                if (b - a) >= 3900 or (a <= 1 and b >= 4094):
+                    return ["all"]
+                if (b - a) <= 64:
+                    for x in range(a, b + 1):
+                        _add(str(x))
+            continue
+        if low in ("none", "null"):
+            continue
+        _add(s)
+    return out
+
+
+_GENERIC_PORT_LABELS = {
+    "lan",
+    "wan",
+    "wan0",
+    "wan1",
+    "lan0",
+    "lan1",
+    "lan2",
+    "lan3",
+    "lan3/wan1",
+    "null",
+    "none",
+    "-",
+    "n/a",
+}
+
+
+def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
+    """Parse per-port Interface Type, VLAN, Alias, and WAN IP mode from firmware payloads."""
+    unwrapped = peel_wrapper(raw) if isinstance(raw, dict) else raw
+    items: list[tuple[str | None, dict[str, Any]]] = []
+
+    if isinstance(unwrapped, list):
+        items = [(None, x) for x in unwrapped if isinstance(x, dict)]
+    elif isinstance(unwrapped, dict):
+        container = None
+        for key in (
+            "List",
+            "list",
+            "ports",
+            "portList",
+            "port_list",
+            "vlanPort",
+            "vlan_port",
+            "interfaces",
+            "portInfo",
+            "port_info",
+            "portCfg",
+            "port_cfg",
+        ):
+            if key in unwrapped and isinstance(unwrapped[key], (list, dict)):
+                container = unwrapped[key]
+                break
+        if isinstance(container, list):
+            items = [(None, x) for x in container if isinstance(x, dict)]
+        elif isinstance(container, dict):
+            items = [(str(k), v) for k, v in container.items() if isinstance(v, dict)]
+        elif any(k in unwrapped for k in ("portId", "port_id", "lport", "panel_name", "pvid", "portAlias")):
+            items = [(None, unwrapped)]
+        else:
+            items = [(str(k), v) for k, v in unwrapped.items() if isinstance(v, dict)]
+
+    out: dict[str, dict[str, Any]] = {}
+
+    def _merge(key: str, cfg: dict[str, Any]) -> None:
+        existing = out.setdefault(key, {})
+        for fk, fv in cfg.items():
+            if fk == "allowed_vlans":
+                if fv and not existing.get("allowed_vlans"):
+                    existing["allowed_vlans"] = list(fv)
+            elif fv not in (None, "") and existing.get(fk) in (None, ""):
+                existing[fk] = fv
+
+    for fb_key, d in items:
+        pid_raw = (
+            d.get("portId")
+            if d.get("portId") is not None
+            else d.get("port_id")
+            if d.get("port_id") is not None
+            else d.get("lport")
+            if d.get("lport") is not None
+            else d.get("port")
+            if d.get("port") is not None
+            else d.get("id")
+        )
+        panel_fallback: str | None = None
+        if pid_raw is None and fb_key:
+            pm = re.fullmatch(r"(?:port[_-]?)?(\d+)", fb_key.strip(), re.IGNORECASE)
+            if pm:
+                pid_raw = pm.group(1)
+            else:
+                panel_fallback = fb_key.strip()
+
+        pid = str(pid_raw).strip() if pid_raw is not None and str(pid_raw).strip() else None
+        panel_raw = (
+            d.get("panel_name")
+            or d.get("panel")
+            or d.get("portName")
+            or d.get("ifname")
+            or d.get("intf")
+            or panel_fallback
+        )
+        panel = str(panel_raw).strip() if panel_raw not in (None, "") else None
+
+        itype: str | None = None
+        for tk in (
+            "interfaceType",
+            "intfType",
+            "portType",
+            "port_type",
+            "vlanMode",
+            "vlan_mode",
+            "linkType",
+            "link_type",
+            "switchport_mode",
+            "mode",
+            "type",
+        ):
+            tv = d.get(tk)
+            if not isinstance(tv, str):
+                continue
+            s = tv.strip().lower()
+            if not s or s.isdigit():
+                continue
+            if "access" in s or "untag" in s:
+                itype = "access"
+                break
+            if "trunk" in s or "tag" in s:
+                itype = "trunk"
+                break
+            if "hybrid" in s:
+                itype = "hybrid"
+                break
+            if s == "wan" or ("wan" in s and "vlan" not in s):
+                itype = "wan"
+                break
+
+        alias: str | None = None
+        for ak in (
+            "alias",
+            "interfaceAlias",
+            "intfAlias",
+            "portAlias",
+            "port_alias",
+            "desc",
+            "description",
+            "remark",
+            "comment",
+            "label",
+        ):
+            av = d.get(ak)
+            if av in (None, ""):
+                continue
+            s = str(av).strip()
+            if not s:
+                continue
+            if s.lower() in _GENERIC_PORT_LABELS or (panel and s.lower() == panel.lower()):
+                continue
+            alias = s
+            break
+
+        pvid: str | None = None
+        for pk in (
+            "pvid",
+            "vlanid",
+            "vlanId",
+            "vlan",
+            "nativeVlan",
+            "native_vlan",
+            "defaultVlan",
+            "default_vlan",
+            "untag",
+            "untagVlan",
+            "untagged",
+        ):
+            pv = d.get(pk)
+            if pv in (None, "", False):
+                continue
+            s = str(pv).strip()
+            low = s.lower()
+            if low in ("null", "none", "true"):
+                continue
+            pvid = "default" if low in ("default", "default vlan", "default_vlan") else s
+            break
+
+        allowed: list[str] = []
+        for avk in (
+            "permitVlan",
+            "permit_vlan",
+            "allowVlan",
+            "allow_vlan",
+            "allowed_vlans",
+            "tag",
+            "tagged",
+            "tagVlan",
+            "vlanList",
+            "vlans",
+        ):
+            cand = _expand_vlan_ids(d.get(avk))
+            if cand:
+                allowed = cand
+                break
+
+        wan_proto: str | None = None
+        for wpk in ("proto", "wanProto", "ipMode", "ip_mode", "connectType"):
+            wv = d.get(wpk)
+            if not isinstance(wv, str):
+                continue
+            low = wv.strip().lower()
+            if "static" in low:
+                wan_proto = "static"
+                break
+            if "pppoe" in low:
+                wan_proto = "pppoe"
+                break
+            if "dhcp" in low or "dynamic" in low:
+                wan_proto = "dhcp"
+                break
+
+        if not any((itype, alias, pvid, allowed, wan_proto)):
+            continue
+
+        cfg = {
+            "port_id": pid,
+            "panel": panel,
+            "interface_type": itype,
+            "alias": alias,
+            "pvid": pvid,
+            "allowed_vlans": allowed,
+            "wan_proto": wan_proto,
+        }
+        if pid:
+            _merge(pid, cfg)
+        if panel:
+            _merge(f"panel:{panel.lower()}", cfg)
+
+    return out
+
+
 def flatten_topology(node: Any, out: list[dict[str, Any]], depth: int = 0) -> None:
     """Flatten nested local_topology tree into a list of Reyee devices."""
     if not isinstance(node, dict):
@@ -808,6 +1134,8 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._cpu_metric_spec: tuple[Any, ...] | None = None
         self._dhcp_probe_done = False
         self._dhcp_module: str | None = None
+        self._port_cfg_probe_done = False
+        self._port_cfg_specs: list[tuple[Any, ...]] = []
         self._last_seen: dict[str, float] = {}
         self._client_cache: dict[str, dict[str, Any]] = {}
         self._slow_cache: dict[str, Any] = {
@@ -1211,6 +1539,53 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif isinstance(port_raw, list):
             ports = [p for p in port_raw if isinstance(p, dict)]
 
+        port_configs: dict[str, dict[str, Any]] = {}
+
+        def _merge_port_configs(parsed: dict[str, dict[str, Any]]) -> None:
+            for pk, pcfg in parsed.items():
+                dst = port_configs.setdefault(pk, {})
+                for fk, fv in pcfg.items():
+                    if fk == "allowed_vlans":
+                        if fv and not dst.get("allowed_vlans"):
+                            dst["allowed_vlans"] = list(fv)
+                    elif fv not in (None, "") and dst.get(fk) in (None, ""):
+                        dst[fk] = fv
+
+        _merge_port_configs(parse_port_configs(ports))
+
+        if not self._port_cfg_probe_done:
+            self._port_cfg_probe_done = True
+            seen_port_specs: set[tuple[str, str]] = set()
+            for method, mod, params, use_np in _PORT_CONFIG_CMD_CANDIDATES:
+                reply = await self._safe_raw(method, mod, params, no_parse=use_np)
+                parsed = parse_port_configs(reply)
+                if parsed:
+                    _merge_port_configs(parsed)
+                    spec_key = (method, mod)
+                    if spec_key not in seen_port_specs:
+                        seen_port_specs.add(spec_key)
+                        self._port_cfg_specs.append(("cmd", method, mod, params, use_np))
+            if callable(getattr(self.client, "call_luci_api", None)):
+                for ctrl, lmethod, params in _LUCI_PORT_CANDIDATES:
+                    reply = await self._safe_luci(ctrl, lmethod, params)
+                    parsed = parse_port_configs(reply)
+                    if parsed:
+                        _merge_port_configs(parsed)
+                        spec_key = (f"luci:{ctrl}", lmethod)
+                        if spec_key not in seen_port_specs:
+                            seen_port_specs.add(spec_key)
+                            self._port_cfg_specs.append(("luci", ctrl, lmethod, params))
+        else:
+            for spec in self._port_cfg_specs:
+                reply = (
+                    await self._safe_luci(spec[1], spec[2], spec[3])
+                    if spec[0] == "luci"
+                    else await self._safe_raw(spec[1], spec[2], spec[3], no_parse=spec[4])
+                )
+                parsed = parse_port_configs(reply)
+                if parsed:
+                    _merge_port_configs(parsed)
+
         flow_if_raw = await self._safe_raw(
             "devSta.get", "flow", {"func": "interface_info"}, no_parse=True
         )
@@ -1525,6 +1900,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "vlan_counts": vlan_counts,
             "vlan_summaries": vlan_summaries,
             "ports": ports,
+            "port_configs": port_configs,
             "wan_flow": wan_flow,
             "total_wan_flow": {"down": total_down, "up": total_up},
             "ipinfo": ipinfo,
@@ -1733,9 +2109,18 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         empties: list[str] = []
         errors: list[str] = []
         probed_cmd_mods: set[str] = set()
+        probed_cmd_pairs: set[tuple[str, str]] = set()
         probed_luci_pairs: set[tuple[str, str]] = set()
 
-        for method, module, data, no_parse in (*_PROBE_SPECS, *_PROBE_EXTRA_CPU_SPECS):
+        for method, module, data, no_parse in (
+            *_PROBE_SPECS,
+            *_PROBE_EXTRA_CPU_SPECS,
+            *_PORT_CONFIG_CMD_CANDIDATES,
+        ):
+            cmd_key = (method, module)
+            if cmd_key in probed_cmd_pairs and data is None:
+                continue
+            probed_cmd_pairs.add(cmd_key)
             if method == "devSta.get":
                 probed_cmd_mods.add(module)
             try:
@@ -1759,7 +2144,9 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         call_luci = getattr(self.client, "call_luci_api", None)
         if callable(call_luci):
-            for ctrl, luci_method, params in (*_LUCI_PROBE_SPECS, *_LUCI_CPU_CANDIDATES):
+            for ctrl, luci_method, params in (*_LUCI_PROBE_SPECS, *_LUCI_CPU_CANDIDATES, *_LUCI_PORT_CANDIDATES):
+                if (ctrl.lower(), luci_method.lower()) in probed_luci_pairs and params is None:
+                    continue
                 probed_luci_pairs.add((ctrl.lower(), luci_method.lower()))
                 try:
                     body = await call_luci(ctrl, luci_method, params=params)

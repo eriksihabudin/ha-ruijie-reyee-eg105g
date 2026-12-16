@@ -7,7 +7,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "1.5.3";
+const CARD_VERSION = "1.5.4";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -107,11 +107,11 @@ const PREVIEW_STATES = {
     },
   },
   ports: [
-    { entity_id: "sensor.port_wan0", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", speed_mbps: 1000, duplex: "full", ip: "203.0.113.45", gateway: "203.0.113.1", protocol: "pppoe" } },
-    { entity_id: "sensor.port_lan1", state: "up", attributes: { port_id: "2", panel: "LAN1", role: "LAN", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlan_mode: "trunk" } },
-    { entity_id: "sensor.port_lan2", state: "up", attributes: { port_id: "3", panel: "LAN2", role: "LAN", speed_mbps: 100, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlan_mode: "trunk" } },
-    { entity_id: "sensor.port_lan3", state: "down", attributes: { port_id: "4", panel: "LAN3", role: "LAN", speed_mbps: 0, ip: "192.168.0.1", cidr: "192.168.0.0/24", vlan_mode: "trunk" } },
-    { entity_id: "sensor.port_lan4", state: "up", attributes: { port_id: "5", panel: "LAN4", role: "LAN", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlan_mode: "trunk" } },
+    { entity_id: "sensor.port_wan0", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", interface_type: "WAN", speed_mbps: 1000, duplex: "full", ip: "203.0.113.45", gateway: "203.0.113.1", protocol: "static", wan_ip_mode: "Static IP", wan_mode_code: "S", vlan_mode: null, vlan_label: null, vlans: [] } },
+    { entity_id: "sensor.port_lan1", state: "up", attributes: { port_id: "2", panel: "LAN1", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "Default VLAN", alias: "Home Server", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }] } },
+    { entity_id: "sensor.port_lan2", state: "up", attributes: { port_id: "3", panel: "LAN2", role: "LAN", interface_type: "Trunk", vlan_mode: "trunk", vlan_label: "Trunk (4 VLAN)", alias: "AP Uplink", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }, { name: "IoT", vlan_id: "20", gateway: "192.168.20.1", cidr: "192.168.20.0/24", count: 4, isolated: true }, { name: "CCTV", vlan_id: "30", gateway: "192.168.30.1", cidr: "192.168.30.0/24", count: 2, isolated: true }, { name: "Guest", vlan_id: "40", gateway: "192.168.40.1", cidr: "192.168.40.0/24", count: 0, isolated: true }] } },
+    { entity_id: "sensor.port_lan3", state: "down", attributes: { port_id: "4", panel: "LAN3", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "Default VLAN", speed_mbps: 0, vlans: [{ name: "Main", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 8, isolated: false }] } },
+    { entity_id: "sensor.port_lan4", state: "up", attributes: { port_id: "5", panel: "LAN4", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "CCTV (VLAN 30)", alias: "NVR CCTV", speed_mbps: 1000, duplex: "full", ip: "192.168.30.1", cidr: "192.168.30.0/24", vlans: [{ name: "CCTV", vlan_id: "30", gateway: "192.168.30.1", cidr: "192.168.30.0/24", count: 2, isolated: true }] } },
   ],
   wanRoles: [
     { entity_id: "sensor.wan_wan_role", state: "primary", attributes: { ifname: "wan", is_active: true, weight: "1" } },
@@ -688,8 +688,45 @@ const CARD_CSS = `
   .port-led { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
   .port-led.blink { animation: egLedBreath 2.6s ease-in-out infinite; }
   .rj45-svg { width: 28px; height: 24px; }
+  .port-speed-row { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
   .port-speed { font-size: 10px; font-weight: 700; white-space: nowrap; }
-  .port-role { font-size: 9px; color: var(--eg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .port-wan-code {
+    font-size: 8.5px;
+    font-weight: 800;
+    line-height: 1;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(14,165,233,0.18);
+    color: #38bdf8;
+    border: 1px solid rgba(56,189,248,0.45);
+    flex-shrink: 0;
+  }
+  .port-role { font-size: 9px; color: var(--eg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
+  .port-kv-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--eg-surface-2);
+    border: 1px solid var(--eg-border);
+  }
+  .port-kv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11.5px;
+    padding: 2px 0;
+    border-bottom: 1px dashed var(--eg-border);
+  }
+  .port-kv-row:last-child { border-bottom: none; }
+  .port-kv-lbl { color: var(--eg-muted); font-weight: 500; }
+  .port-kv-val { color: var(--eg-text); font-weight: 700; text-align: right; }
   .port-inspector {
     margin-top: 8px;
     padding: 11px 12px;
@@ -1756,24 +1793,25 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
     el.classList.remove("hidden");
 
-    const globalVlans = (data.clients && data.clients.attributes && Array.isArray(data.clients.attributes.vlans))
-      ? data.clients.attributes.vlans
-      : [];
     const activeWanAttrs = (data.activeWan && data.activeWan.attributes) || {};
 
     const resolvePortInfo = (p) => {
       const a = p.attributes || {};
       const role = String(a.role || "");
-      const isWan = role.toUpperCase().startsWith("WAN");
-      const portVlans = isWan
-        ? []
-        : (Array.isArray(a.vlans) && a.vlans.length ? a.vlans : globalVlans);
+      const isWan = role.toUpperCase().startsWith("WAN") || String(a.interface_type || "").toUpperCase() === "WAN";
+      const portVlans = isWan ? [] : (Array.isArray(a.vlans) ? a.vlans : []);
       const ip = a.ip || (isWan ? (activeWanAttrs.public_ip || (data.publicIp && data.publicIp.state) || "") : "");
       const gateway = a.gateway || (isWan ? (activeWanAttrs.gateway || "") : "");
       const protocol = a.protocol || (isWan ? (activeWanAttrs.protocol || "") : "");
+      const protoLow = String(protocol || "").toLowerCase();
+      const wanCode = a.wan_mode_code || (protoLow.includes("static") ? "S" : protoLow.includes("pppoe") ? "P" : (protoLow.includes("dhcp") || protoLow.includes("dynamic")) ? "D" : "");
+      const wanModeLabel = a.wan_ip_mode || (protoLow.includes("static") ? "Static IP" : protoLow.includes("pppoe") ? "PPPoE" : (protoLow.includes("dhcp") || protoLow.includes("dynamic")) ? "Dynamic IP" : "");
       const cidr = a.cidr || (!isWan && portVlans[0] ? (portVlans[0].cidr || "") : "");
       const vlanMode = a.vlan_mode || (!isWan ? (portVlans.length > 1 ? "trunk" : portVlans.length === 1 ? "access" : "") : "");
-      return { a, role, isWan, portVlans, ip, gateway, protocol, cidr, vlanMode };
+      const alias = a.alias ? String(a.alias).trim() : "";
+      const interfaceType = a.interface_type || (isWan ? "WAN" : (vlanMode === "trunk" ? "Trunk" : vlanMode === "access" ? "Access" : ""));
+      const vlanLabel = a.vlan_label || "";
+      return { a, role, isWan, portVlans, ip, gateway, protocol, wanCode, wanModeLabel, cidr, vlanMode, alias, interfaceType, vlanLabel };
     };
 
     const fp = [
@@ -1785,7 +1823,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         const info = resolvePortInfo(p);
         const a = info.a;
         const vKey = info.portVlans.map((v) => `${v.name || ""}:${v.vlan_id || ""}:${v.gateway || ""}:${v.count ?? ""}`).join(",");
-        return `${p.entity_id}:${p.state}:${a.speed_mbps}:${a.panel}:${a.role}:${info.ip}:${info.gateway}:${info.cidr}:${info.vlanMode}:${vKey}`;
+        return `${p.entity_id}:${p.state}:${a.speed_mbps}:${a.panel}:${a.role}:${info.ip}:${info.gateway}:${info.cidr}:${info.vlanMode}:${info.interfaceType}:${info.vlanLabel}:${info.alias}:${info.wanModeLabel}:${vKey}`;
       }),
     ].join("|");
 
@@ -1802,19 +1840,24 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         const panel = a.panel || pid;
         const selected = this._selectedPortId === pid;
         let subRole = info.role || "LAN";
-        if (info.isWan) {
-          subRole = info.role || "WAN";
-        } else if (info.portVlans.length === 1) {
-          const single = info.portVlans[0];
-          subRole = single.vlan_id ? `VLAN ${single.vlan_id}` : (single.name || "LAN");
-        } else if (info.portVlans.length > 1) {
-          subRole = `${info.portVlans.length} VLAN`;
+        if (info.alias) {
+          subRole = info.alias;
+        } else if (info.isWan) {
+          subRole = info.wanCode ? `WAN • ${info.wanCode}` : (info.role || "WAN");
+        } else if (info.vlanMode === "trunk" && info.portVlans.length) {
+          subRole = `Trunk • ${info.portVlans.length}V`;
+        } else if (info.vlanMode === "access") {
+          subRole = info.vlanLabel === "Default VLAN"
+            ? "Default"
+            : (info.portVlans[0] && info.portVlans[0].vlan_id ? `VLAN ${info.portVlans[0].vlan_id}` : "Access");
         }
         const tip = [
           panel,
           isUp ? `${speed} Mbps` : "Down",
+          info.interfaceType || "",
+          info.vlanLabel || "",
+          info.alias ? `Alias: ${info.alias}` : "",
           info.ip ? `IP ${info.ip}` : "",
-          info.portVlans.length ? `VLAN: ${info.portVlans.map((v) => v.name).join(", ")}` : "",
         ].filter(Boolean).join(" • ");
 
         return `
@@ -1824,7 +1867,10 @@ class RuijieReyeeEG105GCard extends HTMLElement {
               <span class="port-label">${_esc(panel)}</span>
             </div>
             ${_rj45Svg(color, isUp)}
-            <div class="port-speed" style="color:${color}">${_esc(speedText)}</div>
+            <div class="port-speed-row">
+              <span class="port-speed" style="color:${color}">${_esc(speedText)}</span>
+              ${info.isWan && info.wanCode ? `<span class="port-wan-code" title="${_esc(info.wanModeLabel)}">${_esc(info.wanCode)}</span>` : ""}
+            </div>
             <div class="port-role">${_esc(subRole)}</div>
           </div>
         `;
@@ -1839,13 +1885,22 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           const panel = a.panel || this._selectedPortId;
           const isUp = selPort.state === "up";
           const speed = _num(a.speed_mbps, 0);
-          let modeLabel = info.role || "LAN";
+          let modeBadge = info.role || "LAN";
           if (info.isWan) {
-            modeLabel = info.protocol ? `WAN • ${String(info.protocol).toUpperCase()}` : "WAN";
-          } else if (info.vlanMode === "trunk") {
-            modeLabel = "LAN • Trunk";
-          } else if (info.vlanMode === "access") {
-            modeLabel = "LAN • Access";
+            modeBadge = info.wanModeLabel ? `WAN • ${info.wanModeLabel}` : (info.protocol ? `WAN • ${String(info.protocol).toUpperCase()}` : "WAN");
+          } else if (info.interfaceType) {
+            modeBadge = info.interfaceType;
+          }
+
+          const kvRows = [
+            `<div class="port-kv-row"><span class="port-kv-lbl">Interface Type</span><span class="port-kv-val">${_esc(info.isWan ? (info.wanModeLabel ? `WAN (${info.wanModeLabel})` : "WAN") : (info.interfaceType || info.role || "LAN"))}</span></div>`,
+          ];
+          if (!info.isWan) {
+            const vlanVal = info.vlanLabel || (info.portVlans.length ? info.portVlans.map((v) => v.name).join(", ") : "Terhubung ke Switch LAN");
+            kvRows.push(`<div class="port-kv-row"><span class="port-kv-lbl">VLAN</span><span class="port-kv-val">${_esc(vlanVal)}</span></div>`);
+          }
+          if (info.alias) {
+            kvRows.push(`<div class="port-kv-row"><span class="port-kv-lbl">Interface Alias</span><span class="port-kv-val">${_esc(info.alias)}</span></div>`);
           }
 
           const specPills = [
@@ -1898,13 +1953,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
                 <div class="port-insp-title">
                   <span>Port ${_esc(panel)}</span>
                   <span class="port-insp-status ${isUp ? "up" : "down"}">${_esc(selPort.state.toUpperCase())}</span>
-                  <span class="port-insp-mode">${_esc(modeLabel)}</span>
+                  <span class="port-insp-mode">${_esc(modeBadge)}</span>
                 </div>
                 <div style="display:flex;gap:6px">
                   <button class="pill-btn" data-action="more-info" data-entity="${_esc(selPort.entity_id)}">Detail HA</button>
                   <button class="pill-btn" data-action="close-port">✕</button>
                 </div>
               </div>
+              <div class="port-kv-box">${kvRows.join("")}</div>
               <div class="port-insp-specs">${specPills.join("")}</div>
               ${vlansHtml}
             </div>

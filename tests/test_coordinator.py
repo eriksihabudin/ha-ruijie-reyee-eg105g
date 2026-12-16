@@ -24,6 +24,7 @@ from custom_components.ruijie_reyee_eg.const import (  # noqa: E402
 from custom_components.ruijie_reyee_eg.coordinator import (  # noqa: E402
     ReyeeEGCoordinator,
     normalize_mac,
+    parse_port_configs,
     parse_system_metrics,
     parse_uptime_seconds,
 )
@@ -742,6 +743,70 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertIn("api/perf getCpuLoad [JS]", notif)
         self.assertIn("devSta.get eg_sys_perf [JS]", notif)
         self.assertIn("eWeb Frontend JS API Clues", notif)
+
+    async def test_port_config_parser_discovery_and_refresh(self) -> None:
+        # Plain port_status without mode/alias/vlan keys produces {} cleanly
+        self.assertEqual(
+            parse_port_configs(
+                {"List": [{"portId": "1", "panel_name": "LAN0", "name": "LAN", "status": "off", "speed": "0"}]}
+            ),
+            {},
+        )
+        parsed = parse_port_configs(
+            {
+                "List": [
+                    {"portId": "2", "panel_name": "LAN1", "interfaceType": "Access", "defaultVlan": "default", "interfaceAlias": "Home Server"},
+                    {"portId": "3", "panel_name": "LAN2", "mode": "trunk", "permitVlan": "1,20,30-31"},
+                    {"portId": "4", "panel_name": "LAN3", "mode": "trunk", "permit_vlan": "all"},
+                ]
+            }
+        )
+        self.assertEqual(parsed["2"]["interface_type"], "access")
+        self.assertEqual(parsed["2"]["pvid"], "default")
+        self.assertEqual(parsed["2"]["alias"], "Home Server")
+        self.assertEqual(parsed["3"]["allowed_vlans"], ["1", "20", "30", "31"])
+        self.assertEqual(parsed["4"]["allowed_vlans"], ["all"])
+
+        class _PortCfgClient(_StubClient):
+            def __init__(self) -> None:
+                super().__init__()
+                self.alias_name = "Home Server"
+                self.port_cfg_calls = 0
+
+            async def raw_cmd(self, method: str, module: str, data: Any = None, no_parse: bool = False) -> Any:
+                if method == "devConfig.get" and module == "port_vlan":
+                    self.port_cfg_calls += 1
+                    return {
+                        "code": 0,
+                        "data": {
+                            "List": [
+                                {
+                                    "portId": "2",
+                                    "panel_name": "LAN1",
+                                    "interfaceType": "access",
+                                    "pvid": "1",
+                                    "interfaceAlias": self.alias_name,
+                                }
+                            ]
+                        },
+                    }
+                return await super().raw_cmd(method, module, data, no_parse)
+
+        hass = HomeAssistant()
+        entry = ConfigEntry(entry_id="eg_pcfg", domain=DOMAIN, data={CONF_HOST: "192.168.110.1"})
+        client = _PortCfgClient()
+        coord = ReyeeEGCoordinator(hass, entry, client)
+
+        d1 = await coord._async_update_data()
+        self.assertEqual(d1["port_configs"]["2"]["interface_type"], "access")
+        self.assertEqual(d1["port_configs"]["2"]["alias"], "Home Server")
+        self.assertEqual(client.port_cfg_calls, 1)
+
+        # Real-time updates on cached port_cfg spec reflect on next poll
+        client.alias_name = "NAS Server"
+        d2 = await coord._async_update_data()
+        self.assertEqual(d2["port_configs"]["2"]["alias"], "NAS Server")
+        self.assertEqual(client.port_cfg_calls, 2)
 
 
 if __name__ == "__main__":

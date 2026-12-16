@@ -166,6 +166,8 @@ const mockHass = {
     "sensor.eg_port_forwards": { entity_id: "sensor.eg_port_forwards", platform: "ruijie_reyee_eg", device_id: "dev1" },
     "sensor.eg_downstream_reyee_devices": { entity_id: "sensor.eg_downstream_reyee_devices", platform: "ruijie_reyee_eg", device_id: "dev1" },
     "sensor.eg_port_1": { entity_id: "sensor.eg_port_1", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_port_2": { entity_id: "sensor.eg_port_2", platform: "ruijie_reyee_eg", device_id: "dev1" },
+    "sensor.eg_port_3": { entity_id: "sensor.eg_port_3", platform: "ruijie_reyee_eg", device_id: "dev1" },
     "sensor.eg_port_4": { entity_id: "sensor.eg_port_4", platform: "ruijie_reyee_eg", device_id: "dev1" },
     "select.eg_primary_wan": { entity_id: "select.eg_primary_wan", platform: "ruijie_reyee_eg", device_id: "dev1" },
     "number.eg_wifi_client_download_limit": { entity_id: "number.eg_wifi_client_download_limit", platform: "ruijie_reyee_eg", device_id: "dev1" },
@@ -217,8 +219,10 @@ const mockHass = {
       state: "1",
       attributes: { devices: [{ name: "AP Ruang Tamu", model: "RG-RAP2260", ip: "192.168.110.2", online: true }] },
     },
-    "sensor.eg_port_1": { entity_id: "sensor.eg_port_1", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", speed_mbps: 1000, duplex: "full" } },
-    "sensor.eg_port_4": { entity_id: "sensor.eg_port_4", state: "down", attributes: { port_id: "4", panel: "LAN3/WAN1", role: "LAN", speed_mbps: 0, ip: "192.168.0.1" } },
+    "sensor.eg_port_1": { entity_id: "sensor.eg_port_1", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", interface_type: "WAN", speed_mbps: 1000, duplex: "full", protocol: "static", wan_ip_mode: "Static IP", wan_mode_code: "S", vlans: [] } },
+    "sensor.eg_port_2": { entity_id: "sensor.eg_port_2", state: "up", attributes: { port_id: "2", panel: "LAN1", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "Default VLAN", alias: "Home Server", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main LAN", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 1, isolated: false }] } },
+    "sensor.eg_port_3": { entity_id: "sensor.eg_port_3", state: "up", attributes: { port_id: "3", panel: "LAN2", role: "LAN", interface_type: "Trunk", vlan_mode: "trunk", vlan_label: "Trunk (4 VLAN)", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main LAN", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 1, isolated: false }, { name: "IoT", vlan_id: "20", gateway: "192.168.20.1", cidr: "192.168.20.0/24", count: 1, isolated: true }, { name: "CCTV", vlan_id: "30", gateway: "192.168.30.1", cidr: "192.168.30.0/24", count: 0, isolated: true }, { name: "Guest", vlan_id: "40", gateway: "192.168.40.1", cidr: "192.168.40.0/24", count: 0, isolated: true }] } },
+    "sensor.eg_port_4": { entity_id: "sensor.eg_port_4", state: "down", attributes: { port_id: "4", panel: "LAN3/WAN1", role: "LAN", speed_mbps: 0, ip: "192.168.0.1", vlans: [] } },
     "select.eg_primary_wan": { entity_id: "select.eg_primary_wan", state: "wan", attributes: { options: ["wan", "wan1"], active_uplink: "wan" } },
     "number.eg_wifi_client_download_limit": { entity_id: "number.eg_wifi_client_download_limit", state: "0", attributes: { friendly_name: "WiFi Client Download Limit" } },
     "switch.eg_flow_control": { entity_id: "switch.eg_flow_control", state: "on", attributes: { friendly_name: "EG105G-V3 (https://192.168.110.1) Flow Control" } },
@@ -240,8 +244,11 @@ assert.ok(sr.getElementById("sec-network").innerHTML.includes("Reboot Router"));
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes("WAN0"));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('class="port-label">LAN3/WAN1<'));
-assert.ok(sr.getElementById("sec-ports").innerHTML.includes("--port-count:2"));
-assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">4 VLAN</div>'));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes("--port-count:4"));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">WAN • S</div>'));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">Home Server</div>'));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">Trunk • 4V</div>'));
+assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">LAN</div>'));
 assert.ok(!sr.getElementById("sec-ports").innerHTML.includes("port-inspector"));
 assert.ok(sr.innerHTML.includes("egToastIn"));
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("bridge-photon"));
@@ -308,22 +315,39 @@ assert.equal(card._isSwitchOn(mockHass.states["switch.eg_flow_control"]), false)
 assert.equal(sr.getElementById("tab-overview").classList.contains("hidden"), false);
 assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), true);
 
-// Interactive Port Inspector click: WAN port then LAN port with VLAN chips & copyable IP
+// Interactive Port Inspector click: WAN (Static IP), Access (Default VLAN + Alias), Trunk (4 VLAN) & Bare LAN (no guess)
 card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "1" } }) } });
 const wanInspHtml = sr.getElementById("sec-ports").innerHTML;
 assert.ok(wanInspHtml.includes("Kecepatan: 1000 Mbps"));
+assert.ok(wanInspHtml.includes("Static IP"));
 assert.ok(wanInspHtml.includes("203.0.113.10"));
 assert.ok(wanInspHtml.includes("203.0.113.1"));
 assert.ok(!wanInspHtml.includes("port-vlan-chip"));
 
-card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "4" } }) } });
+card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "2" } }) } });
+const accessInspHtml = sr.getElementById("sec-ports").innerHTML;
+assert.ok(accessInspHtml.includes("Interface Type"));
+assert.ok(accessInspHtml.includes("Access"));
+assert.ok(accessInspHtml.includes("Default VLAN"));
+assert.ok(accessInspHtml.includes("Interface Alias"));
+assert.ok(accessInspHtml.includes("Home Server"));
+assert.ok(accessInspHtml.includes("Main LAN"));
+assert.ok(!accessInspHtml.includes("VLAN 20"));
+
+card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "3" } }) } });
 const lanInspHtml = sr.getElementById("sec-ports").innerHTML;
-assert.ok(lanInspHtml.includes("LAN • Trunk"));
+assert.ok(lanInspHtml.includes("Trunk"));
+assert.ok(lanInspHtml.includes("Trunk (4 VLAN)"));
 assert.ok(lanInspHtml.includes("192.168.0.1"));
 assert.ok(lanInspHtml.includes('data-action="copy-text"'));
 assert.ok(lanInspHtml.includes("port-vlan-chip"));
 assert.ok(lanInspHtml.includes("VLAN 20"));
 assert.ok(lanInspHtml.includes("192.168.20.1"));
+
+card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "4" } }) } });
+const bareInspHtml = sr.getElementById("sec-ports").innerHTML;
+assert.ok(bareInspHtml.includes("Terhubung ke Switch LAN"));
+assert.ok(!bareInspHtml.includes("port-vlan-chip"));
 
 card._handleClick({ target: { closest: () => ({ dataset: { action: "copy-text", value: "192.168.0.1", label: "IP Port LAN3/WAN1" } }) } });
 assert.ok(sr.getElementById("sec-toast").innerHTML.includes("192.168.0.1"));
