@@ -107,6 +107,78 @@ class TestFrontendAndEnrichedSensors(unittest.IsolatedAsyncioTestCase):
 
         port_attrs = by_uid["eg_card_attr_port_status_1"].extra_state_attributes
         self.assertEqual(port_attrs["port_id"], "1")
+        self.assertEqual(port_attrs["ip"], "203.0.113.10")
+        self.assertEqual(port_attrs["gateway"], "203.0.113.1")
+        self.assertEqual(port_attrs["vlans"], [])
+        self.assertIsNone(port_attrs["vlan_mode"])
+
+        lan_attrs = by_uid["eg_card_attr_port_status_2"].extra_state_attributes
+        self.assertEqual(lan_attrs["ip"], "192.168.110.1")
+        self.assertEqual(lan_attrs["vlan_mode"], "access")
+        self.assertEqual(len(lan_attrs["vlans"]), 1)
+        self.assertEqual(lan_attrs["vlans"][0]["name"], "Main LAN")
+
+    async def test_port_sensor_trunk_and_explicit_access_vlans(self) -> None:
+        hass = HomeAssistant()
+        entry = ConfigEntry(entry_id="eg_port_vlan", domain=DOMAIN, data={"host": "192.168.110.1"})
+        coord = ReyeeEGCoordinator(hass, entry, _StubClient())
+        coord.data = {
+            "wan_ip": "203.0.113.10",
+            "active_wan": "wan",
+            "ipinfo": {"wan": {"ip": "203.0.113.10", "gateway": "203.0.113.1", "proto": "pppoe"}},
+            "vlan_summaries": [
+                {"name": "Main", "vlan_id": "10", "gateway": "192.168.0.1", "cidr": "192.168.0.0/24", "count": 5, "isolated": False},
+                {"name": "IoT", "vlan_id": "20", "gateway": "192.168.20.1", "cidr": "192.168.20.0/24", "count": 2, "isolated": True},
+                {"name": "CCTV", "vlan_id": "30", "gateway": "192.168.30.1", "cidr": "192.168.30.0/24", "count": 1, "isolated": True},
+                {"name": "Guest", "vlan_id": "40", "gateway": "192.168.40.1", "cidr": "192.168.40.0/24", "count": 0, "isolated": True},
+            ],
+            "ports": [
+                {"portId": "2", "panel_name": "LAN1", "name": "LAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "192.168.0.1"},
+                {"portId": "3", "panel_name": "LAN2", "name": "LAN", "status": "on", "speed": "100", "duplex": "full", "vlanid": "20"},
+                {"portId": "4", "panel_name": "LAN3", "name": "LAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "192.168.30.1"},
+                {"portId": "5", "panel_name": "WAN", "name": "WAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "203.0.113.10"},
+            ],
+            "wan_lines": [],
+            "pppoe": {},
+            "blocks": [],
+            "port_forwards": [],
+            "flowctrl": {},
+            "topology": [],
+            "ssids": [],
+            "sysinfo": {},
+            "clients": [],
+            "vlan_counts": {},
+            "total_wan_flow": {},
+            "wan_flow": {},
+        }
+        entry.runtime_data = coord
+
+        entities: list[Any] = []
+        await sensor.async_setup_entry(hass, entry, lambda new: entities.extend(new))
+        by_uid = {e._attr_unique_id: e for e in entities}
+
+        trunk_attrs = by_uid["eg_port_vlan_port_status_2"].extra_state_attributes
+        self.assertEqual(trunk_attrs["vlan_mode"], "trunk")
+        self.assertEqual(len(trunk_attrs["vlans"]), 4)
+        self.assertEqual(trunk_attrs["ip"], "192.168.0.1")
+        self.assertEqual(trunk_attrs["cidr"], "192.168.0.0/24")
+        self.assertEqual(trunk_attrs["primary_vlan"], "Main")
+
+        pvid_attrs = by_uid["eg_port_vlan_port_status_3"].extra_state_attributes
+        self.assertEqual(pvid_attrs["vlan_mode"], "access")
+        self.assertEqual(len(pvid_attrs["vlans"]), 1)
+        self.assertEqual(pvid_attrs["vlans"][0]["name"], "IoT")
+        self.assertEqual(pvid_attrs["ip"], "192.168.20.1")
+
+        gw_access_attrs = by_uid["eg_port_vlan_port_status_4"].extra_state_attributes
+        self.assertEqual(gw_access_attrs["vlan_mode"], "access")
+        self.assertEqual(gw_access_attrs["vlans"][0]["name"], "CCTV")
+
+        wan_attrs = by_uid["eg_port_vlan_port_status_5"].extra_state_attributes
+        self.assertIsNone(wan_attrs["vlan_mode"])
+        self.assertEqual(wan_attrs["vlans"], [])
+        self.assertEqual(wan_attrs["gateway"], "203.0.113.1")
+        self.assertEqual(wan_attrs["protocol"], "pppoe")
 
 
 if __name__ == "__main__":

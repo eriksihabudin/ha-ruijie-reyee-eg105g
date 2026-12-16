@@ -823,14 +823,102 @@ class ReyeePortSensor(ReyeeGatewayEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        d = self.coordinator.data or {}
         p = self._port()
         duplex = p.get("duplex")
-        return {
+        role = str(p.get("name") or "")
+        is_wan = role.upper().startswith("WAN")
+        p_ip = p.get("ipaddr") or None
+
+        attrs: dict[str, Any] = {
             "port_id": self._port_id,
             "panel": p.get("panel_name"),
             "role": p.get("name"),
             "speed_mbps": int(p.get("speed", 0) or 0),
             "duplex": None if duplex in (None, "NULL", "") else duplex,
-            "ip": p.get("ipaddr"),
             "poe_enabled": p.get("poe_enable") == "1",
         }
+
+        if is_wan:
+            ipinfo = d.get("ipinfo") if isinstance(d.get("ipinfo"), dict) else {}
+            wan_detail = ipinfo.get(role.lower()) if isinstance(ipinfo.get(role.lower()), dict) else None
+            if not wan_detail:
+                active_wan = d.get("active_wan")
+                if active_wan and isinstance(ipinfo.get(active_wan), dict):
+                    wan_detail = ipinfo[active_wan]
+            wan_detail = wan_detail or {}
+            attrs.update(
+                {
+                    "ip": p_ip or wan_detail.get("ip") or d.get("wan_ip"),
+                    "gateway": wan_detail.get("gateway"),
+                    "protocol": wan_detail.get("proto"),
+                    "vlan_mode": None,
+                    "vlans": [],
+                }
+            )
+            return attrs
+
+        raw_vlans = d.get("vlan_summaries") or d.get("vlans") or []
+        vlan_counts = d.get("vlan_counts") if isinstance(d.get("vlan_counts"), dict) else {}
+        all_vlans = [
+            {
+                "name": v.get("name"),
+                "vlan_id": str(v.get("vlan_id")) if v.get("vlan_id") is not None else None,
+                "gateway": v.get("gateway"),
+                "cidr": v.get("cidr"),
+                "count": v.get("count", vlan_counts.get(v.get("name"), 0)),
+                "isolated": bool(v.get("isolated", False)),
+            }
+            for v in raw_vlans
+            if isinstance(v, dict)
+        ]
+
+        port_vlans: list[dict[str, Any]] = []
+        vlan_mode: str | None = None
+        explicit_vid = p.get("vlanid") or p.get("vlan") or p.get("pvid")
+        if explicit_vid is not None and str(explicit_vid).strip() != "":
+            vid_str = str(explicit_vid).strip()
+            matched = next((v for v in all_vlans if str(v.get("vlan_id") or "") == vid_str), None)
+            if matched is None:
+                matched = {
+                    "name": f"VLAN {vid_str}",
+                    "vlan_id": vid_str,
+                    "gateway": p_ip,
+                    "cidr": None,
+                    "count": 0,
+                    "isolated": False,
+                }
+            port_vlans = [matched]
+            vlan_mode = "access"
+        else:
+            non_main_gw = [
+                v
+                for v in all_vlans
+                if p_ip
+                and v.get("gateway") == p_ip
+                and str(v.get("name") or "").strip().lower() not in ("main", "main lan", "lan")
+            ]
+            if len(non_main_gw) == 1:
+                port_vlans = non_main_gw
+                vlan_mode = "access"
+            else:
+                port_vlans = all_vlans
+                if len(all_vlans) > 1:
+                    vlan_mode = "trunk"
+                elif len(all_vlans) == 1:
+                    vlan_mode = "access"
+
+        primary_v = next((v for v in port_vlans if p_ip and v.get("gateway") == p_ip), None)
+        if primary_v is None and port_vlans:
+            primary_v = port_vlans[0]
+
+        attrs.update(
+            {
+                "ip": p_ip or (primary_v.get("gateway") if primary_v else None),
+                "cidr": primary_v.get("cidr") if primary_v else None,
+                "primary_vlan": primary_v.get("name") if primary_v else None,
+                "vlan_mode": vlan_mode,
+                "vlans": port_vlans,
+            }
+        )
+        return attrs
