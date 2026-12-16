@@ -882,6 +882,90 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertIn("devConfig.get custom_port_cfg [JS]", notif)
         self.assertNotIn("✅ `devConfig.get line_detection`", notif)
 
+    async def test_ap_list_merge_and_snmp_community_redaction(self) -> None:
+        from homeassistant.components import persistent_notification as pn
+
+        class _ApAndSnmpClient(_StubClient):
+            async def raw_cmd(self, method: str, module: str, data: Any = None, no_parse: bool = False) -> Any:
+                if method == "devSta.get" and module == "local_topology":
+                    return {
+                        "code": 0,
+                        "data": {
+                            "topo": {
+                                "name": "Router",
+                                "deviceType": "EGW",
+                                "productClass": "EG105G-V3",
+                                "manageIp": "192.168.110.1",
+                                "mac": "00:74:9c:11:22:33",
+                                "deviceSn": "G1SN12345",
+                                "onlineStatus": "ON",
+                                "children": [
+                                    {
+                                        "name": "Ruijie",
+                                        "deviceType": "EAP",
+                                        "productClass": "RAP2260(G)",
+                                        "parentPort": "LAN0",
+                                        "uplinkPort": "WAN",
+                                        "isWirelessLink": "false",
+                                        "manageIp": "192.168.110.4",
+                                        "mac": "02:00:00:aa:bb:cc",
+                                        "deviceSn": "APSN2260",
+                                        "software": "ReyeeOS 2.380.0.2318;AP_3.0(1)",
+                                        "onlineStatus": "ON",
+                                        "children": [],
+                                    }
+                                ],
+                            }
+                        },
+                    }
+                if method == "devSta.get" and module == "ap_list":
+                    return {
+                        "code": 0,
+                        "data": {
+                            "list": [
+                                {
+                                    "serialNumber": "APSN2260",
+                                    "hostName": "Living Room AP",
+                                    "product": "EAP",
+                                    "devModel": "RAP2260(G)",
+                                    "ip": "192.168.110.4",
+                                    "mac": "02:00:00:aa:bb:cc",
+                                    "hardware": "1.10",
+                                    "software": "ReyeeOS 2.380.0.2318;AP_3.0(1)",
+                                    "forwardMode": "AP",
+                                    "status": "ON",
+                                    "staNum": "25",
+                                }
+                            ]
+                        },
+                    }
+                if method == "devConfig.get" and module == "snmp":
+                    return {"enable": "1", "community": "super_secret_ro"}
+                return await super().raw_cmd(method, module, data, no_parse)
+
+        hass = HomeAssistant()
+        entry = ConfigEntry(entry_id="eg_ap_merge", domain=DOMAIN, data={CONF_HOST: "192.168.110.1"})
+        coord = ReyeeEGCoordinator(hass, entry, _ApAndSnmpClient())
+        data = await coord._async_update_data()
+
+        self.assertEqual(len(data["topology"]), 2)
+        ap_node = data["topology"][1]
+        self.assertEqual(ap_node["name"], "Living Room AP")
+        self.assertEqual(ap_node["model"], "RAP2260(G)")
+        self.assertEqual(ap_node["clients"], 25)
+        self.assertEqual(ap_node["parent_port"], "LAN0")
+        self.assertEqual(ap_node["uplink_port"], "WAN")
+        self.assertEqual(ap_node["firmware"], "ReyeeOS 2.380.0.2318")
+        self.assertEqual(ap_node["hardware"], "1.10")
+        self.assertEqual(ap_node["role"], "AP")
+
+        pn.notifications.clear()
+        await coord.async_deep_probe(hass)
+        notif = pn.notifications[-1]["message"]
+        self.assertIn("devConfig.get snmp", notif)
+        self.assertIn("***REDACTED***", notif)
+        self.assertNotIn("super_secret_ro", notif)
+
 
 if __name__ == "__main__":
     unittest.main()

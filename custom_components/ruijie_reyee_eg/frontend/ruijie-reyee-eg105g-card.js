@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.4)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.3.0)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.2.4";
+const CARD_VERSION = "2.3.0";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -33,6 +33,7 @@ const DEFAULT_CONFIG = {
   show_resources: true,
   show_traffic: true,
   show_ports: true,
+  show_devices: true,
   show_clients: true,
   show_controls: true,
   compact: false,
@@ -216,8 +217,38 @@ const PREVIEW_STATES = {
       downstream_count: 2,
       device_capacity: 32,
       devices: [
-        { name: "AP Ruang Tamu", type: "EAP", model: "RG-RAP2260", ip: "192.168.0.2", online: true },
-        { name: "Switch Ruang Kerja", type: "ES", model: "RG-ES209GC-P", ip: "192.168.0.3", online: true },
+        {
+          name: "AP Ruang Tamu",
+          sn: "PREV_AP_001",
+          type: "EAP",
+          role: "AP",
+          model: "RAP2260(G)",
+          ip: "192.168.0.2",
+          mac: "02:00:00:00:aa:01",
+          online: true,
+          clients: 11,
+          parent_port: "LAN2",
+          uplink_port: "WAN",
+          wireless_link: false,
+          firmware: "ReyeeOS 2.380.0.2318",
+          hardware: "1.10",
+        },
+        {
+          name: "Switch Ruang Kerja",
+          sn: "PREV_SW_002",
+          type: "ES",
+          role: "ES",
+          model: "RG-ES209GC-P",
+          ip: "192.168.0.3",
+          mac: "02:00:00:00:bb:02",
+          online: true,
+          clients: 6,
+          parent_port: "LAN1",
+          uplink_port: "Gi0/1",
+          wireless_link: false,
+          firmware: "ReyeeOS 2.340.0.1100",
+          hardware: "1.00",
+        },
       ],
     },
   },
@@ -1660,6 +1691,81 @@ const CARD_CSS = `
     background: var(--md-sys-color-error-container);
     color: var(--md-sys-color-on-error-container);
   }
+  .m3-seg-item.dev-row {
+    position: relative; overflow: hidden; cursor: pointer;
+  }
+  .m3-seg-item.dev-row:hover {
+    background: var(--md-sys-color-surface-container-high);
+  }
+
+  /* Managed Access Point & Mini Topology Strip */
+  .topo-mini {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;
+  }
+  .topo-edge {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 9px 12px; border-radius: 20px;
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .topo-node {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    font-size: 11px; font-weight: 800; max-width: 100%;
+  }
+  .topo-node.ap {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+  .topo-node.off {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+  }
+  .topo-link {
+    flex: 1 1 110px; min-width: 90px;
+    display: flex; align-items: center; gap: 6px; justify-content: center;
+  }
+  .topo-wire {
+    flex: 1; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--md-sys-color-primary), color-mix(in srgb, var(--md-sys-color-primary) 45%, var(--md-sys-color-tertiary)));
+  }
+  .topo-link-lbl {
+    padding: 2px 8px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-lowest);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 10px; font-weight: 700; white-space: nowrap;
+  }
+  .ap-model-chip {
+    padding: 2px 7px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 10px; font-weight: 700; flex-shrink: 0;
+  }
+  .ap-clients-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-tertiary-container);
+    color: var(--md-sys-color-on-tertiary-container);
+    font-size: 11px; font-weight: 800; flex-shrink: 0; white-space: nowrap;
+  }
+  .dev-meta-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;
+  }
+  .dev-meta-item {
+    display: flex; flex-direction: column; gap: 1px;
+    padding: 6px 9px; border-radius: 12px;
+    background: var(--md-sys-color-surface-container);
+  }
+  .dev-meta-k {
+    font-size: 10px; font-weight: 700; color: var(--md-sys-color-on-surface-variant);
+  }
+  .dev-meta-v {
+    font-size: 11.5px; font-weight: 800; color: var(--md-sys-color-on-surface);
+    word-break: break-word;
+  }
 
   .toolbar { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
   .search-wrap {
@@ -1900,6 +2006,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._filter = "all";
     this._vlanFilter = "all";
     this._expandedMac = null;
+    this._expandedDeviceKey = null;
     this._sortBy = "traffic";
     this._search = "";
     this._pendingConfirm = null;
@@ -2065,6 +2172,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             </div>
           </div>
           <div id="sec-ports" class="section"></div>
+          <div id="sec-devices" class="section"></div>
           <div id="sec-vlans" class="section"></div>
           <div id="sec-stats" class="section"></div>
         </div>
@@ -2339,6 +2447,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._renderResources(data);
     this._renderTraffic(data);
     this._renderPorts(data);
+    this._renderDevices(data);
     this._renderVlans(data);
     this._renderStats(data);
     this._renderClientsSection(data);
@@ -2983,6 +3092,134 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     });
   }
 
+  _renderDevices(data) {
+    const el = this.shadowRoot.getElementById("sec-devices");
+    if (!el) return;
+    const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
+    if (this._config.show_devices === false || topoDevs.length === 0) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+
+    const devLoad = this._resolveDeviceLoad(data);
+    const gwModel = String((data.gateway && data.gateway.state) || "EG105G-V3").replace(/^RG-/i, "");
+    const fp = `${this._expandedDeviceKey || ""}|${devLoad.total}|${devLoad.capacity}|${gwModel}|${JSON.stringify(topoDevs)}`;
+
+    this._setSectionHtml("sec-devices", "devices", fp, () => {
+      const linkText = (d) => {
+        if (d.parent_port && d.uplink_port) return `${d.parent_port} ↔ ${d.uplink_port}`;
+        if (d.parent_port) return `Port ${d.parent_port}`;
+        if (d.uplink_port) return `Uplink ${d.uplink_port}`;
+        return "";
+      };
+      const isApDev = (d) => {
+        const up = String(d.role || d.type || d.model || "").toUpperCase();
+        return up.includes("AP") || up.includes("RAP") || up.includes("EAP") || up.includes("WIFI");
+      };
+
+      const topoStripHtml = `
+        <div class="topo-mini">
+          ${topoDevs.map((d) => {
+            const linkLbl = linkText(d);
+            const medLbl = d.wireless_link ? "Mesh" : "Kabel";
+            const midLbl = linkLbl ? `${linkLbl} • ${medLbl}` : medLbl;
+            const ap = isApDev(d);
+            const titleShort = d.name || d.model || "Reyee";
+            return `
+              <div class="topo-edge">
+                <span class="topo-node">${_uiIconSvg("router")} <span>${_esc(gwModel)}</span></span>
+                <div class="topo-link">
+                  <span class="topo-wire"></span>
+                  <span class="topo-link-lbl">${_esc(midLbl)}</span>
+                  <span class="topo-wire"></span>
+                </div>
+                <span class="topo-node ${d.online ? "ap" : "off"}">
+                  ${_uiIconSvg(ap ? "wifi" : "hub")}
+                  <span>${_esc(titleShort)}</span>
+                </span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      const rowsHtml = topoDevs.map((d, idx) => {
+        const devKey = String(d.sn || d.mac || d.ip || d.name || idx);
+        const expanded = this._expandedDeviceKey === devKey;
+        const ap = isApDev(d);
+        const linkLbl = linkText(d);
+        const fwShort = d.firmware ? String(d.firmware).split(";")[0].trim() : "";
+        const subParts = [d.ip || "-", linkLbl, fwShort].filter(Boolean);
+        const hasClients = d.clients !== undefined && d.clients !== null;
+
+        let detailHtml = "";
+        if (expanded) {
+          const metaPairs = [
+            ["Model", d.model || d.type || "-"],
+            ["Role / Tipe", d.role || d.type || (ap ? "AP" : "Device")],
+            ["IP Address", d.ip || "-"],
+            ["MAC Address", d.mac ? String(d.mac).toUpperCase() : "-"],
+            ["Serial Number", d.sn || "-"],
+            ["Firmware", fwShort || "-"],
+            ["Uplink", linkLbl ? `${linkLbl} • ${d.wireless_link ? "Mesh WiFi" : "Kabel"}` : (d.wireless_link ? "Mesh WiFi" : "Terhubung")],
+            ["Client Aktif", hasClients ? `${d.clients} Client` : "-"],
+          ];
+          if (d.hardware) metaPairs.push(["Hardware", `v${d.hardware}`]);
+
+          detailHtml = `
+            <div class="row-detail">
+              <div class="dev-meta-grid">
+                ${metaPairs.map(([k, v]) => `
+                  <div class="dev-meta-item">
+                    <span class="dev-meta-k">${_esc(k)}</span>
+                    <span class="dev-meta-v">${_esc(v)}</span>
+                  </div>
+                `).join("")}
+              </div>
+              <div class="row-detail-actions">
+                ${d.ip ? `<button type="button" class="mini-btn" data-action="copy-text" data-value="${_esc(d.ip)}" data-label="IP Perangkat">${_uiIconSvg("copy")} Salin IP</button>` : ""}
+                ${d.mac ? `<button type="button" class="mini-btn" data-action="copy-text" data-value="${_esc(String(d.mac).toUpperCase())}" data-label="MAC Perangkat">${_uiIconSvg("copy")} Salin MAC</button>` : ""}
+                <button type="button" class="mini-btn tonal" data-action="jump-clients" data-filter="${ap ? "wireless" : "wired"}">${_uiIconSvg(ap ? "wifi" : "cable")} ${ap ? "Lihat Client WiFi" : "Lihat Client Kabel"}</button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="m3-seg-item dev-row ${expanded ? "is-expanded" : ""}" data-action="expand-device" data-dev-key="${_esc(devKey)}">
+            <div class="row-top">
+              <div class="row-left">
+                ${_shapeIconBadgeHtml(ap ? "clover4_40" : "squircle_40", _uiIconSvg(ap ? "wifi" : "hub"), d.online ? "primary" : "bad")}
+                <div class="row-meta">
+                  <div class="row-title">
+                    <span>${_esc(d.name || d.model || "Reyee AP")}</span>
+                    ${d.model ? `<span class="ap-model-chip">${_esc(d.model)}</span>` : ""}
+                    <span class="badge ${d.online ? "ok" : "bad"}">${d.online ? "Online" : "Offline"}</span>
+                  </div>
+                  <div class="row-sub">${_esc(subParts.join(" • "))}</div>
+                </div>
+              </div>
+              <div class="row-actions">
+                ${hasClients ? `<span class="ap-clients-pill">${_uiIconSvg("group")} ${_esc(d.clients)} Client</span>` : ""}
+              </div>
+            </div>
+            ${detailHtml}
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="section-title">
+          <span>Access Point &amp; Reyee</span>
+          <span class="section-meta">${devLoad.total}/${devLoad.capacity} Perangkat</span>
+        </div>
+        ${topoStripHtml}
+        <div class="m3-seg-list">${rowsHtml}</div>
+      `;
+    });
+  }
+
   _renderVlans(data) {
     const el = this.shadowRoot.getElementById("sec-vlans");
     const clientAttrs = (data.clients && data.clients.attributes) || {};
@@ -3499,18 +3736,27 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         <div class="group-section">
           <div class="section-title"><span>Perangkat Reyee Hilir</span><span class="section-meta">${topoDevs.length} Perangkat</span></div>
           <div class="m3-seg-list">
-            ${topoDevs.map((d) => `
-              <div class="m3-seg-item kv-seg">
-                <div class="kv-seg-left">
-                  ${_shapeIconBadgeHtml("squircle_40", _uiIconSvg("hub"), d.online ? "primary" : "bad")}
-                  <div>
-                    <strong>${_esc(d.name || d.model)}</strong>
-                    <div class="kv-sub">${_esc(d.model || "Reyee")} • ${_esc(d.ip || "-")}</div>
+            ${topoDevs.map((d) => {
+              const linkStr = d.parent_port && d.uplink_port ? `${d.parent_port} ↔ ${d.uplink_port}` : (d.parent_port || d.uplink_port || "");
+              const fwStr = d.firmware ? String(d.firmware).split(";")[0].trim() : "";
+              const subItems = [d.model || "Reyee", d.ip || "-", linkStr, fwStr].filter(Boolean);
+              const apDev = String(d.role || d.type || d.model || "").toUpperCase().includes("AP");
+              return `
+                <div class="m3-seg-item kv-seg">
+                  <div class="kv-seg-left">
+                    ${_shapeIconBadgeHtml(apDev ? "clover4_40" : "squircle_40", _uiIconSvg(apDev ? "wifi" : "hub"), d.online ? "primary" : "bad")}
+                    <div>
+                      <strong>${_esc(d.name || d.model)}</strong>
+                      <div class="kv-sub">${_esc(subItems.join(" • "))}</div>
+                    </div>
+                  </div>
+                  <div class="row-actions">
+                    ${(d.clients !== undefined && d.clients !== null) ? `<span class="ap-clients-pill">${_esc(d.clients)} Client</span>` : ""}
+                    <span class="badge ${d.online ? "ok" : "bad"}">${d.online ? "Online" : "Offline"}</span>
                   </div>
                 </div>
-                <span class="badge ${d.online ? "ok" : "bad"}">${d.online ? "Online" : "Offline"}</span>
-              </div>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
         </div>
       ` : "";
@@ -3816,6 +4062,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return;
     }
 
+    if (action === "expand-device" && target.dataset.devKey) {
+      const dk = target.dataset.devKey;
+      this._expandedDeviceKey = this._expandedDeviceKey === dk ? null : dk;
+      this._fp.devices = null;
+      this._renderDevices(this._discovered || PREVIEW_STATES);
+      return;
+    }
+
     if (action === "expand-client" && target.dataset.mac) {
       const mac = target.dataset.mac;
       this._expandedMac = this._expandedMac === mac ? null : mac;
@@ -3899,6 +4153,7 @@ const _EDITOR_CHECKS = [
   ["show_resources", "Gauge CPU, RAM & Client"],
   ["show_traffic", "Traffic WAN Live"],
   ["show_ports", "Visual 5 Port RJ45"],
+  ["show_devices", "Access Point & Topologi AP"],
   ["show_clients", "Segmen VLAN & Daftar Client"],
   ["show_controls", "Tab Kontrol & WiFi SSID"],
   ["compact", "Mode Ringkas (Compact)"],

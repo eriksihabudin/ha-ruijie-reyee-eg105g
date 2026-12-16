@@ -653,10 +653,19 @@ class ReyeeTopologyCountSensor(ReyeeGatewayEntity, SensorEntity):
             "devices": [
                 {
                     "name": n.get("name"),
+                    "sn": n.get("sn"),
                     "type": n.get("type"),
+                    "role": n.get("role"),
                     "model": n.get("model"),
                     "ip": n.get("ip"),
+                    "mac": n.get("mac"),
                     "online": n.get("online"),
+                    "clients": n.get("clients"),
+                    "parent_port": n.get("parent_port"),
+                    "uplink_port": n.get("uplink_port"),
+                    "wireless_link": n.get("wireless_link"),
+                    "firmware": n.get("firmware"),
+                    "hardware": n.get("hardware"),
                 }
                 for n in topo
             ],

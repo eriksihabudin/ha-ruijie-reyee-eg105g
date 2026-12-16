@@ -1,4 +1,4 @@
-"""Zero-dependency async SNMPv2c fallback client for Ruijie Reyee EG105G metrics."""
+"""Zero-dependency async SNMPv2c/v1 fallback client for Ruijie Reyee EG105G metrics."""
 from __future__ import annotations
 
 import asyncio
@@ -12,15 +12,35 @@ _LOGGER = logging.getLogger(__name__)
 OID_SYS_UPTIME = "1.3.6.1.2.1.1.3.0"
 OID_HR_SYS_UPTIME = "1.3.6.1.2.1.25.1.1.0"
 
+OID_RUIJIE_CPU_BASE = "1.3.6.1.4.1.4881.1.1.10.2.36"
 OID_RUIJIE_CPU_5S = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.0"
 OID_RUIJIE_CPU_5S_IDX1 = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.1"
 OID_RUIJIE_CPU_1M = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.0"
 OID_RUIJIE_CPU_1M_IDX1 = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.1"
 OID_RUIJIE_CPU_5M = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.3.0"
 OID_RUIJIE_CPU_SCALAR = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.0"
+OID_RUIJIE_CPU_TBL_5S_2 = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.1.2.1"
+OID_RUIJIE_CPU_TBL_1M_2 = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.1.2.1"
+OID_RUIJIE_CPU_TBL_5S_3 = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.1.3.1"
+OID_RUIJIE_CPU_TBL_1M_3 = "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.1.3.1"
+
+OID_HR_CPU_LOAD_BASE = "1.3.6.1.2.1.25.3.3.1.2"
 OID_HR_CPU_LOAD_1 = "1.3.6.1.2.1.25.3.3.1.2.1"
 OID_HR_CPU_LOAD_196608 = "1.3.6.1.2.1.25.3.3.1.2.196608"
+
+OID_UCD_CPU_BASE = "1.3.6.1.4.1.2021.11"
+OID_UCD_CPU_USER = "1.3.6.1.4.1.2021.11.9.0"
+OID_UCD_CPU_SYSTEM = "1.3.6.1.4.1.2021.11.10.0"
 OID_UCD_CPU_IDLE = "1.3.6.1.4.1.2021.11.11.0"
+OID_UCD_CPU_RAW_USER = "1.3.6.1.4.1.2021.11.50.0"
+OID_UCD_CPU_RAW_NICE = "1.3.6.1.4.1.2021.11.51.0"
+OID_UCD_CPU_RAW_SYSTEM = "1.3.6.1.4.1.2021.11.52.0"
+OID_UCD_CPU_RAW_IDLE = "1.3.6.1.4.1.2021.11.53.0"
+OID_UCD_CPU_RAW_WAIT = "1.3.6.1.4.1.2021.11.54.0"
+OID_UCD_CPU_RAW_KERNEL = "1.3.6.1.4.1.2021.11.55.0"
+OID_UCD_CPU_RAW_INTERRUPT = "1.3.6.1.4.1.2021.11.56.0"
+OID_UCD_CPU_RAW_SOFTIRQ = "1.3.6.1.4.1.2021.11.61.0"
+OID_UCD_LOAD_1M_INT = "1.3.6.1.4.1.2021.10.1.5.1"
 
 OID_RUIJIE_MEM_USED_PCT = "1.3.6.1.4.1.4881.1.1.10.2.35.1.1.1.3.1"
 OID_RUIJIE_MEM_USED_PCT_0 = "1.3.6.1.4.1.4881.1.1.10.2.35.1.1.1.3.0"
@@ -34,6 +54,19 @@ OID_UCD_MEM_CACHED = "1.3.6.1.4.1.2021.4.15.0"
 OID_HR_STORAGE_SIZE_1 = "1.3.6.1.2.1.25.2.3.1.5.1"
 OID_HR_STORAGE_USED_1 = "1.3.6.1.2.1.25.2.3.1.6.1"
 
+_UPTIME_OIDS: list[str] = [OID_SYS_UPTIME, OID_HR_SYS_UPTIME]
+
+_RAW_CPU_TICK_OIDS: tuple[str, ...] = (
+    OID_UCD_CPU_RAW_USER,
+    OID_UCD_CPU_RAW_NICE,
+    OID_UCD_CPU_RAW_SYSTEM,
+    OID_UCD_CPU_RAW_IDLE,
+    OID_UCD_CPU_RAW_WAIT,
+    OID_UCD_CPU_RAW_KERNEL,
+    OID_UCD_CPU_RAW_INTERRUPT,
+    OID_UCD_CPU_RAW_SOFTIRQ,
+)
+
 _ALL_METRIC_OIDS: list[str] = [
     OID_SYS_UPTIME,
     OID_HR_SYS_UPTIME,
@@ -43,9 +76,17 @@ _ALL_METRIC_OIDS: list[str] = [
     OID_RUIJIE_CPU_1M_IDX1,
     OID_RUIJIE_CPU_5M,
     OID_RUIJIE_CPU_SCALAR,
+    OID_RUIJIE_CPU_TBL_5S_2,
+    OID_RUIJIE_CPU_TBL_1M_2,
+    OID_RUIJIE_CPU_TBL_5S_3,
+    OID_RUIJIE_CPU_TBL_1M_3,
     OID_HR_CPU_LOAD_1,
     OID_HR_CPU_LOAD_196608,
+    OID_UCD_CPU_USER,
+    OID_UCD_CPU_SYSTEM,
     OID_UCD_CPU_IDLE,
+    *_RAW_CPU_TICK_OIDS,
+    OID_UCD_LOAD_1M_INT,
     OID_RUIJIE_MEM_USED_PCT,
     OID_RUIJIE_MEM_USED_PCT_0,
     OID_RUIJIE_MEM_USED_PCT_2,
@@ -58,6 +99,25 @@ _ALL_METRIC_OIDS: list[str] = [
     OID_HR_STORAGE_SIZE_1,
     OID_HR_STORAGE_USED_1,
 ]
+
+_BATCH_OIDS: list[str] = [oid for oid in _ALL_METRIC_OIDS if oid not in _UPTIME_OIDS]
+
+_WALK_CPU_BASES: tuple[str, ...] = (
+    OID_RUIJIE_CPU_BASE,
+    OID_HR_CPU_LOAD_BASE,
+    OID_UCD_CPU_BASE,
+)
+
+# Per-host raw tick state for delta CPU computation: {(host, port): (total_ticks, idle_ticks)}
+_SNMP_RAW_CPU_CACHE: dict[tuple[str, int], tuple[int, int]] = {}
+
+
+def _clean_snmp_host(host: str) -> str:
+    clean = host.strip()
+    for prefix in ("https://", "http://"):
+        if clean.startswith(prefix):
+            clean = clean[len(prefix) :]
+    return clean.split("/")[0].split(":")[0]
 
 
 def encode_ber_length(length: int) -> bytes:
@@ -158,8 +218,10 @@ def decode_oid(raw: bytes) -> str:
     return ".".join(str(a) for a in arcs)
 
 
-def build_snmp_v2c_get(community: str, oids: list[str], request_id: int) -> bytes:
-    """Build an SNMPv2c GetRequest-PDU packet."""
+def build_snmp_v2c_get(
+    community: str, oids: list[str], request_id: int, version: int = 1
+) -> bytes:
+    """Build an SNMPv2c (version=1) or SNMPv1 (version=0) GetRequest-PDU packet."""
     varbinds = b"".join(
         _tlv(0x30, _tlv(0x06, encode_oid(oid)) + _tlv(0x05, b""))
         for oid in oids
@@ -173,12 +235,30 @@ def build_snmp_v2c_get(community: str, oids: list[str], request_id: int) -> byte
     )
     return _tlv(
         0x30,
-        _encode_int(1) + _tlv(0x04, community.encode("utf-8")) + pdu,
+        _encode_int(version) + _tlv(0x04, community.encode("utf-8")) + pdu,
+    )
+
+
+def build_snmp_getnext(
+    community: str, oid: str, request_id: int, version: int = 1
+) -> bytes:
+    """Build an SNMP GetNextRequest-PDU (0xA1) packet for subtree walking."""
+    varbinds = _tlv(0x30, _tlv(0x06, encode_oid(oid)) + _tlv(0x05, b""))
+    pdu = _tlv(
+        0xA1,
+        _encode_int(request_id)
+        + _encode_int(0)
+        + _encode_int(0)
+        + _tlv(0x30, varbinds),
+    )
+    return _tlv(
+        0x30,
+        _encode_int(version) + _tlv(0x04, community.encode("utf-8")) + pdu,
     )
 
 
 def _parse_snmp_v2c_response_with_status(data: bytes) -> tuple[dict[str, int | str | None], int]:
-    """Parse an SNMPv2c GetResponse-PDU packet into ({oid: value}, err_status)."""
+    """Parse an SNMP GetResponse-PDU packet into ({oid: value}, err_status)."""
     tag, msg, _ = decode_ber_tlv(data, 0)
     if tag != 0x30:
         raise ValueError("Not an SNMP SEQUENCE")
@@ -224,7 +304,7 @@ def _parse_snmp_v2c_response_with_status(data: bytes) -> tuple[dict[str, int | s
 
 
 def parse_snmp_v2c_response(data: bytes) -> dict[str, int | str | None]:
-    """Parse an SNMPv2c GetResponse-PDU packet into {oid: value}."""
+    """Parse an SNMP GetResponse-PDU packet into {oid: value}."""
     vals, _ = _parse_snmp_v2c_response_with_status(data)
     return vals
 
@@ -242,27 +322,14 @@ class _SnmpUdpProtocol(asyncio.DatagramProtocol):
             self._future.set_exception(exc)
 
 
-async def _async_snmp_get_with_status(
-    host: str,
-    community: str,
-    oids: list[str],
-    port: int = 161,
-    timeout: float = 3.0,
+async def _send_snmp_packet(
+    clean_host: str,
+    port: int,
+    packet: bytes,
+    timeout: float,
 ) -> tuple[dict[str, int | str | None], int]:
-    """Send one async UDP SNMPv2c GET request and return ({oid: value}, err_status)."""
-    if not oids:
-        return {}, 0
-    clean_host = host.strip()
-    for prefix in ("https://", "http://"):
-        if clean_host.startswith(prefix):
-            clean_host = clean_host[len(prefix) :]
-    clean_host = clean_host.split("/")[0].split(":")[0]
-
     loop = asyncio.get_running_loop()
     future: asyncio.Future[bytes] = loop.create_future()
-    req_id = random.randint(1, 0x7FFFFFFF)
-    packet = build_snmp_v2c_get(community, oids, req_id)
-
     transport, _ = await loop.create_datagram_endpoint(
         lambda: _SnmpUdpProtocol(future),
         remote_addr=(clean_host, int(port)),
@@ -276,59 +343,174 @@ async def _async_snmp_get_with_status(
         transport.close()
 
 
+async def _async_snmp_get_with_status(
+    host: str,
+    community: str,
+    oids: list[str],
+    port: int = 161,
+    timeout: float = 3.0,
+    version: int = 1,
+) -> tuple[dict[str, int | str | None], int]:
+    """Send one async UDP SNMP GET request and return ({oid: value}, err_status)."""
+    if not oids:
+        return {}, 0
+    clean_host = _clean_snmp_host(host)
+    req_id = random.randint(1, 0x7FFFFFFF)
+    packet = build_snmp_v2c_get(community, oids, req_id, version=version)
+    return await _send_snmp_packet(clean_host, port, packet, timeout)
+
+
+async def _async_snmp_getnext_with_status(
+    host: str,
+    community: str,
+    oid: str,
+    port: int = 161,
+    timeout: float = 1.5,
+    version: int = 1,
+) -> tuple[dict[str, int | str | None], int]:
+    """Send one async UDP SNMP GetNextRequest packet."""
+    clean_host = _clean_snmp_host(host)
+    req_id = random.randint(1, 0x7FFFFFFF)
+    packet = build_snmp_getnext(community, oid, req_id, version=version)
+    return await _send_snmp_packet(clean_host, port, packet, timeout)
+
+
 async def async_snmp_get(
     host: str,
     community: str,
     oids: list[str],
     port: int = 161,
     timeout: float = 3.0,
+    version: int = 1,
 ) -> dict[str, int | str | None]:
-    """Send one async UDP SNMPv2c GET request and return decoded OID map."""
+    """Send one async UDP SNMP GET request and return decoded OID map."""
     vals, _ = await _async_snmp_get_with_status(
-        host, community, oids, port=port, timeout=timeout
+        host, community, oids, port=port, timeout=timeout, version=version
     )
     return vals
 
 
-async def _async_snmp_get_resilient(
+async def async_snmp_walk(
+    host: str,
+    community: str,
+    base_oid: str,
+    port: int = 161,
+    timeout: float = 1.5,
+    max_rows: int = 20,
+    version: int = 1,
+) -> dict[str, int | str | None]:
+    """Walk an SNMP subtree via GetNextRequest (0xA1), returning leaf OIDs under base_oid."""
+    clean_base = base_oid.strip().lstrip(".")
+    prefix = f"{clean_base}."
+    cur_oid = clean_base
+    collected: dict[str, int | str | None] = {}
+
+    for _ in range(max_rows):
+        try:
+            vals, err_status = await _async_snmp_getnext_with_status(
+                host, community, cur_oid, port=port, timeout=timeout, version=version
+            )
+        except Exception:  # noqa: BLE001
+            break
+        if err_status != 0 or not vals:
+            break
+        next_oid, next_val = next(iter(vals.items()))
+        if not next_oid.startswith(prefix) or next_oid == cur_oid or next_val is None:
+            break
+        collected[next_oid] = next_val
+        cur_oid = next_oid
+
+    return collected
+
+
+async def _query_oid_group_resilient(
     host: str,
     community: str,
     oids: list[str],
-    port: int = 161,
-    timeout: float = 2.5,
-) -> dict[str, int | str | None]:
-    """Try bulk SNMP GET; only fall back to parallel single-OID GETs when err_status != 0."""
+    port: int,
+    timeout: float,
+    version: int,
+) -> tuple[dict[str, int | str | None], bool, str | None]:
+    """Query one batch of OIDs; fall back to single-OID parallel GETs if rejected."""
     try:
         vals, err_status = await _async_snmp_get_with_status(
-            host, community, oids, port=port, timeout=timeout
+            host, community, oids, port=port, timeout=timeout, version=version
         )
+        if err_status == 0:
+            return vals, True, None
+        last_err: str | None = f"SNMP err_status={err_status}"
     except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("SNMPv2c fallback unavailable on %s:%s (%s)", host, port, err)
-        return {}
+        last_err = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
 
-    if err_status == 0:
-        return vals
+    if len(oids) == 1:
+        return {}, False, last_err
 
-    # Agent responded cleanly over UDP but rejected the multi-OID packet (e.g. noSuchName).
     per_oid_timeout = min(1.5, timeout)
+    responded_any = False
 
-    async def _fetch_single(oid: str) -> dict[str, int | str | None]:
+    async def _fetch_single(oid: str) -> tuple[dict[str, int | str | None], bool, str | None]:
         try:
             single_vals, status = await _async_snmp_get_with_status(
-                host, community, [oid], port=port, timeout=per_oid_timeout
+                host, community, [oid], port=port, timeout=per_oid_timeout, version=version
             )
-            return single_vals if status == 0 else {}
-        except Exception:  # noqa: BLE001
-            return {}
+            if status == 0:
+                return single_vals, True, None
+            return {}, True, f"SNMP err_status={status}"
+        except Exception as err:  # noqa: BLE001
+            msg = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+            return {}, False, msg
 
     results = await asyncio.gather(*(_fetch_single(oid) for oid in oids))
     merged: dict[str, int | str | None] = {}
-    for item in results:
-        merged.update(item)
-    return merged
+    for single_vals, ok, err in results:
+        if ok:
+            responded_any = True
+        if single_vals:
+            merged.update(single_vals)
+        elif err and not responded_any:
+            last_err = err
+    return merged, responded_any, (None if responded_any else last_err)
 
 
-def _extract_metrics_from_snmp_values(vals: dict[str, int | str | None]) -> dict[str, Any]:
+def _extract_raw_cpu_ticks(vals: dict[str, int | str | None]) -> tuple[int, int] | None:
+    """Return (total_ticks, idle_ticks) if UCD-SNMP raw CPU counters are present."""
+    present: dict[str, int] = {}
+    for oid in _RAW_CPU_TICK_OIDS:
+        v = vals.get(oid)
+        if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+            present[oid] = v
+    idle = present.get(OID_UCD_CPU_RAW_IDLE)
+    if idle is None or len(present) < 2:
+        return None
+    total = sum(present.values())
+    if total <= 0:
+        return None
+    return total, idle
+
+
+def _compute_raw_cpu_delta(
+    host: str, port: int, sample: tuple[int, int]
+) -> float | None:
+    """Compute CPU % from cached and new (total_ticks, idle_ticks) sample."""
+    key = (_clean_snmp_host(host), int(port))
+    prev = _SNMP_RAW_CPU_CACHE.get(key)
+    _SNMP_RAW_CPU_CACHE[key] = sample
+    if prev is None:
+        return None
+    prev_total, prev_idle = prev
+    cur_total, cur_idle = sample
+    d_total = cur_total - prev_total
+    d_idle = cur_idle - prev_idle
+    if d_total <= 0 or d_idle < 0:
+        return None
+    return round(max(0.0, min(100.0, (1.0 - (d_idle / d_total)) * 100.0)), 1)
+
+
+def _extract_metrics_from_snmp_values(
+    vals: dict[str, int | str | None],
+    host: str | None = None,
+    port: int = 161,
+) -> dict[str, Any]:
     """Map raw SNMP OID values into {uptime_seconds, cpu_usage, memory_usage}."""
     out: dict[str, Any] = {}
     for uptime_oid in (OID_SYS_UPTIME, OID_HR_SYS_UPTIME):
@@ -337,6 +519,7 @@ def _extract_metrics_from_snmp_values(vals: dict[str, int | str | None]) -> dict
             out["uptime_seconds"] = uptime_ticks // 100
             break
 
+    # 1. Direct Ruijie & HOST-RESOURCES CPU OIDs
     for oid in (
         OID_RUIJIE_CPU_5S,
         OID_RUIJIE_CPU_5S_IDX1,
@@ -344,17 +527,80 @@ def _extract_metrics_from_snmp_values(vals: dict[str, int | str | None]) -> dict
         OID_RUIJIE_CPU_1M_IDX1,
         OID_RUIJIE_CPU_5M,
         OID_RUIJIE_CPU_SCALAR,
+        OID_RUIJIE_CPU_TBL_5S_2,
+        OID_RUIJIE_CPU_TBL_1M_2,
+        OID_RUIJIE_CPU_TBL_5S_3,
+        OID_RUIJIE_CPU_TBL_1M_3,
         OID_HR_CPU_LOAD_1,
         OID_HR_CPU_LOAD_196608,
     ):
         cpu_v = vals.get(oid)
-        if isinstance(cpu_v, (int, float)) and 0 <= cpu_v <= 100:
+        if isinstance(cpu_v, (int, float)) and not isinstance(cpu_v, bool) and 0 <= cpu_v <= 100:
             out["cpu_usage"] = round(float(cpu_v), 1)
             break
+
+    # 2. Walked Ruijie CPU table entries (column >= 2, skipping index column .1.1.1.1.1.*)
+    if "cpu_usage" not in out:
+        ruijie_prefixes = (
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.1.2.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.1.2.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.1.3.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.1.3.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.1.4.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.1.4.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.2.",
+            "1.3.6.1.4.1.4881.1.1.10.2.36.1.1.3.",
+        )
+        for pfx in ruijie_prefixes:
+            matches = [
+                float(v)
+                for k, v in sorted(vals.items())
+                if k.startswith(pfx)
+                and isinstance(v, (int, float))
+                and not isinstance(v, bool)
+                and 0 <= v <= 100
+            ]
+            if matches:
+                out["cpu_usage"] = round(sum(matches) / len(matches), 1)
+                break
+
+    # 3. Walked HOST-RESOURCES hrProcessorLoad (.1.3.6.1.2.1.25.3.3.1.2.<core>)
+    if "cpu_usage" not in out:
+        hr_loads = [
+            float(v)
+            for k, v in vals.items()
+            if k.startswith(f"{OID_HR_CPU_LOAD_BASE}.")
+            and isinstance(v, (int, float))
+            and not isinstance(v, bool)
+            and 0 <= v <= 100
+        ]
+        if hr_loads:
+            out["cpu_usage"] = round(sum(hr_loads) / len(hr_loads), 1)
+
+    # 4. UCD-SNMP direct ssCpuUser + ssCpuSystem or 100 - ssCpuIdle
     if "cpu_usage" not in out:
         idle = vals.get(OID_UCD_CPU_IDLE)
-        if isinstance(idle, (int, float)) and 0 <= idle <= 100:
+        if isinstance(idle, (int, float)) and not isinstance(idle, bool) and 0 <= idle <= 100:
             out["cpu_usage"] = round(max(0.0, 100.0 - float(idle)), 1)
+        else:
+            u_val = vals.get(OID_UCD_CPU_USER)
+            s_val = vals.get(OID_UCD_CPU_SYSTEM)
+            if (
+                isinstance(u_val, (int, float))
+                and isinstance(s_val, (int, float))
+                and not isinstance(u_val, bool)
+                and not isinstance(s_val, bool)
+                and 0 <= (u_val + s_val) <= 100
+            ):
+                out["cpu_usage"] = round(float(u_val) + float(s_val), 1)
+
+    # 5. UCD-SNMP ssCpuRaw* tick delta if host context provided
+    if "cpu_usage" not in out and host:
+        sample = _extract_raw_cpu_ticks(vals)
+        if sample is not None:
+            delta_pct = _compute_raw_cpu_delta(host, port, sample)
+            if delta_pct is not None:
+                out["cpu_usage"] = delta_pct
 
     for oid in (OID_RUIJIE_MEM_USED_PCT, OID_RUIJIE_MEM_USED_PCT_0, OID_RUIJIE_MEM_USED_PCT_2):
         mem_v = vals.get(oid)
@@ -401,18 +647,123 @@ def _extract_metrics_from_snmp_values(vals: dict[str, int | str | None]) -> dict
     return out
 
 
+async def _collect_snmp_metrics_and_meta(
+    host: str,
+    community: str,
+    port: int = 161,
+    timeout: float = 2.5,
+) -> tuple[dict[str, int | str | None], dict[str, Any]]:
+    """Collect direct + subtree-walked SNMP OIDs with SNMPv2c -> SNMPv1 fallback."""
+    meta: dict[str, Any] = {
+        "reachable": False,
+        "snmp_version": None,
+        "error": None,
+        "walked_cpu_oids": {},
+    }
+    vals: dict[str, int | str | None] = {}
+    chosen_ver: int | None = None
+    last_err: str | None = None
+
+    for ver in (1, 0):
+        up_vals, ok, err = await _query_oid_group_resilient(
+            host, community, _UPTIME_OIDS, port=port, timeout=min(1.8, timeout), version=ver
+        )
+        if ok:
+            chosen_ver = ver
+            meta["reachable"] = True
+            meta["snmp_version"] = "v2c" if ver == 1 else "v1"
+            vals.update(up_vals)
+            break
+        if err:
+            last_err = err
+
+    if chosen_ver is None:
+        meta["error"] = last_err or "No SNMP response"
+        return vals, meta
+
+    batch_size = 6
+    batches = [_BATCH_OIDS[i : i + batch_size] for i in range(0, len(_BATCH_OIDS), batch_size)]
+    batch_results = await asyncio.gather(
+        *(
+            _query_oid_group_resilient(
+                host, community, batch, port=port, timeout=timeout, version=chosen_ver
+            )
+            for batch in batches
+        )
+    )
+    for b_vals, _ok, _err in batch_results:
+        vals.update(b_vals)
+
+    # Check whether direct OIDs already yield CPU % (without raw delta wait yet)
+    direct_metrics = _extract_metrics_from_snmp_values(vals)
+    if "cpu_usage" not in direct_metrics:
+        # Walk known CPU subtrees when direct indices missed
+        walked_all: dict[str, int | str | None] = {}
+        for base_oid in _WALK_CPU_BASES:
+            walked = await async_snmp_walk(
+                host,
+                community,
+                base_oid,
+                port=port,
+                timeout=min(1.5, timeout),
+                max_rows=20,
+                version=chosen_ver,
+            )
+            if walked:
+                walked_all.update(walked)
+                vals.update(walked)
+                if "cpu_usage" in _extract_metrics_from_snmp_values(vals):
+                    break
+        meta["walked_cpu_oids"] = walked_all
+
+    # If raw CPU ticks exist and we still need CPU %, compute delta (0.5s bootstrap if cold cache)
+    if "cpu_usage" not in _extract_metrics_from_snmp_values(vals):
+        first_sample = _extract_raw_cpu_ticks(vals)
+        if first_sample is not None:
+            key = (_clean_snmp_host(host), int(port))
+            if key not in _SNMP_RAW_CPU_CACHE:
+                _SNMP_RAW_CPU_CACHE[key] = first_sample
+                await asyncio.sleep(0.5)
+                raw2, _ok, _err = await _query_oid_group_resilient(
+                    host,
+                    community,
+                    list(_RAW_CPU_TICK_OIDS),
+                    port=port,
+                    timeout=min(1.5, timeout),
+                    version=chosen_ver,
+                )
+                if raw2:
+                    vals.update(raw2)
+
+    return vals, meta
+
+
+async def _async_snmp_get_resilient(
+    host: str,
+    community: str,
+    oids: list[str],
+    port: int = 161,
+    timeout: float = 2.5,
+) -> dict[str, int | str | None]:
+    """Query requested OIDs in small resilient batches with per-OID fallback."""
+    vals, _ok, _err = await _query_oid_group_resilient(
+        host, community, oids, port=port, timeout=timeout, version=1
+    )
+    return vals
+
+
 async def async_fetch_ruijie_snmp_metrics(
     host: str,
     community: str = "public",
     port: int = 161,
 ) -> dict[str, Any]:
-    """Fetch CPU%, RAM%, and Uptime via SNMPv2c, never raising on network failure."""
-    vals = await _async_snmp_get_resilient(
-        host, community, _ALL_METRIC_OIDS, port=port, timeout=2.5
+    """Fetch CPU%, RAM%, and Uptime via SNMPv2c/v1, never raising on network failure."""
+    vals, _meta = await _collect_snmp_metrics_and_meta(
+        host, community, port=port, timeout=2.5
     )
     if not vals:
         return {}
-    return _extract_metrics_from_snmp_values(vals)
+    return _extract_metrics_from_snmp_values(vals, host=host, port=port)
 
 
 async def async_probe_ruijie_snmp(
@@ -420,12 +771,19 @@ async def async_probe_ruijie_snmp(
     community: str = "public",
     port: int = 161,
 ) -> dict[str, Any]:
-    """Probe supported SNMPv2c metric OIDs and return parsed metrics + responding OIDs."""
-    vals = await _async_snmp_get_resilient(
-        host, community, _ALL_METRIC_OIDS, port=port, timeout=2.5
+    """Probe SNMP reachability, version, and metric OIDs with rich diagnostics."""
+    vals, meta = await _collect_snmp_metrics_and_meta(
+        host, community, port=port, timeout=2.5
     )
     responded = {k: v for k, v in vals.items() if v is not None}
+    walked_cpu = {
+        k: v for k, v in (meta.get("walked_cpu_oids") or {}).items() if v is not None
+    }
     return {
-        "metrics": _extract_metrics_from_snmp_values(vals) if vals else {},
+        "reachable": bool(meta.get("reachable")),
+        "snmp_version": meta.get("snmp_version"),
+        "error": meta.get("error"),
+        "metrics": _extract_metrics_from_snmp_values(vals, host=host, port=port) if vals else {},
         "responded_oids": responded,
+        "walked_cpu_oids": walked_cpu,
     }

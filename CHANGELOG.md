@@ -4,6 +4,19 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.3.0 — Kartu Access Point & Topologi Reyee + Peningkatan Mesin SNMP CPU
+
+### Fitur Baru di Dashboard Card (`ruijie-reyee-eg105g-card` v2.3.0)
+- **Kartu `Access Point & Reyee` di Tab Ringkasan:** Menampilkan seluruh Access Point & Switch Reyee terkelola (seperti seri `RAP2260(G)`) langsung dari data lokal `devSta.get local_topology` + `devSta.get ap_list`, lengkap dengan visualisasi *mini topology strip* (`Router ↔ Port Uplink ↔ AP`), model, IP, firmware, status Online/Offline, dan pill jumlah client WiFi aktif.
+- **Laci Detail Interaktif AP & Aksi Cepat:** Ketuk kartu perangkat AP untuk membuka rincian **Model**, **IP Address**, **MAC Address**, **Serial Number**, **Firmware**, **Hardware**, dan **Jalur Uplink** (`LAN ↔ WAN`), lengkap dengan tombol cepat **`Salin IP`**, **`Salin MAC`**, serta **`Lihat Client WiFi`** untuk langsung memfilter daftar client wireless.
+- **Opsi Visual Editor `show_devices`:** Menambahkan sakelar **`Access Point & Topologi AP`** pada Visual Card Editor & konfigurasi YAML.
+
+### Peningkatan Mesin SNMPv2c/v1 & Diagnostik CPU (`snmp_client.py`)
+- **Subtree Walk & Batch GET Kecil:** Mengganti pengiriman 1 paket besar dengan *batch GET* kecil berisi 6 OID + fallback per-OID, dukungan **SNMPv1** sebagai cadangan otomatis bila SNMPv2c tidak merespons, serta `GetNextRequest` (`0xA1`) *subtree walk* pada MIB **Ruijie Process** (`.4881.1.1.10.2.36`), **`hrProcessorLoad`** (`.25.3.3.1.2`), dan **`UCD-SNMP`** (`.2021.11`).
+- **Dukungan Raw CPU Tick Delta & Auto-Enable Sensor:** Menghitung persentase beban CPU dari selisih `ssCpuRaw*` secara otomatis (dengan jeda inisialisasi 0,5 detik pada pembacaan pertama), secara otomatis mengaktifkan kembali entitas `System: CPU Usage` saat opsi SNMP fallback diaktifkan, serta menambah laporan diagnostik `reachable`, `snmp_version`, `error`, dan `walked_cpu_oids` pada **Deep API Probe** (disertai redaksi aman untuk field `community`).
+
+---
+
 ## v2.2.4 — Kartu Beban Perangkat Reyee (2/32) & Chip Perangkat Reyee
 
 ### Peningkatan Telemetri & Tampilan Kartu (`v2.2.4`)

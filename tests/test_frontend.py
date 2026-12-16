@@ -117,6 +117,8 @@ class TestFrontendAndEnrichedSensors(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ds_attrs_eg105["online_reyee_devices"], 2)
         self.assertEqual(ds_attrs_eg105["downstream_count"], 1)
         self.assertEqual(ds_attrs_eg105["device_capacity"], 32)
+        self.assertEqual(ds_attrs_eg105["devices"][0]["sn"], "APSN999")
+        self.assertEqual(ds_attrs_eg105["devices"][0]["mac"], "00:74:9c:44:55:66")
 
         coord.data["sysinfo"] = {"model": "EG210G-P", "max_sta_num": "400", "max_ap_num": "64"}
         self.assertEqual(by_uid["eg_card_attr_gateway_model"].extra_state_attributes["recommended_clients"], 200)

@@ -14,10 +14,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ReyeeEGClient
 from .const import (
+    CONF_ENABLE_SNMP,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
+    DEFAULT_ENABLE_SNMP,
     DEFAULT_USERNAME,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
@@ -236,6 +238,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+
+    if entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP):
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            ent_reg = er.async_get(hass)
+            cpu_eid = ent_reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_cpu_usage")
+            if cpu_eid:
+                reg_entry = ent_reg.async_get(cpu_eid)
+                disabler = getattr(er, "RegistryEntryDisabler", None)
+                int_disabler = (
+                    getattr(disabler, "INTEGRATION", "integration") if disabler else "integration"
+                )
+                if reg_entry and reg_entry.disabled_by in (int_disabler, "integration"):
+                    ent_reg.async_update_entity(cpu_eid, disabled_by=None)
+        except Exception:  # noqa: BLE001
+            pass
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_services(hass)

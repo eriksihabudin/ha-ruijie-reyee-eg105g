@@ -84,6 +84,7 @@ _SENSITIVE_KEY_TOKENS: tuple[str, ...] = (
     "token",
     "private_key",
     "authkey",
+    "community",
 )
 
 _PROBE_SPECS: tuple[tuple[str, str, Any, bool], ...] = (
@@ -137,6 +138,8 @@ _PROBE_SPECS: tuple[tuple[str, str, Any, bool], ...] = (
     ("devConfig.get", "firewall_extern", None, False),
     ("devConfig.get", "igmpproxy", None, False),
     ("devConfig.get", "line_detection", None, False),
+    ("devConfig.get", "snmp", None, False),
+    ("devConfig.get", "snmp_cfg", None, False),
     ("acConfig.get", "wireless", None, False),
     ("acConfig.get", "wqos", {"groupId": "0"}, False),
     ("acConfig.get", "devLed", {"groupId": "0"}, False),
@@ -1271,6 +1274,8 @@ def flatten_topology(node: Any, out: list[dict[str, Any]], depth: int = 0) -> No
     """Flatten nested local_topology tree into a list of Reyee devices."""
     if not isinstance(node, dict):
         return
+    fw_raw = str(node.get("software") or "").strip()
+    fw_short = fw_raw.split(";")[0].strip() if fw_raw else None
     out.append(
         {
             "name": node.get("name"),
@@ -1280,12 +1285,126 @@ def flatten_topology(node: Any, out: list[dict[str, Any]], depth: int = 0) -> No
             "mac": normalize_mac(node.get("mac")),
             "sn": node.get("deviceSn"),
             "online": str(node.get("onlineStatus")).upper() == "ON",
-            "uplink_port": node.get("uplinkPort"),
+            "parent_port": node.get("parentPort") or None,
+            "uplink_port": node.get("uplinkPort") or None,
+            "wireless_link": str(node.get("isWirelessLink") or "").lower() == "true",
+            "firmware": fw_short,
+            "forward_mode": node.get("forwardmode") or node.get("forwardMode") or None,
             "depth": depth,
         }
     )
     for child in node.get("children") or []:
         flatten_topology(child, out, depth + 1)
+
+
+def _merge_topology_and_ap_list(
+    topo: list[dict[str, Any]],
+    ap_list: list[Any],
+    clients: list[dict[str, Any]],
+    gw_sn: str | None = None,
+) -> list[dict[str, Any]]:
+    """Enrich flattened local_topology entries with live devSta.get ap_list data."""
+    merged: list[dict[str, Any]] = [dict(n) for n in topo if isinstance(n, dict)]
+    by_sn: dict[str, dict[str, Any]] = {
+        str(n["sn"]): n for n in merged if n.get("sn")
+    }
+    by_mac: dict[str, dict[str, Any]] = {
+        str(n["mac"]): n for n in merged if n.get("mac")
+    }
+
+    ap_clients_by_name: dict[str, int] = {}
+    for c in clients:
+        ap_nm = str(c.get("access_point") or "").strip()
+        if ap_nm:
+            ap_clients_by_name[ap_nm] = ap_clients_by_name.get(ap_nm, 0) + 1
+
+    for ap in ap_list:
+        if not isinstance(ap, dict):
+            continue
+        sn = str(ap.get("serialNumber") or ap.get("sn") or "").strip()
+        mac = normalize_mac(ap.get("mac"))
+        node = (by_sn.get(sn) if sn else None) or (by_mac.get(mac) if mac else None)
+
+        name = clean_name(ap.get("hostName") or ap.get("name"))
+        model = str(ap.get("devModel") or ap.get("deviceType") or "").strip() or None
+        ip = str(ap.get("ip") or "").strip() or None
+        fw_raw = str(ap.get("software") or "").strip()
+        fw_short = fw_raw.split(";")[0].strip() if fw_raw else None
+        hw_ver = str(ap.get("hardware") or "").strip() or None
+        prod = str(ap.get("product") or "").strip() or None
+        fmode = str(ap.get("forwardMode") or "").strip() or None
+        status_raw = ap.get("status")
+        online = (
+            str(status_raw).upper() == "ON"
+            if status_raw is not None
+            else (node.get("online", True) if node else True)
+        )
+        sta_num_raw = ap.get("staNum")
+        sta_count: int | None = None
+        if sta_num_raw not in (None, ""):
+            try:
+                sta_count = int(float(sta_num_raw))
+            except (TypeError, ValueError):
+                sta_count = None
+
+        if node is None:
+            is_gateway = bool(
+                (gw_sn and sn and sn == str(gw_sn))
+                or (prod and prod.upper() in ("EGW", "EG") and not by_sn)
+            )
+            node = {
+                "name": name or model or sn,
+                "type": prod or ("EGW" if is_gateway else "EAP"),
+                "model": model,
+                "ip": ip,
+                "mac": mac or None,
+                "sn": sn or None,
+                "online": online,
+                "parent_port": None,
+                "uplink_port": None,
+                "wireless_link": False,
+                "firmware": fw_short,
+                "forward_mode": fmode,
+                "depth": 0 if is_gateway else 1,
+            }
+            merged.append(node)
+            if sn:
+                by_sn[sn] = node
+            if mac:
+                by_mac[mac] = node
+        else:
+            if name:
+                node["name"] = name
+            if model and not node.get("model"):
+                node["model"] = model
+            if ip:
+                node["ip"] = ip
+            if mac and not node.get("mac"):
+                node["mac"] = mac
+            if fw_short and not node.get("firmware"):
+                node["firmware"] = fw_short
+            if fmode and not node.get("forward_mode"):
+                node["forward_mode"] = fmode
+            if status_raw is not None:
+                node["online"] = online
+
+        if hw_ver:
+            node["hardware"] = hw_ver
+        role_val = fmode or node.get("forward_mode") or prod or node.get("type")
+        if role_val:
+            node["role"] = role_val
+        if sta_count is not None:
+            node["clients"] = sta_count
+
+    for node in merged:
+        if node.get("clients") is None:
+            nm = str(node.get("name") or "").strip()
+            if nm and nm in ap_clients_by_name:
+                node["clients"] = ap_clients_by_name[nm]
+        if not node.get("role"):
+            node["role"] = node.get("forward_mode") or node.get("type")
+
+    return merged
 
 
 def parse_pppoe_log(entries: list[dict[str, Any]]) -> dict[str, Any]:
@@ -2172,6 +2291,14 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 }
             )
 
+        ap_list_raw = await self._safe_raw("devSta.get", "ap_list", no_parse=False)
+        merged_topology = _merge_topology_and_ap_list(
+            self._slow_cache["topology"],
+            extract_list(ap_list_raw),
+            clients,
+            gw_sn=gw_sn,
+        )
+
         # Determine public IP from ipinfo or sysinfo fallback
         wan_ip = sysinfo.get("wan_ip")
         if active_wan and isinstance(ipinfo.get(active_wan), dict):
@@ -2202,7 +2329,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "port_forwards": port_forwards,
             "blocks": blocks,
             "firewall_rules": firewall_rules,
-            "topology": self._slow_cache["topology"],
+            "topology": merged_topology,
             "pppoe": self._slow_cache["pppoe"],
             "ssids": self._slow_cache["ssids"],
             "rate_limit": self._slow_cache["rate_limit"],
@@ -2576,7 +2703,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             lines.append(
                 "\n### 📡 SNMPv2c Probe\n```json\n"
-                + json.dumps(snmp_res, ensure_ascii=False)[:1200]
+                + json.dumps(snmp_res, ensure_ascii=False)[:2400]
                 + "\n```\n"
             )
 

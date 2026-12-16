@@ -317,7 +317,30 @@ const mockHass = {
     "sensor.eg_downstream_reyee_devices": {
       entity_id: "sensor.eg_downstream_reyee_devices",
       state: "1",
-      attributes: { devices: [{ name: "AP Ruang Tamu", model: "RG-RAP2260", ip: "192.168.110.2", online: true }] },
+      attributes: {
+        total_reyee_devices: 2,
+        online_reyee_devices: 2,
+        downstream_count: 1,
+        device_capacity: 32,
+        devices: [
+          {
+            name: "AP Ruang Tamu",
+            sn: "AP001",
+            type: "EAP",
+            role: "AP",
+            model: "RAP2260(G)",
+            ip: "192.168.110.2",
+            mac: "02:00:00:00:aa:99",
+            online: true,
+            clients: 25,
+            parent_port: "LAN0",
+            uplink_port: "WAN",
+            wireless_link: false,
+            firmware: "ReyeeOS 2.380.0.2318",
+            hardware: "1.10",
+          },
+        ],
+      },
     },
     "sensor.eg_port_1": { entity_id: "sensor.eg_port_1", state: "up", attributes: { port_id: "1", panel: "WAN0", role: "WAN", interface_type: "WAN", speed_mbps: 1000, duplex: "full", protocol: "static", wan_ip_mode: "Static IP", wan_mode_code: "S", vlans: [] } },
     "sensor.eg_port_2": { entity_id: "sensor.eg_port_2", state: "up", attributes: { port_id: "2", panel: "LAN1", role: "LAN", interface_type: "Access", vlan_mode: "access", vlan_label: "Default VLAN", alias: "Home Server", speed_mbps: 1000, duplex: "full", ip: "192.168.0.1", cidr: "192.168.0.0/24", vlans: [{ name: "Main LAN", vlan_id: "10", gateway: "192.168.0.1", cidr: "192.168.0.0/24", count: 1, isolated: false }] } },
@@ -383,6 +406,13 @@ assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-ro
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">Trunk • 4V</div>'));
 assert.ok(sr.getElementById("sec-ports").innerHTML.includes('<div class="port-role">LAN</div>'));
 assert.ok(!sr.getElementById("sec-ports").innerHTML.includes("port-inspector"));
+const devHtml = sr.getElementById("sec-devices").innerHTML;
+assert.ok(devHtml.includes("Access Point &amp; Reyee"));
+assert.ok(devHtml.includes("LAN0 ↔ WAN"));
+assert.ok(devHtml.includes("RAP2260(G)"));
+assert.ok(devHtml.includes("25 Client"));
+assert.ok(devHtml.includes("ReyeeOS 2.380.0.2318"));
+assert.ok(!sr.getElementById("sec-devices").classList.contains("hidden"));
 assert.ok(sr.getElementById("sec-stats").innerHTML.includes("stat-tile"));
 assert.ok(sr.getElementById("sec-stats").innerHTML.includes("Total Client"));
 
@@ -423,7 +453,7 @@ assert.ok(netHtml.includes("Reboot Router"));
 assert.ok(netHtml.includes('data-action="deep-probe"'));
 
 const renderedHtmlAll = [
-  "sec-header", "sec-traffic", "sec-ports", "sec-resources",
+  "sec-header", "sec-traffic", "sec-ports", "sec-devices", "sec-resources",
   "sec-vlans", "sec-stats", "sec-controls-full", "sec-network", "client-list",
 ].map((id) => sr.getElementById(id).innerHTML).join("\n");
 for (const emoji of ["🌐", "🛡", "⚡", "🔌", "🔒", "💡", "📹", "👥", "⏱", "🔍", "📶", "⏸"]) {
@@ -618,6 +648,26 @@ assert.equal(serviceCalls.length, 3);
 card._handleClick({ target: { closest: () => ({ dataset: { action: "confirm-action" } }) } });
 assert.equal(serviceCalls.length, 4);
 assert.equal(serviceCalls[3].service, "deep_probe");
+
+// Clicking Managed AP expands detail drawer with Copy IP/MAC & Lihat Client WiFi
+card._handleClick({ target: { closest: () => ({ dataset: { action: "expand-device", devKey: "AP001" } }) } });
+const apOpenHtml = sr.getElementById("sec-devices").innerHTML;
+assert.ok(apOpenHtml.includes("02:00:00:00:AA:99"));
+assert.ok(apOpenHtml.includes("Salin IP"));
+assert.ok(apOpenHtml.includes("Salin MAC"));
+assert.ok(apOpenHtml.includes("Lihat Client WiFi"));
+
+// Clicking Lihat Client WiFi jumps to Client tab with wireless filter active
+card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-clients", filter: "wireless" } }) } });
+assert.equal(card._filter, "wireless");
+assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), false);
+
+// Toggle back to Overview and verify show_devices: false hides sec-devices
+card._handleClick({ target: { closest: () => ({ dataset: { action: "switch-tab", tab: "overview" } }) } });
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card", show_devices: false });
+assert.equal(sr.getElementById("sec-devices").classList.contains("hidden"), true);
+card.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
+card._handleClick({ target: { closest: () => ({ dataset: { action: "filter-clients", filter: "all" } }) } });
 
 // Expand client reveals Copy MAC
 card._handleClick({ target: { closest: () => ({ dataset: { action: "expand-client", mac: "aa:bb:cc:dd:ee:20" } }) } });
