@@ -97,11 +97,25 @@ class TestFrontendAndEnrichedSensors(unittest.IsolatedAsyncioTestCase):
 
         gw_attrs = by_uid["eg_card_attr_gateway_model"].extra_state_attributes
         self.assertEqual(gw_attrs["entry_id"], "eg_card_attr")
+        self.assertEqual(gw_attrs["recommended_clients"], 100)
 
         client_attrs = by_uid["eg_card_attr_clients_all"].extra_state_attributes
+        self.assertEqual(client_attrs["client_capacity"], 100)
         self.assertEqual(len(client_attrs["clients"]), 2)
         self.assertEqual(client_attrs["clients"][0]["mac"], "aa:bb:cc:dd:ee:01")
         self.assertIn("blocked", client_attrs["clients"][1])
+
+        # Verify EG105G-V3 firmware limits & model-aware capacity (200 max_sta_num -> 100 recommended, EG210G-P -> 200)
+        coord.data["sysinfo"] = {"model": "EG105G-V3", "max_sta_num": "200", "max_ap_num": "32"}
+        gw_attrs_eg105 = by_uid["eg_card_attr_gateway_model"].extra_state_attributes
+        self.assertEqual(gw_attrs_eg105["recommended_clients"], 100)
+        self.assertEqual(gw_attrs_eg105["max_sta_num"], 200)
+        self.assertEqual(gw_attrs_eg105["max_ap_num"], 32)
+        self.assertEqual(by_uid["eg_card_attr_clients_all"].extra_state_attributes["client_capacity"], 100)
+
+        coord.data["sysinfo"] = {"model": "EG210G-P", "max_sta_num": "400", "max_ap_num": "64"}
+        self.assertEqual(by_uid["eg_card_attr_gateway_model"].extra_state_attributes["recommended_clients"], 200)
+        self.assertEqual(by_uid["eg_card_attr_clients_all"].extra_state_attributes["client_capacity"], 200)
 
         blocked_attrs = by_uid["eg_card_attr_blocked_clients"].extra_state_attributes
         self.assertEqual(blocked_attrs["rules"][0]["uuid"], "rule1")

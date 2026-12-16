@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.1)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.2.2)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.2.1";
+const CARD_VERSION = "2.2.2";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -144,6 +144,9 @@ const PREVIEW_STATES = {
       serial_number: "PREVIEW001",
       mac: "00:74:9c:11:22:33",
       forward_mode: "ROUTER",
+      recommended_clients: 100,
+      max_sta_num: 200,
+      max_ap_num: 32,
     },
   },
   internet: {
@@ -178,6 +181,7 @@ const PREVIEW_STATES = {
     entity_id: "sensor.rg_eg105g_v3_connected_clients",
     state: "17",
     attributes: {
+      client_capacity: 100,
       wired: 6,
       wireless: 11,
       by_vlan: { Main: 8, IoT: 4, CCTV: 3, Guest: 2 },
@@ -1243,6 +1247,7 @@ const CARD_CSS = `
   .bento-metric-title { font-size: 13px; font-weight: 800; color: var(--md-sys-color-on-surface); }
   .bento-metric-sub { font-size: 11px; font-weight: 600; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bento-metric-pct { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); flex-shrink: 0; }
+  .bento-metric-cap { font-size: 13px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 1px; }
 
   .hw-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
   .hw-chip {
@@ -2459,6 +2464,32 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     );
   }
 
+  _resolveClientCapacity(data) {
+    const clientAttrs = (data && data.clients && data.clients.attributes) || {};
+    const gwAttr = (data && data.gateway && data.gateway.attributes) || {};
+    const explicit = _num(clientAttrs.client_capacity, null) ?? _num(gwAttr.recommended_clients, null);
+    if (explicit !== null && explicit > 0) return Math.round(explicit);
+
+    const model = String((data && data.gateway && data.gateway.state) || "").toUpperCase();
+    const modelCaps = [
+      ["EG105", 100],
+      ["EG209", 200],
+      ["EG210", 200],
+      ["EG305", 300],
+      ["EG310", 300],
+      ["EG3230", 600],
+    ];
+    for (const [prefix, cap] of modelCaps) {
+      if (model.includes(prefix)) return cap;
+    }
+
+    const rawMax = _num(gwAttr.max_sta_num, null);
+    if (rawMax !== null && rawMax > 0) {
+      return rawMax >= 200 ? Math.round(rawMax / 2) : Math.round(rawMax);
+    }
+    return 100;
+  }
+
   _renderResources(data) {
     const el = this.shadowRoot.getElementById("sec-resources");
     if (this._config.show_resources === false) {
@@ -2476,6 +2507,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
 
     const totalClients = data.clients ? _num(data.clients.state, 0) : 0;
+    const clientCapacity = this._resolveClientCapacity(data);
     const clientAttrs = (data.clients && data.clients.attributes) || {};
     const wired = data.wired ? _num(data.wired.state, 0) : _num(clientAttrs.wired, 0);
     const wireless = data.wireless ? _num(data.wireless.state, 0) : _num(clientAttrs.wireless, 0);
@@ -2497,12 +2529,13 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     if (anyIsolated) chips.push(["shield", "Isolasi VLAN: Aktif"]);
     if (topoDevs.length > 0) chips.push(["hub", `Reyee Hilir: ${topoDevs.length}`]);
 
-    const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${wired}|${wireless}|${upPorts}|${ports.length}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
+    const fp = `${cpuPct}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${upPorts}|${ports.length}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
       const memCardCls = memTone === "bad" ? "bad" : (memTone === "warn" ? "warn" : "mem");
-      const clientCapPct = Math.min(100, Math.round((totalClients / 50) * 100));
+      const clientCapPct = Math.min(100, Math.round((totalClients / clientCapacity) * 100));
+      const clientTone = clientCapPct > 85 ? "bad" : (clientCapPct > 70 ? "warn" : (cpuPct !== null ? "tertiary" : "primary"));
       const portActivePct = ports.length > 0 ? Math.round((upPorts / ports.length) * 100) : 0;
 
       const bentoHtml = cpuPct !== null
@@ -2528,9 +2561,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
                   <div class="bento-metric-title">Beban Client</div>
                   <div class="bento-metric-sub">Kabel ${wired} • WiFi ${wireless}</div>
                 </div>
-                <div class="bento-metric-pct">${totalClients}</div>
+                <div class="bento-metric-pct">${totalClients}<span class="bento-metric-cap">/${clientCapacity}</span></div>
               </div>
-              ${_m3ProgressBarHtml(clientCapPct, "tertiary", true)}
+              ${_m3ProgressBarHtml(clientCapPct, clientTone, true)}
             </div>
           </div>
         `
@@ -2546,9 +2579,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
                   <div class="bento-metric-title">Beban Client</div>
                   <div class="bento-metric-sub">Kabel ${wired} • WiFi ${wireless}</div>
                 </div>
-                <div class="bento-metric-pct">${totalClients}</div>
+                <div class="bento-metric-pct">${totalClients}<span class="bento-metric-cap">/${clientCapacity}</span></div>
               </div>
-              ${_m3ProgressBarHtml(clientCapPct, "primary", true)}
+              ${_m3ProgressBarHtml(clientCapPct, clientTone, true)}
             </div>
             <div class="bento-metric-card st">
               <div class="bento-metric-head">

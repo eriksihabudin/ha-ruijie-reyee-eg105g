@@ -33,6 +33,36 @@ def _slug(value: Any) -> str:
     return "".join(c if c.isalnum() else "_" for c in str(value)).strip("_").lower()
 
 
+_RECOMMENDED_CLIENT_BY_MODEL: tuple[tuple[str, int], ...] = (
+    ("EG105", 100),
+    ("EG209", 200),
+    ("EG210", 200),
+    ("EG305", 300),
+    ("EG310", 300),
+    ("EG3230", 600),
+)
+
+
+def _positive_int(value: Any) -> int | None:
+    s = str(value or "").strip()
+    if s.isdigit():
+        n = int(s)
+        return n if n > 0 else None
+    return None
+
+
+def _recommended_client_capacity(sysinfo: dict[str, Any]) -> int:
+    """Return recommended concurrent client capacity for the router model."""
+    model = str(sysinfo.get("model") or sysinfo.get("product_class") or "").upper()
+    for prefix, cap in _RECOMMENDED_CLIENT_BY_MODEL:
+        if prefix in model:
+            return cap
+    max_sta = _positive_int(sysinfo.get("max_sta_num"))
+    if max_sta is not None:
+        return max_sta // 2 if max_sta >= 200 else max_sta
+    return 100
+
+
 def _wan_line_label(ifname: str) -> str:
     """Return non-duplicated WAN interface label such as 'WAN' or 'WAN1'."""
     s = str(ifname or "").strip().upper()
@@ -219,6 +249,9 @@ class ReyeeGatewayInfoSensor(ReyeeGatewayEntity, SensorEntity):
             "serial_number": s.get("serial_num"),
             "mac": s.get("sys_mac"),
             "forward_mode": s.get("forwardMode"),
+            "recommended_clients": _recommended_client_capacity(s),
+            "max_sta_num": _positive_int(s.get("max_sta_num")),
+            "max_ap_num": _positive_int(s.get("max_ap_num")),
             "vlan_count": len(d.get("vlans", [])),
             "conntrack_count": metrics.get("conntrack_count"),
             "conntrack_max": metrics.get("conntrack_max"),
@@ -435,6 +468,7 @@ class ReyeeClientCountSensor(ReyeeGatewayEntity, SensorEntity):
         )[:80]
         return {
             "entity_role": "clients_all",
+            "client_capacity": _recommended_client_capacity(d.get("sysinfo", {})),
             "wired": sum(1 for c in clients if c.get("connection") == "wired"),
             "wireless": sum(1 for c in clients if c.get("connection") == "wireless"),
             "by_vlan": d.get("vlan_counts", {}),

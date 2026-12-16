@@ -621,13 +621,22 @@ card._handleClick({ target: { closest: () => ({ dataset: { action: "expand-clien
 assert.ok(sr.getElementById("client-list").innerHTML.includes('data-action="copy-mac"'));
 
 // 6. When CPU is unknown, Compute Bento promotes RAM into the wavy circular hero gauge (zero Unknown)
+// and computes client load percentage against real EG105G spec capacity (100, so 29 clients = 29% not 58%)
 mockHass.states["sensor.eg_cpu_usage"] = { entity_id: "sensor.eg_cpu_usage", state: "unknown", attributes: {} };
+mockHass.states["sensor.eg_clients"] = {
+  ...mockHass.states["sensor.eg_clients"],
+  state: "29",
+  attributes: { ...mockHass.states["sensor.eg_clients"].attributes, wired: 2, wireless: 26 },
+};
 card.hass = { ...mockHass };
 const noCpuRes = sr.getElementById("sec-resources").innerHTML;
 assert.ok(noCpuRes.includes("wavy-ring-wrap"));
 assert.ok(noCpuRes.includes("RAM"));
 assert.ok(noCpuRes.includes("61.4 / 128 MB"));
 assert.ok(noCpuRes.includes("Beban Client"));
+assert.ok(noCpuRes.includes('29<span class="bento-metric-cap">/100</span>'));
+assert.ok(noCpuRes.includes("calc(29.0% - 3px)"));
+assert.ok(!noCpuRes.includes("calc(58.0% - 3px)"));
 assert.ok(noCpuRes.includes("Port &amp; WiFi"));
 assert.ok(!noCpuRes.includes("Unknown"));
 
