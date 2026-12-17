@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.0)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.7.0";
+const CARD_VERSION = "2.7.1";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -103,6 +103,7 @@ const DEFAULT_CONFIG = {
   theme_mode: "auto",
   network_style: "fiber",
   network_speed_mode: "realtime",
+  speed_unit: "mbps",
   card_mode: "full",
   layout: "tabbed",
   default_tab: "overview",
@@ -153,6 +154,13 @@ const NETWORK_SPEED_MODES = {
   off: "Statis",
 };
 
+const SPEED_UNITS = {
+  mbps: "Mb/s (Megabit/s)",
+  MBps: "MB/s (Megabyte/s)",
+  mbit: "Mbit/s (Standar HA)",
+  auto: "Auto (Kb/s – Mb/s)",
+};
+
 function _normalizeThemeConfig(rawCfg) {
   const cfg = { ...DEFAULT_CONFIG, ...(rawCfg || {}) };
   const legacyMap = {
@@ -182,6 +190,7 @@ function _normalizeThemeConfig(rawCfg) {
   if (!CARD_MODES[cfg.card_mode]) cfg.card_mode = "full";
   if (!NETWORK_STYLES[cfg.network_style]) cfg.network_style = "fiber";
   if (!NETWORK_SPEED_MODES[cfg.network_speed_mode]) cfg.network_speed_mode = "realtime";
+  if (!SPEED_UNITS[cfg.speed_unit]) cfg.speed_unit = "mbps";
   if (rawCfg && rawCfg.show_traffic === undefined && rawCfg.show_network !== undefined) {
     cfg.show_traffic = Boolean(rawCfg.show_network);
   }
@@ -454,11 +463,72 @@ function _fmtDuration(secVal) {
   return `${m}m`;
 }
 
-function _fmtRate(kbpsVal) {
+function _fmtRate(kbpsVal, unitMode = "mbps") {
+  const mode = SPEED_UNITS[unitMode] ? unitMode : "mbps";
   const kbps = _num(kbpsVal, 0);
-  if (kbps >= 1000) return `${(kbps / 1000).toFixed(1)} Mbps`;
-  if (kbps > 0) return `${Math.round(kbps)} kbps`;
-  return "0";
+  if (kbps <= 0) return "0";
+  if (mode === "MBps") {
+    const kBs = kbps / 8;
+    if (kBs >= 1000) return `${(kBs / 1000).toFixed(2)} MB/s`;
+    return `${Math.round(kBs)} KB/s`;
+  }
+  const bigUnit = mode === "mbit" ? "Mbit/s" : "Mb/s";
+  const smallUnit = mode === "mbit" ? "kbit/s" : "Kb/s";
+  if (kbps >= 1000) return `${(kbps / 1000).toFixed(1)} ${bigUnit}`;
+  return `${Math.round(kbps)} ${smallUnit}`;
+}
+
+function _toMbps(entityObj) {
+  if (!entityObj) return null;
+  const val = _num(entityObj.state, null);
+  if (val === null) return null;
+  const rawUnit = String((entityObj.attributes && entityObj.attributes.unit_of_measurement) || "").trim();
+  const unitLow = rawUnit.toLowerCase();
+  if (rawUnit === "MB/s" || rawUnit === "MBps" || rawUnit === "MiB/s") return val * 8;
+  if (rawUnit === "kB/s" || rawUnit === "KB/s" || rawUnit === "KBps" || rawUnit === "KiB/s") return val * 8 / 1000;
+  if (rawUnit === "GB/s" || rawUnit === "GiB/s") return val * 8000;
+  if (rawUnit === "B/s") return val * 8 / 1e6;
+  if (unitLow === "kbit/s" || unitLow === "kbps" || unitLow === "kb/s") return val / 1000;
+  if (unitLow === "bit/s" || unitLow === "bps") return val / 1e6;
+  if (unitLow === "gbit/s" || unitLow === "gbps" || unitLow === "gb/s") return val * 1000;
+  return val;
+}
+
+function _formatTrafficRate(mbpsVal, unitMode = "mbps", decimals = 2) {
+  const mode = SPEED_UNITS[unitMode] ? unitMode : "mbps";
+  const safe = mbpsVal !== null && Number.isFinite(mbpsVal) ? Math.max(0, mbpsVal) : null;
+  if (safe === null) {
+    const unitText = mode === "MBps" ? "MB/s" : (mode === "mbit" ? "Mbit/s" : "Mb/s");
+    return { valueText: "--", unitText, compactText: `-- ${unitText}` };
+  }
+  if (mode === "MBps") {
+    const mb = safe / 8;
+    const valueText = mb.toFixed(decimals);
+    const comp = mb >= 10 ? mb.toFixed(1) : mb.toFixed(2);
+    return { valueText, unitText: "MB/s", compactText: `${comp} MB/s` };
+  }
+  if (mode === "auto" && safe > 0 && safe < 1) {
+    const kbps = safe * 1000;
+    const valueText = kbps >= 100 ? kbps.toFixed(0) : kbps.toFixed(1);
+    return { valueText, unitText: "Kb/s", compactText: `${valueText} Kb/s` };
+  }
+  const unitText = mode === "mbit" ? "Mbit/s" : "Mb/s";
+  const valueText = safe.toFixed(decimals);
+  const comp = safe >= 10 ? safe.toFixed(0) : safe.toFixed(1);
+  return { valueText, unitText, compactText: `${comp} ${unitText}` };
+}
+
+function _formatPeakRate(peakMbps, unitMode = "mbps") {
+  const mode = SPEED_UNITS[unitMode] ? unitMode : "mbps";
+  const safe = Number.isFinite(peakMbps) ? Math.max(0, peakMbps) : 0;
+  if (mode === "MBps") {
+    const mb = safe / 8;
+    return mb >= 100 ? mb.toFixed(0) : mb.toFixed(1);
+  }
+  if (mode === "auto" && safe > 0 && safe < 1) {
+    return `${Math.round(safe * 1000)} Kb/s`;
+  }
+  return safe >= 100 ? safe.toFixed(0) : safe.toFixed(1);
 }
 
 function _normMac(mac) {
@@ -2225,6 +2295,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._peakDown = 0;
     this._peakUp = 0;
     this._lastFlowStamp = "";
+    this._hadPreviewTraffic = false;
     this._selectedPortId = null;
     this._filter = "all";
     this._vlanFilter = "all";
@@ -2847,8 +2918,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const totalClients = data.clients ? _num(data.clients.state, null) : null;
     const cpuPct = data.cpu ? _num(data.cpu.state) : null;
     const memPct = data.memory ? _num(data.memory.state) : null;
-    const downVal = data.wanDown ? _num(data.wanDown.state, 0) : null;
-    const upVal = data.wanUp ? _num(data.wanUp.state, 0) : null;
+    const downVal = _toMbps(data.wanDown);
+    const upVal = _toMbps(data.wanUp);
+    const speedUnit = SPEED_UNITS[this._config.speed_unit] ? this._config.speed_unit : "mbps";
     const upPorts = ports.filter((p) => p.state === "up").length;
     const devLoad = headerItems.includes("devices") ? this._resolveDeviceLoad(data) : null;
     const serialStr = cleanVal(gwAttr.serial_number);
@@ -2910,11 +2982,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           `<span class="hdr-chip pill-shape${memMore ? " clickable" : ""}" ${memMore}>${_uiIconSvg("memory")}<span>RAM ${_esc(pct)}%</span></span>`
         );
       } else if (key === "traffic" && (downVal !== null || upVal !== null)) {
-        const dTxt = (downVal ?? 0).toFixed(1);
-        const uTxt = (upVal ?? 0).toFixed(1);
-        chipTokens.push(`tr:${dTxt}/${uTxt}`);
+        const dFmt = _formatTrafficRate(downVal ?? 0, speedUnit, 1);
+        const uFmt = _formatTrafficRate(upVal ?? 0, speedUnit, 1);
+        const sameUnit = dFmt.unitText === uFmt.unitText;
+        chipTokens.push(`tr:${speedUnit}:${dFmt.valueText}/${uFmt.valueText}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape${trafficMore ? " clickable" : ""}" ${trafficMore}>${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mbit/s</span></span>`
+          `<span class="hdr-chip pill-shape${trafficMore ? " clickable" : ""}" ${trafficMore}>${_uiIconSvg("down")}<span>${_esc(dFmt.valueText)}${sameUnit ? "" : ` ${_esc(dFmt.unitText)}`}</span>${_uiIconSvg("up")}<span>${_esc(uFmt.valueText)} ${_esc(uFmt.unitText)}</span></span>`
         );
       } else if (key === "ports" && ports.length > 0) {
         chipTokens.push(`prt:${upPorts}/${ports.length}`);
@@ -3205,7 +3278,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     });
   }
 
-  _syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, wanLabel) {
+  _syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, wanLabel, speedUnit = "mbps") {
     if (!bridgeSlot) return;
     const effectiveMode = this._config.animations === false ? "off" : speedMode;
     const downM = _calcFlowMetrics(downVal, effectiveMode);
@@ -3270,7 +3343,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             ? wanLabel
             : (total < 0.05
                 ? `${wanLabel} • Idle`
-                : `${wanLabel} • ${total >= 10 ? total.toFixed(0) : total.toFixed(1)} Mbps`);
+                : `${wanLabel} • ${_formatTrafficRate(total, speedUnit, 1).compactText}`);
           if (pillVal.textContent !== label) pillVal.textContent = label;
         }
       }
@@ -3287,8 +3360,19 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
     wrap.classList.remove("hidden");
 
-    const downVal = data.wanDown ? _num(data.wanDown.state, 0) : null;
-    const upVal = data.wanUp ? _num(data.wanUp.state, 0) : null;
+    if (data._isPreview) {
+      this._hadPreviewTraffic = true;
+    } else if (this._hadPreviewTraffic) {
+      this._hadPreviewTraffic = false;
+      this._downHistory = [];
+      this._upHistory = [];
+      this._peakDown = 0;
+      this._peakUp = 0;
+      this._lastFlowStamp = "";
+    }
+
+    const downVal = _toMbps(data.wanDown);
+    const upVal = _toMbps(data.wanUp);
     const downTs = data.wanDown ? data.wanDown.last_updated || "" : "";
     const upTs = data.wanUp ? data.wanUp.last_updated || "" : "";
     this._recordTraffic(downVal, upVal, downTs, upTs);
@@ -3322,6 +3406,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const netStyle = NETWORK_STYLES[this._config.network_style] ? this._config.network_style : "fiber";
     const speedMode = NETWORK_SPEED_MODES[this._config.network_speed_mode] ? this._config.network_speed_mode : "realtime";
+    const speedUnit = SPEED_UNITS[this._config.speed_unit] ? this._config.speed_unit : "mbps";
     const bridgeSlot = this.shadowRoot.getElementById("net-bridge-slot");
     if (bridgeSlot) {
       if (netStyle === "none") {
@@ -3329,22 +3414,26 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       } else {
         bridgeSlot.classList.remove("hidden");
         this._setSectionHtml("net-bridge-slot", "netBridge", netStyle, () => _networkBridgeHtml(netStyle, wanLabel));
-        this._syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, wanLabel);
+        this._syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, wanLabel, speedUnit);
       }
     }
 
+    const downFmt = _formatTrafficRate(downVal, speedUnit, 2);
+    const upFmt = _formatTrafficRate(upVal, speedUnit, 2);
+    const peakDownText = _formatPeakRate(this._peakDown, speedUnit);
+    const peakUpText = _formatPeakRate(this._peakUp, speedUnit);
     const downMore = _moreInfoAttrs(data.wanDown, "Klik untuk grafik riwayat Download");
     const upMore = _moreInfoAttrs(data.wanUp, "Klik untuk grafik riwayat Upload");
-    const fp = `${(data.wanDown && data.wanDown.entity_id) || ""}|${(data.wanUp && data.wanUp.entity_id) || ""}|${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
+    const fp = `${speedUnit}|${(data.wanDown && data.wanDown.entity_id) || ""}|${(data.wanUp && data.wanUp.entity_id) || ""}|${downVal}|${upVal}|${this._peakDown}|${this._peakUp}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
     this._setSectionHtml("sec-traffic", "traffic", fp, () => `
       <div class="flow-card down${downMore ? " clickable-card" : ""}" ${downMore}>
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Max ${this._peakDown.toFixed(1)}</span></div>
-        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Max ${_esc(peakDownText)}</span></div>
+        <div class="flow-val">${_esc(downFmt.valueText)}<span class="flow-unit">${_esc(downFmt.unitText)}</span></div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "egDownGrad")}
       </div>
       <div class="flow-card up${upMore ? " clickable-card" : ""}" ${upMore}>
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Max ${this._peakUp.toFixed(1)}</span></div>
-        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Max ${_esc(peakUpText)}</span></div>
+        <div class="flow-val">${_esc(upFmt.valueText)}<span class="flow-unit">${_esc(upFmt.unitText)}</span></div>
         ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "egUpGrad")}
       </div>
     `);
@@ -3871,7 +3960,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const activeClients = (data.clients && data.clients.attributes && data.clients.attributes.clients) || [];
     const blockRules = (data.blocked && data.blocked.attributes && data.blocked.attributes.rules) || [];
 
-    const fp = JSON.stringify([this._filter, this._vlanFilter, this._expandedMac, this._sortBy, this._search, this._config.max_clients, activeClients, blockRules]);
+    const speedUnit = SPEED_UNITS[this._config.speed_unit] ? this._config.speed_unit : "mbps";
+    const fp = JSON.stringify([speedUnit, this._filter, this._vlanFilter, this._expandedMac, this._sortBy, this._search, this._config.max_clients, activeClients, blockRules]);
     if (this._fp.clientsList === fp) return;
     this._fp.clientsList = fp;
 
@@ -3969,8 +4059,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             </div>
             <div class="row-actions">
               <div class="rate-stack">
-                <div class="rate-line">${_uiIconSvg("down")}<span>${_esc(_fmtRate(c.down_kbps))}</span></div>
-                <div class="rate-line">${_uiIconSvg("up")}<span>${_esc(_fmtRate(c.up_kbps))}</span></div>
+                <div class="rate-line">${_uiIconSvg("down")}<span>${_esc(_fmtRate(c.down_kbps, speedUnit))}</span></div>
+                <div class="rate-line">${_uiIconSvg("up")}<span>${_esc(_fmtRate(c.up_kbps, speedUnit))}</span></div>
               </div>
               <button
                 class="mini-btn ${isBlocked ? "ok" : "danger"}"
@@ -5167,9 +5257,17 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
             </select>
           </div>
         </div>
-        <div class="ed-field">
-          <label for="ed-max">Maksimal Client Ditampilkan</label>
-          <input id="ed-max" type="number" min="1" max="80" />
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-speed-unit">Satuan Kecepatan</label>
+            <select id="ed-speed-unit">
+              ${Object.entries(SPEED_UNITS).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="ed-field">
+            <label for="ed-max">Maksimal Client Ditampilkan</label>
+            <input id="ed-max" type="number" min="1" max="80" />
+          </div>
         </div>
         <div class="ed-sec-lbl">Chip Info Header</div>
         <div class="ed-sec-sub">Klik untuk pilih &amp; seret (drag &amp; drop) untuk mengatur urutan chip pada header</div>
@@ -5285,6 +5383,10 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     });
     root.getElementById("ed-net-speed").addEventListener("change", (e) => {
       this._emit({ ...this._config, network_speed_mode: e.target ? e.target.value : "realtime" });
+      this._sync();
+    });
+    root.getElementById("ed-speed-unit").addEventListener("change", (e) => {
+      this._emit({ ...this._config, speed_unit: e.target ? e.target.value : "mbps" });
       this._sync();
     });
 
@@ -5426,6 +5528,12 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     if (netSpeedEl && active !== netSpeedEl) {
       const nextNetSpeed = NETWORK_SPEED_MODES[c.network_speed_mode] ? c.network_speed_mode : "realtime";
       if (netSpeedEl.value !== nextNetSpeed) netSpeedEl.value = nextNetSpeed;
+    }
+
+    const speedUnitEl = root.getElementById("ed-speed-unit");
+    if (speedUnitEl && active !== speedUnitEl) {
+      const nextUnit = SPEED_UNITS[c.speed_unit] ? c.speed_unit : "mbps";
+      if (speedUnitEl.value !== nextUnit) speedUnitEl.value = nextUnit;
     }
 
     const maxEl = root.getElementById("ed-max");

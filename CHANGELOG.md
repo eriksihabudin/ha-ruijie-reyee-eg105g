@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.7.1 — Format Satuan Kecepatan `Mb/s` + Pemilih Satuan (`speed_unit`)
+
+### Peningkatan UI (`ruijie-reyee-eg105g-card` v2.7.1)
+- **Label Kecepatan Standar `Mb/s`:** Mengubah tampilan default satuan kecepatan pada kartu **Download / Upload**, pill **Rail**, chip **Traffic Header**, dan daftar **Client** menjadi **`Mb/s`** agar lebih ringkas serta rapi (membulatkan puncak `Max >= 100` menjadi bilangan bulat agar tidak turun baris).
+- **Opsi `Satuan Kecepatan` (`speed_unit`) di Visual Editor & YAML:** Menambahkan pemilih `#ed-speed-unit` dengan 4 pilihan: **`Mb/s (Megabit/s)`** (default), **`MB/s (Megabyte/s)`**, **`Mbit/s (Standar HA)`**, dan **`Auto (Kb/s – Mb/s)`** (otomatis menampilkan `Kb/s` saat `< 1 Mb/s` dan `Mb/s` saat `>= 1 Mb/s`), sekaligus menghormati `unit_of_measurement` sensor HA bila diubah pengguna.
+- **Reset Riwayat & `Max` Saat Beralih dari Preview:** Membersihkan nilai placeholder preview secara otomatis saat data real-time router mulai masuk.
+
+---
+
 ## v2.7.0 — Kustomisasi Semua Chip & Badge Per-Individu
 
 ### Fitur Baru (`ruijie-reyee-eg105g-card` v2.7.0)

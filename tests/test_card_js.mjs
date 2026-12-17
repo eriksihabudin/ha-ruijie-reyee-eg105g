@@ -831,7 +831,7 @@ assert.ok(customHdr.includes("2 Client"));
 assert.ok(customHdr.includes("CPU 22%"));
 assert.ok(customHdr.includes("RAM 48%"));
 assert.ok(customHdr.includes("10.0"));
-assert.ok(customHdr.includes("2.5 Mbit/s"));
+assert.ok(customHdr.includes("2.5 Mb/s"));
 assert.ok(customHdr.includes("3/4 Port"));
 assert.ok(customHdr.includes("Reyee 2/32"));
 assert.ok(customHdr.includes("SN: SN1"));
@@ -1104,6 +1104,85 @@ assert.ok(chipSr.getElementById("sec-resources").innerHTML.includes("hw-chips"))
 assert.equal(chipSr.getElementById("net-iface-meta").classList.contains("hidden"), false);
 assert.ok(chipSr.getElementById("sec-devices").innerHTML.includes("2/32 Perangkat"));
 chipCard.disconnectedCallback();
+
+// 13. v2.7.1 Speed unit default ("Mb/s"), editor selector (#ed-speed-unit), MB/s, Mbit/s, Auto & preview peak reset
+const unitEditor = RuijieReyeeEG105GCard.getConfigElement();
+const unitEvents = [];
+unitEditor.addEventListener("config-changed", (ev) => unitEvents.push(ev.detail.config));
+unitEditor.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
+const unitSelEl = unitEditor.shadowRoot.getElementById("ed-speed-unit");
+assert.ok(unitSelEl);
+unitSelEl.dispatchEvent({ type: "change", target: { value: "MBps" } });
+assert.equal(unitEvents.at(-1).speed_unit, "MBps");
+unitEditor.disconnectedCallback();
+
+const speedCard = document.createElement("ruijie-reyee-eg105g-card");
+speedCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  network_style: "rail",
+  header_items: ["traffic"],
+});
+// First render in preview mode (sets _hadPreviewTraffic & dummy 84.6 peak)
+speedCard.hass = null;
+assert.ok(speedCard.shadowRoot.getElementById("sec-traffic").innerHTML.includes("84.62"));
+assert.ok(speedCard.shadowRoot.getElementById("sec-traffic").innerHTML.includes("Mb/s"));
+
+// Transition to real hass resets preview peaks cleanly and renders default Mb/s across Traffic, Header & Rail pill
+speedCard.hass = modHass;
+const spSr = speedCard.shadowRoot;
+const spTrafDefault = spSr.getElementById("sec-traffic").innerHTML;
+assert.ok(spTrafDefault.includes("10.00"));
+assert.ok(spTrafDefault.includes("2.50"));
+assert.ok(spTrafDefault.includes("Mb/s"));
+assert.ok(spTrafDefault.includes("Max 10.0"));
+assert.ok(!spTrafDefault.includes("Max 84.6"));
+assert.ok(spSr.getElementById("sec-header").innerHTML.includes("2.5 Mb/s"));
+assert.ok(spSr.getElementById("net-bridge-slot").querySelector(".mid-pill-val").textContent.includes("Mb/s"));
+
+// Switch to MBps (10.00 Mbit/s -> 1.25 MB/s, 2.50 -> 0.31 MB/s)
+speedCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  network_style: "rail",
+  speed_unit: "MBps",
+  header_items: ["traffic"],
+});
+const spTrafMB = spSr.getElementById("sec-traffic").innerHTML;
+assert.ok(spTrafMB.includes("1.25"));
+assert.ok(spTrafMB.includes("0.31"));
+assert.ok(spTrafMB.includes("MB/s"));
+assert.ok(spSr.getElementById("sec-header").innerHTML.includes("MB/s"));
+assert.ok(spSr.getElementById("client-list").innerHTML.includes("KB/s"));
+
+// Switch to mbit
+speedCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  speed_unit: "mbit",
+  header_items: ["traffic"],
+});
+assert.ok(spSr.getElementById("sec-traffic").innerHTML.includes("Mbit/s"));
+assert.ok(spSr.getElementById("sec-header").innerHTML.includes("Mbit/s"));
+
+// Switch to auto with sub-1 Mbps rate + non-Mbit unit_of_measurement check
+speedCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  speed_unit: "auto",
+  header_items: ["traffic"],
+});
+speedCard.hass = {
+  ...modHass,
+  states: {
+    ...modHass.states,
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "0.45", attributes: { unit_of_measurement: "Mbit/s" }, last_updated: "t_auto" },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", state: "125", attributes: { unit_of_measurement: "kB/s" }, last_updated: "t_auto" },
+  },
+};
+const spTrafAuto = spSr.getElementById("sec-traffic").innerHTML;
+assert.ok(spTrafAuto.includes("450"));
+assert.ok(spTrafAuto.includes("Kb/s"));
+// 125 kB/s = 1.00 Mb/s
+assert.ok(spTrafAuto.includes("1.00"));
+assert.ok(spTrafAuto.includes("Mb/s"));
+speedCard.disconnectedCallback();
 
 modCard.disconnectedCallback();
 roleCard.disconnectedCallback();

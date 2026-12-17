@@ -9,7 +9,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-2.7.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.7.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -115,9 +115,10 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.1` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.7.0` — Full Individual Chip & Modular Customization)
+### Fitur Utama Card (`v2.7.1` — Full Individual Chip & Modular Customization)
+- **Format Kecepatan `Mb/s` & Pemilih Satuan (`speed_unit`):** Default tampilan kecepatan Download/Upload kini menggunakan label ringkas **`Mb/s`**, disertai pilihan **`Satuan Kecepatan`** di Visual Editor (`mbps` = Mb/s, `MBps` = MB/s, `mbit` = Mbit/s, `auto` = otomatis `Kb/s`–`Mb/s`).
 - **Kustomisasi Semua Chip & Badge Per-Individu:** Selain **14 Chip Info Header** (`header_items`), kini **Chip Info Sumber Daya** (`resource_chips`: `wan`, `wifi`, `reyee`, `wan_ip`, `lan_ip`, `uptime`, `ports`, `clients`, `vlans` + *drag & drop* urutan) dan **Badge Judul Bagian** (`section_badges`: `uptime`, `traffic_wan`, `ports_active`, `ports_hint`, `devices_count`, `vlans_count`) dapat dipilih tampil/sembunyi satu per satu di Visual Editor.
 - **Card Modular per Bagian (`card_mode`) & Drag-and-Drop Dashboard:** Selain mode **Lengkap**, kini setiap bagian dapat dipasang sebagai **mini-card terpisah** (`header`, `resources`, `traffic`, `ports`, `devices`, `vlans`, `stats`, `clients`, `controls`, `network`) agar Anda bebas menyeret dan memindah-mindahkan posisi card di Grid/Sections Dashboard Home Assistant.
 - **Drag & Drop Urutan Bagian & Chip Header di Visual Editor:** Atur ulang posisi **6 bagian Ringkasan** (`section_order`: via *drag & drop* maupun tombol `↑`/`↓`) serta **14 Chip Info Header** (`header_items`: klik & *drag & drop*), dilengkapi sakelar tampil/sembunyi untuk **setiap bagian** (`show_header`, `show_resources`, `show_traffic`, `show_ports`, `show_devices`, `show_vlans`, `show_stats`, `show_clients`, `show_controls`).
@@ -138,6 +139,7 @@ color_theme: auto
 theme_mode: auto
 network_style: fiber
 network_speed_mode: realtime
+speed_unit: mbps
 layout: tabbed
 default_tab: overview
 animations: true
@@ -187,6 +189,7 @@ max_clients: 12
 | `theme_mode` | `auto` | Mode terang/gelap: `auto` (ikut tema HA), `dark`, atau `light`. |
 | `network_style` | `fiber` | Gaya bridge trafik WAN: `fiber`, `ethernet`, `spectrum`, `rail`, `wavy`, atau `none` (sembunyikan). |
 | `network_speed_mode` | `realtime` | Kecepatan animasi trafik: `realtime` (sesuai Mbit/s live), `constant`, atau `off` (statis). |
+| `speed_unit` | `mbps` | Satuan tampilan kecepatan trafik: `mbps` (`Mb/s`), `MBps` (`MB/s`), `mbit` (`Mbit/s`), atau `auto` (`Kb/s`–`Mb/s`). |
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |
 | `animations` | `true` | Aktifkan wavy progress, flow bridge, ink ripple, dan transisi spring UI. |
