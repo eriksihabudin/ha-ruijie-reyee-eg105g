@@ -764,7 +764,7 @@ assert.equal(roleCard.shadowRoot.getElementById("sec-confirm").innerHTML, "");
 assert.equal(roleCalls.length, 1);
 assert.equal(roleCalls[0].s, "toggle");
 
-// 8. CPU source badge renders "CPU • Cloud" when cpu.attributes.source === "ruijie_cloud"
+// 8. CPU source badge renders "CPU • SNMP" when cpu.attributes.source === "snmp"
 card.hass = {
   ...mockHass,
   states: {
@@ -772,11 +772,11 @@ card.hass = {
     "sensor.eg_cpu_usage": {
       entity_id: "sensor.eg_cpu_usage",
       state: "27.4",
-      attributes: { source: "ruijie_cloud" },
+      attributes: { source: "snmp" },
     },
   },
 };
-assert.ok(sr.getElementById("sec-resources").innerHTML.includes("CPU • Cloud"));
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("CPU • SNMP"));
 
 roleCard.disconnectedCallback();
 card.disconnectedCallback();

@@ -8,9 +8,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import (
-    CONF_CLOUD_ACCESS_TOKEN,
-    CONF_CLOUD_APP_ID,
-    CONF_CLOUD_APP_SECRET,
     CONF_PASSWORD,
     CONF_SNMP_COMMUNITY,
     CONF_USERNAME,
@@ -20,9 +17,6 @@ TO_REDACT = {
     CONF_PASSWORD,
     CONF_USERNAME,
     CONF_SNMP_COMMUNITY,
-    CONF_CLOUD_APP_ID,
-    CONF_CLOUD_APP_SECRET,
-    CONF_CLOUD_ACCESS_TOKEN,
     "password",
     "sid",
     "serial_num",

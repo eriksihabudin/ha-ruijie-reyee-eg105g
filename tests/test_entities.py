@@ -412,68 +412,48 @@ class TestEntitiesAndFlows(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(s2_by_uid["eg_org2_wan_role_wan"]._attr_entity_registry_enabled_default)
         self.assertEqual(_ename(s2_by_uid["eg_org2_wan_role_wan1"]), "WAN1 Line: Role")
 
-    async def test_cloud_cpu_option_entity_auto_enable_and_redaction(self) -> None:
+    async def test_snmp_cpu_auto_enable_source_and_options_redaction(self) -> None:
         import sys
         import types
 
         hass = HomeAssistant()
         entry = ConfigEntry(
-            entry_id="eg_cloud",
+            entry_id="eg_snmp",
             domain=DOMAIN,
             data={CONF_HOST: "192.168.110.1", CONF_USERNAME: "admin", CONF_PASSWORD: "secret"},
             options={
-                "enable_cloud_cpu": True,
-                "cloud_server": "https://cloud-as.ruijienetworks.com",
-                "cloud_app_id": "app_123",
-                "cloud_app_secret": "sec_456",
-                "cloud_access_token": "tok_789",
+                "enable_snmp": True,
                 "snmp_community": "priv_comm",
+                "snmp_port": 161,
             },
         )
         coord = ReyeeEGCoordinator(hass, entry, _StubClient())
         coord.data = await coord._async_update_data()
         coord.data["system_metrics"]["cpu_usage"] = 28.4
-        coord.data["system_metrics"]["cpu_source"] = "ruijie_cloud"
+        coord.data["system_metrics"]["cpu_source"] = "snmp"
         entry.runtime_data = coord
 
         sensors_list: list[Any] = []
         await sensor.async_setup_entry(hass, entry, lambda new: sensors_list.extend(new))
         s_by_uid = {e._attr_unique_id: e for e in sensors_list}
-        cpu_sensor = s_by_uid["eg_cloud_metric_cpu_usage"]
+        cpu_sensor = s_by_uid["eg_snmp_metric_cpu_usage"]
         self.assertTrue(cpu_sensor._attr_entity_registry_enabled_default)
         self.assertEqual(cpu_sensor.native_value, 28.4)
-        self.assertEqual(cpu_sensor.extra_state_attributes["source"], "ruijie_cloud")
+        self.assertEqual(cpu_sensor.extra_state_attributes["source"], "snmp")
 
-        # Diagnostics redacts cloud & snmp secrets inside options
+        # Diagnostics redacts snmp_community inside options
         diag_out = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
-        self.assertEqual(diag_out["options"]["cloud_app_id"], "**REDACTED**")
-        self.assertEqual(diag_out["options"]["cloud_app_secret"], "**REDACTED**")
-        self.assertEqual(diag_out["options"]["cloud_access_token"], "**REDACTED**")
         self.assertEqual(diag_out["options"]["snmp_community"], "**REDACTED**")
-        self.assertTrue(diag_out["options"]["enable_cloud_cpu"])
+        self.assertTrue(diag_out["options"]["enable_snmp"])
 
-        # Options flow validation for Cloud CPU credentials
+        # Options flow strips whitespace on snmp_community
         opt_flow = config_flow.ReyeeEGOptionsFlowHandler()
-        opt_flow.config_entry = ConfigEntry(entry_id="eg_cloud_opt", options={})
-        err_res = await opt_flow.async_step_init(
-            {"enable_cloud_cpu": True, "cloud_app_id": "", "cloud_app_secret": "", "cloud_access_token": ""}
-        )
-        self.assertEqual(err_res["type"], "form")
-        self.assertEqual(err_res["errors"]["base"], "cloud_credentials_required")
-
+        opt_flow.config_entry = ConfigEntry(entry_id="eg_snmp_opt", options={})
         ok_res = await opt_flow.async_step_init(
-            {
-                "enable_cloud_cpu": True,
-                "cloud_server": "  ",
-                "cloud_app_id": "  id_clean  ",
-                "cloud_app_secret": " sec_clean ",
-                "cloud_access_token": "",
-            }
+            {"enable_snmp": True, "snmp_community": "  custom_ro  ", "snmp_port": 161}
         )
         self.assertEqual(ok_res["type"], "create_entry")
-        self.assertEqual(ok_res["data"]["cloud_server"], "https://cloud-as.ruijienetworks.com")
-        self.assertEqual(ok_res["data"]["cloud_app_id"], "id_clean")
-        self.assertEqual(ok_res["data"]["cloud_app_secret"], "sec_clean")
+        self.assertEqual(ok_res["data"]["snmp_community"], "custom_ro")
 
         # Auto-enable uses f"{entry.entry_id}_metric_cpu_usage"
         class _FakeRegEntry:
@@ -506,7 +486,7 @@ class TestEntitiesAndFlows(unittest.IsolatedAsyncioTestCase):
             entry_id="eg_auto",
             domain=DOMAIN,
             data={CONF_HOST: "192.168.110.1", CONF_USERNAME: "admin", CONF_PASSWORD: "secret"},
-            options={"enable_cloud_cpu": True, "cloud_access_token": "tok"},
+            options={"enable_snmp": True, "snmp_community": "custom_ro"},
         )
         helpers_mod = sys.modules["homeassistant.helpers"]
         with (

@@ -9,7 +9,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-2.4.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.4.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -38,22 +38,25 @@ Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk r
 
 ## 🔒 Privasi & Koneksi Lokal
 
-- Semua polling berjalan langsung di LAN antara Home Assistant dan IP lokal router Anda (contoh: `192.168.110.1`) — **secara default (`enable_cloud_cpu: false`) 0 request dikirim ke Ruijie Cloud** maupun server eksternal. Jika opsi **Ruijie Cloud OpenAPI Fallback** dinyalakan di menu **Configure**, **hanya metrik `CPU Usage (%)`** yang diambil dari Cloud; seluruh telemetri & kontrol router lainnya **100% tetap lokal eWeb**.
+- Semua polling berjalan langsung di LAN antara Home Assistant dan IP lokal router Anda (contoh: `192.168.110.1`) — **100% lokal**, tidak ada data yang dikirim ke server eksternal maupun Ruijie Cloud.
 - Password login dienkripsi lokal memakai AES CBC sesuai protokol eWeb Ruijie.
 - Tombol diagnostik `Debug: Deep API Probe` otomatis menyamarkan (*redact*) password WiFi, token sesi, MAC sensitif, dan payload terenkripsi dengan `***REDACTED***`.
 
 ---
 
-## 📊 Catatan Penting: Memory, Uptime & CPU Usage (SNMP / Cloud CPU Opsional)
+## 📊 Catatan Penting: Memory, Uptime & CPU Usage (SNMPv2c Lokal Opsional)
 
-| Metrik | Tanpa Fallback (Default 100% Lokal eWeb) | Dengan SNMPv2c Read-Only (Opsional) | Dengan Ruijie Cloud OpenAPI *(Opsional, Khusus CPU)* |
-| :--- | :--- | :--- | :--- |
-| **Memory Usage (%)** | ✅ Aktif lokal (`api/overview getDeviceInfo`) | ✅ Tetap lokal eWeb | ✅ **Tetap 100% lokal eWeb** |
-| **Uptime** | ✅ Aktif lokal (`api/overview getDeviceInfo`) | ✅ Tetap lokal eWeb | ✅ **Tetap 100% lokal eWeb** |
-| **WAN, Port, Client, VLAN, AP, Kontrol** | ✅ 100% Lokal eWeb | ✅ 100% Lokal eWeb | ✅ **Tetap 100% lokal eWeb** |
-| **CPU Usage (%)** | ⚠️ Tidak diekspos oleh eWeb lokal pada firmware `EG105G-V3` (`ReyeeOS 2.360`) *(entitas otomatis disembunyikan)* | ✅ Aktif via SNMPv2c (`CPU • SNMP`) | ✅ **Khusus CPU Usage (%)** via Ruijie Cloud OpenAPI (`CPU • Cloud`) |
+| Metrik | Tanpa SNMP (Default Lokal eWeb) | Dengan SNMPv2c Read-Only (Opsional, 100% Lokal) |
+| :--- | :--- | :--- |
+| **Memory Usage (%)** | ✅ Aktif via `api/overview getDeviceInfo` (`mem_used` / `mem_total`) | ✅ Aktif |
+| **Uptime** | ✅ Aktif via `api/overview getDeviceInfo` & `getUptime` | ✅ Aktif |
+| **CPU Usage (%)** | ⚠️ Tidak diekspos oleh eWeb lokal pada firmware `EG105G-V3` (`ReyeeOS 2.360`) *(entitas otomatis disembunyikan agar tidak muncul `Unknown`)* | ✅ Aktif via **SNMPv2c Read-Only** lokal (`CPU • SNMP`) |
 
-> Mengapa Ruijie Cloud bisa menampilkan CPU sedangkan eWeb lokal EG105G-V3 tidak? Portal Cloud membaca telemetri daemon internal (MACC/cloud agent) yang tidak dibuka ke halaman login eWeb lokal router. Untuk penggunaan harian (WAN, bandwidth, port fisik, client, VLAN, WiFi SSID, Firewall, Memory, Uptime), **SNMP maupun Cloud tidak wajib diaktifkan**. Jika ingin menampilkan **hanya CPU Usage (%)** via Cloud tanpa mengubah polling lokal lainnya: buka **Settings → Devices & Services → Ruijie Reyee EG105G → Configure**, aktifkan **`Enable Ruijie Cloud OpenAPI fallback`**, pilih server regional (default Asia-Pasifik/Indonesia: `https://cloud-as.ruijienetworks.com`), lalu masukkan **App ID + App Secret** OpenAPI (atau **Access Token** langsung). Serial Number (`sn`) router diambil otomatis secara lokal dari router Anda, dan saat opsi ini dimatikan (**default**), **0 request** dikirim ke Cloud.
+> Untuk penggunaan harian (WAN, bandwidth, port fisik, client, VLAN, WiFi SSID, Firewall, Memory, Uptime), **SNMP tidak wajib diaktifkan**. Jika ingin menampilkan grafik **CPU Usage (%)** secara **100% lokal**, aktifkan **SNMP Service** di router:
+> 1. Centang versi **`v2c`** pada **Global Config**, lalu klik **Save**.
+> 2. Buka tab **`View/Group/Community/Client Access Control`** → klik **`+ Add`** pada **SNMP v1/v2c Community Name List**, isi nama community (misal `ha_ro`) dengan mode **Read-Only** dan MIB View **`all`**, lalu **Save**.
+> 3. *(Jika HA mengakses lewat port WAN / zone terpisah)* pastikan **SNMP** diizinkan pada Security Zone yang dipakai, atau hubungkan HA via IP LAN router.
+> 4. Nyalakan **Enable SNMPv2c fallback** pada menu **Configure** integrasi dengan community string yang sama.
 
 ---
 
@@ -79,7 +82,7 @@ Seluruh entitas pada halaman Device ditata rapi ke dalam 4 kategori dengan penam
 - **VPN & Perangkat:** `VPN: OpenVPN Server`, `VPN: L2TP Server`, `VPN: PPTP Server`, `LED: <Perangkat>` *(nonaktif default untuk gateway tunggal)*, dan tombol `Router: Reboot`
 
 ### 🩺 Diagnostic
-- **Sistem:** `System: Uptime`, `System: CPU Usage` *(otomatis aktif saat SNMP atau Cloud CPU fallback dinyalakan)*, `System: Temperature` *(nonaktif default)*
+- **Sistem:** `System: Uptime`, `System: CPU Usage` *(otomatis aktif saat SNMP dinyalakan)*, `System: Temperature` *(nonaktif default)*
 - **Informasi:** `Info: Gateway Model`, `Info: Firmware Version`, `Info: Active WiFi SSIDs`, `Info: Downstream Devices`, `Info: Port Forwards`, `Info: Flow Control Status` *(nonaktif default)*
 - **Multi-WAN & Link Port Detail:** `WAN Line: Role / Download / Upload / PPPoE` *(otomatis aktif saat >1 WAN)*, `Port N Link: ...` *(nonaktif default)*, `VPN Status: ...` *(nonaktif default)*
 - **Alat Bantu:** `Debug: Refresh Data` & `Debug: Deep API Probe`
@@ -112,9 +115,9 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.4.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.4.1` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.4.0` — Unified M3 Expressive Architecture)
+### Fitur Utama Card (`v2.4.1` — Unified M3 Expressive Architecture)
 - **Harmoni Tema Home Assistant & 8 Preset Warna:** Menggunakan hierarki netral *Surface Container* M3 (`surface-container-lowest` hingga `highest`) yang selaras dengan tema Dark/Light Home Assistant (`--ha-card-background`, `--primary-color`) — lengkap dengan 8 pilihan **Tema Warna** (`auto`, `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, `monochrome`), **Mode Tema** (`auto`, `dark`, `light`), serta kompatibilitas mundur dengan opsi `color_scheme` versi sebelumnya.
 - **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** menyesuaikan kecepatan Download/Upload Mbit/s tanpa patah lewat `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline.
 - **Editorial Hero Banner & M3 Navigation Bar:** Kartu hero bertingkat ringkas dengan status *eyebrow pill*, chip mode router & versi firmware, emblem router *12-lobed scalloped cookie*, serta bilah **Material 3 Navigation Bar** dengan indikator pill memantul (*spring physics*).

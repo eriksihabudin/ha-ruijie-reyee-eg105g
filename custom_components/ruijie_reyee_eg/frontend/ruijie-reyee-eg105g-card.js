@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.4.0)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.4.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.4.0";
+const CARD_VERSION = "2.4.1";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -2678,7 +2678,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const cpuPct = data.cpu ? _num(data.cpu.state) : null;
     const cpuSource = (data.cpu && data.cpu.attributes && data.cpu.attributes.source) || "";
-    const cpuPillLabel = cpuSource === "ruijie_cloud" ? "CPU • Cloud" : (cpuSource === "snmp" ? "CPU • SNMP" : "Beban CPU");
+    const cpuPillLabel = cpuSource === "snmp" ? "CPU • SNMP" : "Beban CPU";
     const memPct = data.memory ? _num(data.memory.state) : null;
     const memAttrs = (data.memory && data.memory.attributes) || {};
     const memSub = (memAttrs.used_mb !== undefined && memAttrs.total_mb !== undefined)
@@ -3817,7 +3817,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
       const snmpHintHtml = cpuMissing && memMissing ? `
         <div class="group-section">
-          <div class="hint-pill">${_uiIconSvg("info")}<span>CPU/RAM/Uptime belum tersedia via eWeb pada firmware ini. Aktifkan <strong>SNMPv2c atau Ruijie Cloud (CPU)</strong> opsional di Configure bila diperlukan.</span></div>
+          <div class="hint-pill">${_uiIconSvg("info")}<span>CPU/RAM/Uptime belum tersedia via eWeb pada firmware ini. Aktifkan <strong>SNMPv2c fallback</strong> opsional di Configure bila diperlukan.</span></div>
         </div>
       ` : "";
 

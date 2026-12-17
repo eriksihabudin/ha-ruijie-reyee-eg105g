@@ -20,10 +20,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
-    CONF_ENABLE_CLOUD_CPU,
     CONF_ENABLE_PORT_SENSORS,
     CONF_ENABLE_SNMP,
-    DEFAULT_ENABLE_CLOUD_CPU,
     DEFAULT_ENABLE_PORT_SENSORS,
     DEFAULT_ENABLE_SNMP,
 )
@@ -126,7 +124,6 @@ async def async_setup_entry(
     coordinator: ReyeeEGCoordinator = entry.runtime_data
     enable_ports = entry.options.get(CONF_ENABLE_PORT_SENSORS, DEFAULT_ENABLE_PORT_SENSORS)
     enable_snmp = bool(entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP))
-    enable_cloud_cpu = bool(entry.options.get(CONF_ENABLE_CLOUD_CPU, DEFAULT_ENABLE_CLOUD_CPU))
 
     static_entities: list[SensorEntity] = [
         ReyeeGatewayInfoSensor(coordinator, entry),
@@ -139,7 +136,7 @@ async def async_setup_entry(
             icon="mdi:cpu-64-bit",
             unit=PERCENTAGE,
             category=EntityCategory.DIAGNOSTIC,
-            enabled_default=enable_snmp or enable_cloud_cpu,
+            enabled_default=enable_snmp,
             precision=1,
         ),
         ReyeeSystemMetricSensor(

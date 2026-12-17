@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.4.1 — 100% Lokal Murni (Penghapusan Opsi Ruijie Cloud)
+
+### Pembersihan Fitur & Fokus Full Local Polling
+- **Penghapusan Opsi Ruijie Cloud OpenAPI:** Menghapus klien Cloud OpenAPI (`cloud_client.py`) serta seluruh kolom konfigurasi Cloud dari menu **Configure** sehingga integrasi kembali berjalan **100% lokal** (*local eWeb polling* + cadangan opsional **SNMPv2c** lokal).
+- **Perbaikan Inti Tetap Dipertahankan:** Mempertahankan perbaikan bug auto-enable entitas `System: CPU Usage` (`_metric_cpu_usage` pada [`__init__.py`](custom_components/ruijie_reyee_eg/__init__.py)), redaksi otomatis `snmp_community` & field sensitif pada `options` di [`diagnostics.py`](custom_components/ruijie_reyee_eg/diagnostics.py), serta badge sumber **`CPU • SNMP`** pada dashboard card `v2.4.1`.
+- **Dokumentasi Setup SNMPv2c Lokal:** Memperbarui [`README.md`](README.md) dengan panduan ringkas mengaktifkan `v2c` & menambahkan Read-Only Community ber-view **`all`** di router Ruijie Reyee EG105G-V3.
+
+---
+
 ## v2.4.0 — Opsi Fallback Ruijie Cloud OpenAPI (Khusus CPU Usage) & Perbaikan Auto-Enable Sensor CPU
 
 ### Fitur Baru — Ruijie Cloud OpenAPI CPU-Only Fallback (Opsional, Default Mati)

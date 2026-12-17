@@ -52,17 +52,9 @@
           "enable_port_sensors": "Enable physical port sensors",
           "enable_snmp": "Enable SNMPv2c fallback (for CPU, RAM, Uptime if missing in eWeb)",
           "snmp_community": "SNMPv2c community string",
-          "snmp_port": "SNMP UDP port",
-          "enable_cloud_cpu": "Enable Ruijie Cloud OpenAPI fallback (CPU Usage only — everything else stays local)",
-          "cloud_server": "Ruijie Cloud OpenAPI server URL (Asia-Pacific default: cloud-as.ruijienetworks.com)",
-          "cloud_app_id": "Ruijie Cloud OpenAPI App ID (optional if using Access Token)",
-          "cloud_app_secret": "Ruijie Cloud OpenAPI App Secret (optional if using Access Token)",
-          "cloud_access_token": "Ruijie Cloud Access Token (optional direct token override)"
+          "snmp_port": "SNMP UDP port"
         }
       }
-    },
-    "error": {
-      "cloud_credentials_required": "Enter either Ruijie Cloud App ID + App Secret, or a direct Cloud Access Token when Cloud CPU fallback is enabled."
     }
   }
 }

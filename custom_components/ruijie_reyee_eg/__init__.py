@@ -14,13 +14,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ReyeeEGClient
 from .const import (
-    CONF_ENABLE_CLOUD_CPU,
     CONF_ENABLE_SNMP,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
-    DEFAULT_ENABLE_CLOUD_CPU,
     DEFAULT_ENABLE_SNMP,
     DEFAULT_USERNAME,
     DEFAULT_VERIFY_SSL,
@@ -241,9 +239,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
-    if entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP) or entry.options.get(
-        CONF_ENABLE_CLOUD_CPU, DEFAULT_ENABLE_CLOUD_CPU
-    ):
+    if entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP):
         try:
             from homeassistant.helpers import entity_registry as er
 
