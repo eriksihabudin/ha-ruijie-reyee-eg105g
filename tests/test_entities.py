@@ -84,11 +84,17 @@ class TestEntitiesAndFlows(unittest.IsolatedAsyncioTestCase):
                 if getattr(type(ent), "native_value", None) is not None:
                     _ = ent.native_value
 
-        # Verify key sensor values
+        # Verify key sensor values (router reports devSta.get flow directly in bps)
         by_uid = {e._attr_unique_id: e for e in collected["sensor"]}
-        self.assertEqual(by_uid["eg_test_total_wan_down"].native_value, 10.0)
+        wan_down = by_uid["eg_test_total_wan_down"]
+        self.assertEqual(wan_down.native_value, 1.25)
+        self.assertEqual(wan_down.extra_state_attributes["raw_bps"], 1_250_000)
+        self.assertEqual(wan_down.extra_state_attributes["source"], "eweb_flow")
+        coord.data["total_wan_flow"]["down"] = 216_300_000
+        self.assertEqual(wan_down.native_value, 216.3)
         self.assertEqual(by_uid["eg_test_public_ip"].native_value, "203.0.113.10")
         self.assertEqual(by_uid["eg_test_clients_all"].native_value, 2)
+        self.assertEqual(by_uid["eg_test_clients_all"].extra_state_attributes["top_clients"][0]["down_kbps"], 50.0)
         self.assertEqual(by_uid["eg_test_metric_cpu_usage"].native_value, 18.0)
 
         # Verify select options and tracker properties

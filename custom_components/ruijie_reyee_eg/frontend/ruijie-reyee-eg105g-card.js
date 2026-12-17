@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.1)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.2)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.7.1";
+const CARD_VERSION = "2.7.2";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -3373,8 +3373,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const downVal = _toMbps(data.wanDown);
     const upVal = _toMbps(data.wanUp);
-    const downTs = data.wanDown ? data.wanDown.last_updated || "" : "";
-    const upTs = data.wanUp ? data.wanUp.last_updated || "" : "";
+    const downTs = data.wanDown ? (data.wanDown.last_reported || data.wanDown.last_updated || "") : "";
+    const upTs = data.wanUp ? (data.wanUp.last_reported || data.wanUp.last_updated || "") : "";
     this._recordTraffic(downVal, upVal, downTs, upTs);
 
     const rawWan = (data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan";
@@ -3427,12 +3427,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const fp = `${speedUnit}|${(data.wanDown && data.wanDown.entity_id) || ""}|${(data.wanUp && data.wanUp.entity_id) || ""}|${downVal}|${upVal}|${this._peakDown}|${this._peakUp}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
     this._setSectionHtml("sec-traffic", "traffic", fp, () => `
       <div class="flow-card down${downMore ? " clickable-card" : ""}" ${downMore}>
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Max ${_esc(peakDownText)}</span></div>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Peak ${_esc(peakDownText)}</span></div>
         <div class="flow-val">${_esc(downFmt.valueText)}<span class="flow-unit">${_esc(downFmt.unitText)}</span></div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "egDownGrad")}
       </div>
       <div class="flow-card up${upMore ? " clickable-card" : ""}" ${upMore}>
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Max ${_esc(peakUpText)}</span></div>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Peak ${_esc(peakUpText)}</span></div>
         <div class="flow-val">${_esc(upFmt.valueText)}<span class="flow-unit">${_esc(upFmt.unitText)}</span></div>
         ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "egUpGrad")}
       </div>

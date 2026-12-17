@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.7.2 — Akurasi Kecepatan Hardware Real-Time (`bps`), Polling 5 Detik & Label `Peak`
+
+### Perbaikan Akurasi Sensor & UI (`sensor.py`, `coordinator.py`, `const.py` & `ruijie-reyee-eg105g-card.js` v2.7.2)
+- **Perbaikan Skala `×8` pada Kecepatan Internet & Client:** API eWeb `devSta.get flow` (`interface_info` dan `user_info`) maupun `overview` pada **Ruijie Reyee EG105G-V3** melaporkan trafik langsung dalam satuan **`bps`** (bit per detik), bukan byte per detik. Menghapus pengali `* 8` ganda pada [`sensor.py`](custom_components/ruijie_reyee_eg/sensor.py) dan pembagi `/ 8` pada fallback `overview` di [`coordinator.py`](custom_components/ruijie_reyee_eg/coordinator.py) sehingga angka **Download / Upload** dan kecepatan client di Home Assistant sama persis dengan kecepatan hardware asli dari router, lengkap dengan atribut `raw_bps` dan `source` (`eweb_flow` / `eweb_overview`).
+- **Dukungan Polling Lebih Responsif (Minimum 5 Detik):** Menurunkan batas `MIN_SCAN_INTERVAL` dari `10` ke `5` detik di [`const.py`](custom_components/ruijie_reyee_eg/const.py), serta membaca `last_reported` sensor agar grafik sparkline pada card terus memperbarui titik real-time setiap kali polling berjalan.
+- **Label `Peak`:** Mengganti teks `Max` menjadi **`Peak`** pada kartu grafik **Download** dan **Upload**.
+
+---
+
 ## v2.7.1 — Format Satuan Kecepatan `Mb/s` + Pemilih Satuan (`speed_unit`)
 
 ### Peningkatan UI (`ruijie-reyee-eg105g-card` v2.7.1)

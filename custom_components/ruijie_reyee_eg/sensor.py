@@ -435,12 +435,17 @@ class ReyeeTotalFlowSensor(ReyeeGatewayEntity, SensorEntity):
         raw = (self.coordinator.data or {}).get("total_wan_flow", {}).get(self._dir)
         if raw is None:
             return None
-        return round(float(raw) * 8 / 1_000_000, 2)
+        return round(float(raw) / 1_000_000, 2)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         raw = (self.coordinator.data or {}).get("total_wan_flow", {}).get(self._dir)
-        return {"entity_role": f"wan_{self._dir}", "raw_bytes_per_sec": raw}
+        return {
+            "entity_role": f"wan_{self._dir}",
+            "raw_bps": raw,
+            "raw_bytes_per_sec": round(float(raw) / 8) if raw is not None else None,
+            "source": (self.coordinator.data or {}).get("flow_source"),
+        }
 
 
 class ReyeeClientCountSensor(ReyeeGatewayEntity, SensorEntity):
@@ -500,8 +505,8 @@ class ReyeeClientCountSensor(ReyeeGatewayEntity, SensorEntity):
                 {
                     "name": c["name"],
                     "ip": c["ip"],
-                    "down_kbps": round(c.get("rate_down", 0) * 8 / 1000, 1),
-                    "up_kbps": round(c.get("rate_up", 0) * 8 / 1000, 1),
+                    "down_kbps": round(c.get("rate_down", 0) / 1000, 1),
+                    "up_kbps": round(c.get("rate_up", 0) / 1000, 1),
                 }
                 for c in top_clients
             ],
@@ -514,8 +519,8 @@ class ReyeeClientCountSensor(ReyeeGatewayEntity, SensorEntity):
                     "connection": c["connection"],
                     "ssid": c.get("ssid"),
                     "rssi": c.get("rssi"),
-                    "down_kbps": round(c.get("rate_down", 0) * 8 / 1000, 1),
-                    "up_kbps": round(c.get("rate_up", 0) * 8 / 1000, 1),
+                    "down_kbps": round(c.get("rate_down", 0) / 1000, 1),
+                    "up_kbps": round(c.get("rate_up", 0) / 1000, 1),
                     "blocked": bool(c.get("blocked")),
                 }
                 for c in ordered_clients
@@ -750,8 +755,8 @@ class ReyeeVlanClientsSensor(ReyeeGatewayEntity, SensorEntity):
                 "connection": c.get("connection"),
                 "ssid": c.get("ssid"),
                 "rssi": c.get("rssi"),
-                "down_kbps": round(c.get("rate_down", 0) * 8 / 1000, 1),
-                "up_kbps": round(c.get("rate_up", 0) * 8 / 1000, 1),
+                "down_kbps": round(c.get("rate_down", 0) / 1000, 1),
+                "up_kbps": round(c.get("rate_up", 0) / 1000, 1),
                 "blocked": bool(c.get("blocked")),
             }
             for c in d.get("clients", [])
@@ -841,12 +846,16 @@ class ReyeeWanThroughputSensor(ReyeeGatewayEntity, SensorEntity):
         raw = (self.coordinator.data or {}).get("wan_flow", {}).get(self._ifname, {}).get(self._dir)
         if raw is None:
             return None
-        return round(float(raw) * 8 / 1_000_000, 2)
+        return round(float(raw) / 1_000_000, 2)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         raw = (self.coordinator.data or {}).get("wan_flow", {}).get(self._ifname, {}).get(self._dir)
-        return {"raw_bytes_per_sec": raw}
+        return {
+            "raw_bps": raw,
+            "raw_bytes_per_sec": round(float(raw) / 8) if raw is not None else None,
+            "source": (self.coordinator.data or {}).get("flow_source"),
+        }
 
 
 class ReyeePppoeSensor(ReyeeGatewayEntity, SensorEntity):

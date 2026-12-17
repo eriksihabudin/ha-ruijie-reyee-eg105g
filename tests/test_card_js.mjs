@@ -407,8 +407,8 @@ assert.ok(!resHtml.includes("Reyee Hilir:"));
 
 // Default fiber bridge, live traffic & clickable WAN meta badge
 assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("10.00"));
-assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("Max "));
-assert.ok(!sr.getElementById("sec-traffic").innerHTML.includes("Maks "));
+assert.ok(sr.getElementById("sec-traffic").innerHTML.includes("Peak "));
+assert.ok(!sr.getElementById("sec-traffic").innerHTML.includes("Max "));
 assert.ok(sr.getElementById("net-bridge-slot").innerHTML.includes("fiber-comet"));
 const netMetaEl = sr.getElementById("net-iface-meta");
 assert.equal(netMetaEl.textContent, "WAN • 203.0.113.10");
@@ -1134,8 +1134,8 @@ const spTrafDefault = spSr.getElementById("sec-traffic").innerHTML;
 assert.ok(spTrafDefault.includes("10.00"));
 assert.ok(spTrafDefault.includes("2.50"));
 assert.ok(spTrafDefault.includes("Mb/s"));
-assert.ok(spTrafDefault.includes("Max 10.0"));
-assert.ok(!spTrafDefault.includes("Max 84.6"));
+assert.ok(spTrafDefault.includes("Peak 10.0"));
+assert.ok(!spTrafDefault.includes("Peak 84.6"));
 assert.ok(spSr.getElementById("sec-header").innerHTML.includes("2.5 Mb/s"));
 assert.ok(spSr.getElementById("net-bridge-slot").querySelector(".mid-pill-val").textContent.includes("Mb/s"));
 
@@ -1182,6 +1182,16 @@ assert.ok(spTrafAuto.includes("Kb/s"));
 // 125 kB/s = 1.00 Mb/s
 assert.ok(spTrafAuto.includes("1.00"));
 assert.ok(spTrafAuto.includes("Mb/s"));
+const histBefore = speedCard._downHistory.length;
+speedCard.hass = {
+  ...modHass,
+  states: {
+    ...modHass.states,
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "0.45", attributes: { unit_of_measurement: "Mbit/s" }, last_reported: "t_reported_2", last_updated: "t_auto" },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", state: "125", attributes: { unit_of_measurement: "kB/s" }, last_reported: "t_reported_2", last_updated: "t_auto" },
+  },
+};
+assert.equal(speedCard._downHistory.length, histBefore + 1);
 speedCard.disconnectedCallback();
 
 modCard.disconnectedCallback();

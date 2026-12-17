@@ -2131,6 +2131,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "devSta.get", "flow", {"func": "interface_info"}, no_parse=True
         )
         wan_flow = _extract_wan_flow(flow_if_raw)
+        flow_source: str | None = "eweb_flow" if wan_flow else None
 
         ipinfo = await self._safe_raw("devSta.get", "ipinfo", no_parse=True)
         if not isinstance(ipinfo, dict):
@@ -2190,7 +2191,8 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if isinstance(ov_inner, dict) and ("down_rate" in ov_inner or "up_rate" in ov_inner):
                 dr = parse_number(ov_inner.get("down_rate")) or 0.0
                 ur = parse_number(ov_inner.get("up_rate")) or 0.0
-                wan_flow[active_wan] = {"down": int(dr / 8), "up": int(ur / 8)}
+                wan_flow[active_wan] = {"down": int(dr), "up": int(ur)}
+                flow_source = "eweb_overview"
 
         if self._poll_count % SLOW_POLL_CYCLES == 0:
             await self._read_slow_modules(sysinfo, wan_lines)
@@ -2452,6 +2454,7 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "port_configs": port_configs,
             "wan_flow": wan_flow,
             "total_wan_flow": {"down": total_down, "up": total_up},
+            "flow_source": flow_source,
             "ipinfo": ipinfo,
             "internet_up": internet_up,
             "wan_lines": wan_lines,
