@@ -854,6 +854,122 @@ assert.ok(!bareHdr.includes("nas-cookie-bg"));
 assert.ok(bareHdr.includes("RG-EG105G-V3"));
 hdrCard.disconnectedCallback();
 
+// 10. v2.6.0 Modular Mode, Section Ordering (Drag & Drop / Arrows), Click-for-History & Compact Ports
+const edModeEl = editor.shadowRoot.getElementById("ed-card-mode");
+assert.ok(edModeEl);
+edModeEl.dispatchEvent({ type: "change", target: { value: "ports" } });
+assert.equal(editorConfigEvents.at(-1).card_mode, "ports");
+assert.equal(editor.shadowRoot.getElementById("ed-mod-hint").classList.contains("hidden"), false);
+edModeEl.dispatchEvent({ type: "change", target: { value: "full" } });
+assert.equal(editor.shadowRoot.getElementById("ed-mod-hint").classList.contains("hidden"), true);
+
+const upPortsBtn = editor.shadowRoot.getElementById("sec-up-ports");
+assert.ok(upPortsBtn);
+upPortsBtn.dispatchEvent({ type: "click" });
+assert.deepEqual(
+  editorConfigEvents.at(-1).section_order,
+  ["resources", "ports", "traffic", "devices", "vlans", "stats"],
+);
+
+// Drag & Drop section reorder: move resources onto stats
+const resRow = editor.shadowRoot.getElementById("sec-row-resources");
+const statsRow = editor.shadowRoot.getElementById("sec-row-stats");
+resRow.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+statsRow.dispatchEvent({ type: "drop", preventDefault() {} });
+assert.deepEqual(
+  editorConfigEvents.at(-1).section_order,
+  ["ports", "traffic", "devices", "vlans", "stats", "resources"],
+);
+
+// Drag & Drop header chip reorder
+const hdrWan = editor.shadowRoot.getElementById("hdr-chip-wan_ip");
+const hdrMode = editor.shadowRoot.getElementById("hdr-chip-mode");
+// In 2c above, editorConfigEvents still has mode excluded after toggle; re-enable mode & firmware first
+editor.setConfig({ ...editorConfigEvents.at(-1), header_items: ["mode", "firmware", "wan_ip"] });
+hdrWan.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+hdrMode.dispatchEvent({ type: "drop", preventDefault() {} });
+assert.deepEqual(editorConfigEvents.at(-1).header_items, ["wan_ip", "mode", "firmware"]);
+
+// Modular card tests + Click more-info + Compact RJ45 assertions
+const modHass = {
+  ...mockHass,
+  states: {
+    ...mockHass.states,
+    "sensor.eg_cpu_usage": { entity_id: "sensor.eg_cpu_usage", state: "22", attributes: { source: "snmp" } },
+  },
+};
+const modCard = document.createElement("ruijie-reyee-eg105g-card");
+modCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  section_order: ["ports", "traffic", "resources", "devices", "vlans", "stats"],
+  show_header: false,
+  show_vlans: false,
+  show_stats: false,
+});
+modCard.hass = modHass;
+const modSr = modCard.shadowRoot;
+assert.equal(modSr.getElementById("sec-header").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("sec-vlans").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("sec-stats").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("sec-ports").style.getPropertyValue("order"), "0");
+assert.equal(modSr.getElementById("sec-traffic-wrap").style.getPropertyValue("order"), "1");
+assert.equal(modSr.getElementById("sec-resources").style.getPropertyValue("order"), "2");
+
+// Compact Port Fisik RJ45 row assertions (single-row header badge + 28px icon CSS, no Chassis Switch sub-bar)
+const modPortHtml = modSr.getElementById("sec-ports").innerHTML;
+assert.ok(modPortHtml.includes("3/4 Aktif"));
+assert.ok(!modPortHtml.includes("Chassis Switch"));
+assert.ok(modSr.innerHTML.includes(".port-tile .m3-shape-badge { width: 28px; height: 28px; }"));
+
+// Metric click -> hass-more-info entity check on CPU, Memory, Clients, Uptime, Download, Upload
+const resHtmlMod = modSr.getElementById("sec-resources").innerHTML;
+assert.ok(resHtmlMod.includes('data-action="more-info" data-entity="sensor.eg_cpu_usage"'));
+assert.ok(resHtmlMod.includes('data-action="more-info" data-entity="sensor.eg_memory_usage"'));
+assert.ok(resHtmlMod.includes('data-action="more-info" data-entity="sensor.eg_clients"'));
+assert.ok(resHtmlMod.includes('data-action="more-info" data-entity="sensor.eg_uptime"'));
+const trafHtmlMod = modSr.getElementById("sec-traffic").innerHTML;
+assert.ok(trafHtmlMod.includes('data-action="more-info" data-entity="sensor.eg_wan_download"'));
+assert.ok(trafHtmlMod.includes('data-action="more-info" data-entity="sensor.eg_wan_upload"'));
+
+let lastMoreInfo = null;
+modCard.addEventListener("hass-more-info", (ev) => {
+  lastMoreInfo = ev.detail.entityId;
+});
+modCard._handleClick({ target: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.eg_wan_download" } }) } });
+assert.equal(lastMoreInfo, "sensor.eg_wan_download");
+
+// Modular standalone traffic card isolates only traffic and adapts grid size
+modCard.setConfig({ type: "custom:ruijie-reyee-eg105g-card", card_mode: "traffic" });
+modCard.hass = modHass;
+assert.equal(modSr.getElementById("card-root").classList.contains("is-modular"), true);
+assert.equal(modSr.getElementById("sec-header").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("tab-bar").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("sec-traffic-wrap").classList.contains("hidden"), false);
+assert.equal(modSr.getElementById("sec-ports").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("sec-resources").classList.contains("hidden"), true);
+assert.equal(modCard.getCardSize(), 4);
+assert.deepEqual(modCard.getGridOptions(), { columns: 6, min_columns: 4, rows: 4, min_rows: 3 });
+
+// Modular stats card uses more-info on tiles & modular header uses more-info on clients chip
+modCard.setConfig({ type: "custom:ruijie-reyee-eg105g-card", card_mode: "stats" });
+modCard.hass = modHass;
+assert.equal(modSr.getElementById("sec-stats").classList.contains("hidden"), false);
+assert.ok(modSr.getElementById("sec-stats").innerHTML.includes('data-action="more-info" data-entity="sensor.eg_clients"'));
+assert.equal(modCard.getCardSize(), 2);
+
+modCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  card_mode: "header",
+  header_items: ["clients", "cpu"],
+});
+modCard.hass = modHass;
+const modHdrHtml = modSr.getElementById("sec-header").innerHTML;
+assert.equal(modSr.getElementById("sec-header").classList.contains("hidden"), false);
+assert.ok(modHdrHtml.includes('data-action="more-info" data-entity="sensor.eg_clients"'));
+assert.ok(modHdrHtml.includes('data-action="more-info" data-entity="sensor.eg_cpu_usage"'));
+assert.ok(modHdrHtml.includes('data-action="more-info" data-entity="binary_sensor.eg_internet"'));
+
+modCard.disconnectedCallback();
 roleCard.disconnectedCallback();
 card.disconnectedCallback();
 console.log("ALL CARD JS TESTS PASSED");

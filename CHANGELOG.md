@@ -4,6 +4,16 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.6.0 — Card Modular, Drag & Drop Tata Letak, Grafik Riwayat Klik & Port RJ45 Ringkas
+
+### Fitur Baru & Peningkatan UI (`ruijie-reyee-eg105g-card` v2.6.0)
+- **Mode Card Modular (`card_mode`) per Bagian:** Menambahkan pemilih **Mode Card (Lengkap / Modular per Bagian)** di Visual Editor (`#ed-card-mode`) & YAML (`full`, `header`, `resources`, `traffic`, `ports`, `devices`, `vlans`, `stats`, `clients`, `controls`, `network`), disertai `getCardSize()` dan `getGridOptions()` adaptif sehingga tiap bagian bisa dipasang terpisah dan diseret bebas (*drag & drop*) di Dashboard Home Assistant.
+- **Drag & Drop Urutan Bagian & Chip Header + Toggle Semua Bagian:** Menambahkan kontrol **Susunan & Tampilkan Bagian Ringkasan** (`section_order`) dengan **HTML5 Drag & Drop**, tombol geser `↑` / `↓`, dan sakelar tampil/sembunyi untuk setiap bagian (`show_header`, `show_resources`, `show_traffic`, `show_ports`, `show_devices`, `show_vlans`, `show_stats`, `show_clients`, `show_controls`), serta dukungan *drag & drop* urutan pada **Chip Info Header** (`header_items`).
+- **Klik Kartu Metrik → Dialog Grafik & Riwayat HA (`hass-more-info`):** Kartu & chip **CPU**, **Memori**, **Download**, **Upload**, **Beban Client**, **Beban Perangkat**, **Uptime**, status **Online/Offline**, chip **WAN/Reyee**, chip **Header**, dan tile **Stat Client** (pada mode modular) kini dapat diklik untuk membuka dialog grafik riwayat 24 jam / 7 hari bawaan Home Assistant (`hass-more-info`).
+- **Panel Port Fisik RJ45 Lebih Ramping & Ringkas:** Merampingkan tinggi baris **Port Fisik RJ45** secara signifikan dengan menyatukan badge **`X/Y Aktif`** ke judul seksi (menghapus baris sub-header `Chassis Switch`), mengecilkan emblem port M3 dari `40px` menjadi `28px`, serta merapatkan padding tile tanpa mengurangi kejelasan status LED, kecepatan, kode mode WAN (`S`/`D`/`P`), maupun **Port Inspector**.
+
+---
+
 ## v2.5.0 — Kustomisasi Penuh Hero Header (Uptime, IP WAN/LAN, CPU/RAM, Traffic, dll.)
 
 ### Fitur Baru di Dashboard Card & Visual Editor (`ruijie-reyee-eg105g-card` v2.5.0)

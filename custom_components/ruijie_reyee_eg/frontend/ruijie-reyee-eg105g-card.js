@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.5.0)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.6.0)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,40 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.5.0";
+const CARD_VERSION = "2.6.0";
+
+const CARD_MODES = {
+  full: "Lengkap (Semua Bagian)",
+  header: "Modular: Header Router",
+  resources: "Modular: Sumber Daya Router",
+  traffic: "Modular: Traffic WAN Live",
+  ports: "Modular: Port Fisik RJ45",
+  devices: "Modular: Access Point & Reyee",
+  vlans: "Modular: Segmen VLAN",
+  stats: "Modular: Stat Client",
+  clients: "Modular: Daftar Client",
+  controls: "Modular: Kontrol & WiFi SSID",
+  network: "Modular: Jaringan & Diagnostik",
+};
+
+const DEFAULT_SECTION_ORDER = ["resources", "traffic", "ports", "devices", "vlans", "stats"];
+const OVERVIEW_SECTIONS = [
+  ["resources", "show_resources", "Gauge CPU, RAM & Client"],
+  ["traffic", "show_traffic", "Traffic WAN Live"],
+  ["ports", "show_ports", "Visual 5 Port RJ45"],
+  ["devices", "show_devices", "Access Point & Topologi AP"],
+  ["vlans", "show_vlans", "Segmen Jaringan & VLAN"],
+  ["stats", "show_stats", "Ringkasan Stat Client"],
+];
+const _VALID_SECTIONS = new Set(DEFAULT_SECTION_ORDER);
+const _SECTION_DOM_IDS = {
+  resources: "sec-resources",
+  traffic: "sec-traffic-wrap",
+  ports: "sec-ports",
+  devices: "sec-devices",
+  vlans: "sec-vlans",
+  stats: "sec-stats",
+};
 
 const DEFAULT_HEADER_ITEMS = ["mode", "firmware"];
 const HEADER_CHIP_DEFS = [
@@ -45,17 +78,22 @@ const DEFAULT_CONFIG = {
   theme_mode: "auto",
   network_style: "fiber",
   network_speed_mode: "realtime",
+  card_mode: "full",
   layout: "tabbed",
   default_tab: "overview",
   animations: true,
   require_confirm: true,
+  show_header: true,
   show_header_status: true,
   show_header_icon: true,
   header_items: [...DEFAULT_HEADER_ITEMS],
+  section_order: [...DEFAULT_SECTION_ORDER],
   show_resources: true,
   show_traffic: true,
   show_ports: true,
   show_devices: true,
+  show_vlans: true,
+  show_stats: true,
   show_clients: true,
   show_controls: true,
   compact: false,
@@ -114,6 +152,7 @@ function _normalizeThemeConfig(rawCfg) {
   }
   if (!COLOR_THEMES[cfg.color_theme]) cfg.color_theme = "auto";
   if (!["auto", "dark", "light"].includes(cfg.theme_mode)) cfg.theme_mode = "auto";
+  if (!CARD_MODES[cfg.card_mode]) cfg.card_mode = "full";
   if (!NETWORK_STYLES[cfg.network_style]) cfg.network_style = "fiber";
   if (!NETWORK_SPEED_MODES[cfg.network_speed_mode]) cfg.network_speed_mode = "realtime";
   if (rawCfg && rawCfg.show_traffic === undefined && rawCfg.show_network !== undefined) {
@@ -134,8 +173,30 @@ function _normalizeThemeConfig(rawCfg) {
   } else {
     cfg.header_items = [...DEFAULT_HEADER_ITEMS];
   }
+  if (rawCfg && Array.isArray(rawCfg.section_order)) {
+    const order = [];
+    for (const rawSec of rawCfg.section_order) {
+      const s = String(rawSec || "").trim();
+      if (_VALID_SECTIONS.has(s) && !order.includes(s)) {
+        order.push(s);
+      }
+    }
+    for (const defSec of DEFAULT_SECTION_ORDER) {
+      if (!order.includes(defSec)) order.push(defSec);
+    }
+    cfg.section_order = order;
+  } else {
+    cfg.section_order = [...DEFAULT_SECTION_ORDER];
+  }
+  cfg.show_header = rawCfg && rawCfg.show_header !== undefined ? Boolean(rawCfg.show_header) : true;
   cfg.show_header_status = rawCfg && rawCfg.show_header_status !== undefined ? Boolean(rawCfg.show_header_status) : true;
   cfg.show_header_icon = rawCfg && rawCfg.show_header_icon !== undefined ? Boolean(rawCfg.show_header_icon) : true;
+  cfg.show_vlans = rawCfg && rawCfg.show_vlans !== undefined
+    ? Boolean(rawCfg.show_vlans)
+    : (rawCfg && rawCfg.show_clients === false ? false : true);
+  cfg.show_stats = rawCfg && rawCfg.show_stats !== undefined
+    ? Boolean(rawCfg.show_stats)
+    : (rawCfg && rawCfg.show_resources === false && rawCfg.show_clients === false ? false : true);
   return cfg;
 }
 
@@ -508,7 +569,13 @@ const _M3_ICON_PATHS = {
   arrow_forward: "M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z",
   cpu: "M9 3v2H7a2 2 0 0 0-2 2v2H3v2h2v2H3v2h2v2a2 2 0 0 0 2 2h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-2h2V9h-2V7a2 2 0 0 0-2-2h-2V3h-2v2h-2V3H9zm-2 4h10v10H7V7zm2 2v6h6V9H9z",
   memory: "M4 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H4zm2 3h2v6H6V9zm5 0h2v6h-2V9zm5 0h2v6h-2V9z",
+  drag: "M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
 };
+
+function _moreInfoAttrs(entityObj, title = "Klik untuk grafik & riwayat") {
+  const eid = entityObj && entityObj.entity_id ? String(entityObj.entity_id) : "";
+  return eid ? `data-action="more-info" data-entity="${_esc(eid)}" title="${_esc(title)}"` : "";
+}
 
 function _uiIconSvg(name, cls = "") {
   const d = _M3_ICON_PATHS[name] || _M3_ICON_PATHS.info;
@@ -1118,8 +1185,20 @@ const CARD_CSS = `
   }
   .compact { padding: 12px; }
   .hidden { display: none !important; }
+  #tab-overview { display: flex; flex-direction: column; }
   .section { margin-top: 16px; position: relative; }
   .compact .section { margin-top: 12px; }
+  .no-top-gap, ha-card.is-modular .section { margin-top: 0 !important; }
+  .clickable-card {
+    cursor: pointer; position: relative; overflow: hidden;
+    transition:
+      transform 280ms var(--md-sys-motion-spring-fast-spatial),
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+  .clickable-card:hover { border-color: var(--md-sys-color-primary) !important; transform: translateY(-2px); }
+  .clickable-card:active { transform: scale(0.985); }
+  .section-title-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .no-anim * { animation: none !important; transition: none !important; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
@@ -1216,6 +1295,9 @@ const CARD_CSS = `
     background: var(--md-sys-color-surface-container-lowest);
     color: var(--md-sys-color-on-success-container);
   }
+  .pill.clickable { cursor: pointer; position: relative; overflow: hidden; border: none; font-family: inherit; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial), filter 150ms ease; }
+  .pill.clickable:hover { filter: brightness(1.06); }
+  .pill.clickable:active { transform: scale(0.95); }
   .pill.offline { color: var(--md-sys-color-on-error-container); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--md-sys-color-success); }
   .pill.offline .dot { background: var(--md-sys-color-error); }
@@ -1540,28 +1622,24 @@ const CARD_CSS = `
   .spark { width: 100%; height: 38px; display: block; margin-top: 2px; }
 
   /* ------------------------------------------------------------------
-   * M3 Shape-Shifting 1-Row 5-Port RJ45 Switch Chassis + Inspector
+   * M3 Compact 1-Row 5-Port RJ45 Switch Panel + Inspector
    * ------------------------------------------------------------------ */
   .faceplate-shell {
-    border-radius: 28px; background: var(--md-sys-color-surface-container); padding: 12px;
-  }
-  .faceplate-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 2px 4px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant);
+    border-radius: 20px; background: var(--md-sys-color-surface-container); padding: 7px;
   }
   .faceplate-badge {
-    padding: 3px 11px; border-radius: var(--md-sys-shape-corner-full); font-size: 10.5px; font-weight: 800;
+    padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full); font-size: 10px; font-weight: 800;
     background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
   }
   .faceplate-badge.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
   .faceplate {
-    display: grid; grid-template-columns: repeat(var(--port-count, 5), minmax(0, 1fr)); gap: 7px;
+    display: grid; grid-template-columns: repeat(var(--port-count, 5), minmax(0, 1fr)); gap: 5px;
   }
-  .faceplate.scroll { grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); overflow-x: auto; padding-bottom: 4px; }
+  .faceplate.scroll { grid-auto-flow: column; grid-auto-columns: minmax(76px, 1fr); overflow-x: auto; padding-bottom: 4px; }
   .port-tile {
     position: relative; overflow: hidden;
-    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px;
-    border-radius: 18px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px;
+    border-radius: 14px; cursor: pointer;
     background: var(--md-sys-color-surface-container-lowest);
     border: 1.5px solid transparent; min-width: 0; text-align: center;
     transition:
@@ -1570,31 +1648,33 @@ const CARD_CSS = `
       background-color 200ms var(--md-sys-motion-spring-default-effects),
       border-color 150ms var(--md-sys-motion-spring-fast-effects);
   }
-  .port-tile:hover { transform: translateY(-3px); border-color: var(--md-sys-color-outline); }
-  .port-tile:active { transform: scale(0.95); border-radius: 12px; }
+  .port-tile:hover { transform: translateY(-2px); border-color: var(--md-sys-color-outline); }
+  .port-tile:active { transform: scale(0.95); border-radius: 10px; }
   .port-tile.selected {
-    border-radius: 28px;
+    border-radius: 20px;
     background: var(--md-sys-color-primary-container);
     border-color: var(--md-sys-color-primary);
   }
+  .port-tile .m3-shape-badge { width: 28px; height: 28px; }
+  .port-tile .m3-shape-fg .ui-ico { width: 13px; height: 13px; }
   .port-top {
     display: flex; align-items: center; justify-content: center; gap: 3px;
-    font-size: 9.5px; font-weight: 800; letter-spacing: -0.02em; max-width: 100%; color: var(--md-sys-color-on-surface);
+    font-size: 9px; font-weight: 800; letter-spacing: -0.02em; max-width: 100%; color: var(--md-sys-color-on-surface);
   }
   .port-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .port-led { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .port-led { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
   .port-led.blink { animation: egM3Pulse 2.2s ease-in-out infinite; }
-  .port-speed-row { display: inline-flex; align-items: center; gap: 3px; }
-  .port-speed { font-size: 11.5px; font-weight: 800; color: var(--md-sys-color-on-surface); }
+  .port-speed-row { display: inline-flex; align-items: center; gap: 3px; line-height: 1.05; }
+  .port-speed { font-size: 11px; font-weight: 800; color: var(--md-sys-color-on-surface); }
   .port-wan-code {
     display: inline-flex; align-items: center; justify-content: center;
-    padding: 1px 5px; border-radius: var(--md-sys-shape-corner-full);
+    padding: 0 4px; border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
-    font-size: 9px; font-weight: 800;
+    font-size: 8.5px; font-weight: 800;
   }
   .port-role {
-    font-size: 9.5px; font-weight: 600; color: var(--md-sys-color-on-surface-variant);
-    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 8.5px; font-weight: 600; color: var(--md-sys-color-on-surface-variant);
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1;
   }
 
   .port-inspector {
@@ -2128,10 +2208,21 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   }
 
   getCardSize() {
+    const mode = this._config.card_mode || "full";
+    if (mode === "header" || mode === "ports" || mode === "stats") return 2;
+    if (mode === "devices" || mode === "vlans") return 3;
+    if (mode === "resources" || mode === "traffic") return 4;
+    if (mode !== "full") return 5;
     return this._config.layout === "stacked" ? 9 : 6;
   }
 
   getGridOptions() {
+    const mode = this._config.card_mode || "full";
+    if (mode === "header") return { columns: 12, min_columns: 6, rows: 2, min_rows: 2 };
+    if (mode === "ports" || mode === "stats") return { columns: 6, min_columns: 4, rows: 2, min_rows: 1 };
+    if (mode === "devices" || mode === "vlans") return { columns: 6, min_columns: 4, rows: 3, min_rows: 2 };
+    if (mode === "resources" || mode === "traffic") return { columns: 6, min_columns: 4, rows: 4, min_rows: 3 };
+    if (mode !== "full") return { columns: 12, min_columns: 6, rows: 5, min_rows: 3 };
     return { columns: 12, min_columns: 6, rows: 6, min_rows: 4 };
   }
 
@@ -2531,9 +2622,22 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
   _applyLayoutVisibility(animateEnter = false) {
     const root = this.shadowRoot;
+    const cardRoot = root.getElementById("card-root");
+    const cardMode = CARD_MODES[this._config.card_mode] ? this._config.card_mode : "full";
+    const isModular = cardMode !== "full";
     const isStacked = this._config.layout === "stacked";
+
+    if (cardRoot && cardRoot.classList) {
+      cardRoot.classList.toggle("is-modular", isModular);
+    }
+
+    const headerEl = root.getElementById("sec-header");
+    const showHeader = isModular ? (cardMode === "header") : (this._config.show_header !== false);
+    if (headerEl) headerEl.classList.toggle("hidden", !showHeader);
+
     const tabBar = root.getElementById("tab-bar");
-    tabBar.classList.toggle("hidden", isStacked);
+    tabBar.classList.toggle("hidden", isModular || isStacked);
+    tabBar.classList.toggle("no-top-gap", !showHeader);
 
     const panels = {
       overview: root.getElementById("tab-overview"),
@@ -2541,21 +2645,58 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       controls: root.getElementById("tab-controls"),
       network: root.getElementById("tab-network"),
     };
+    const isOverviewModular = isModular && _VALID_SECTIONS.has(cardMode);
     for (const [k, el] of Object.entries(panels)) {
-      const show = isStacked || this._activeTab === k;
+      let show;
+      if (isModular) {
+        show = (k === "overview" && isOverviewModular) || (cardMode === k);
+      } else {
+        show = isStacked || this._activeTab === k;
+      }
       const wasHidden = el.classList.contains("hidden");
       el.classList.toggle("hidden", !show);
-      if (show && (animateEnter || wasHidden) && !isStacked) {
+      if (show && (animateEnter || wasHidden) && !isStacked && !isModular) {
         el.classList.remove("tab-enter");
         if (el.offsetWidth !== undefined) void el.offsetWidth;
         el.classList.add("tab-enter");
       }
     }
-    if (isStacked && this._config.show_clients === false) {
+    if (!isModular && isStacked && this._config.show_clients === false) {
       root.getElementById("tab-clients").classList.add("hidden");
     }
-    if (isStacked && this._config.show_controls === false) {
+    if (!isModular && isStacked && this._config.show_controls === false) {
       root.getElementById("tab-controls").classList.add("hidden");
+    }
+
+    const orderList = Array.isArray(this._config.section_order)
+      ? this._config.section_order
+      : DEFAULT_SECTION_ORDER;
+    if (isOverviewModular) {
+      for (const [k, domId] of Object.entries(_SECTION_DOM_IDS)) {
+        const secEl = root.getElementById(domId);
+        if (!secEl) continue;
+        const active = k === cardMode;
+        secEl.classList.toggle("hidden", !active);
+        secEl.classList.toggle("no-top-gap", active);
+      }
+    } else {
+      let firstVisibleFound = false;
+      const flushTop = !showHeader && isStacked;
+      orderList.forEach((k, idx) => {
+        const domId = _SECTION_DOM_IDS[k];
+        const secEl = domId ? root.getElementById(domId) : null;
+        if (!secEl) return;
+        if (secEl.style) {
+          secEl.style.order = String(idx);
+          if (typeof secEl.style.setProperty === "function") {
+            secEl.style.setProperty("order", String(idx));
+          }
+        }
+        const isVis = !secEl.classList.contains("hidden");
+        const dropGap = flushTop && isVis && !firstVisibleFound;
+        if (isVis && !firstVisibleFound) firstVisibleFound = true;
+        secEl.classList.toggle("no-top-gap", dropGap);
+      });
     }
   }
 
@@ -2648,6 +2789,15 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const macStr = cleanVal(gwAttr.mac);
     const hwStr = cleanVal(gwAttr.hardware_version);
 
+    const isModularHeader = this._config.card_mode && this._config.card_mode !== "full";
+    const internetMore = _moreInfoAttrs(data.internet, "Klik untuk riwayat status internet");
+    const uptimeMore = _moreInfoAttrs(data.uptime, "Klik untuk grafik Uptime");
+    const cpuMore = _moreInfoAttrs(data.cpu, "Klik untuk grafik CPU");
+    const memMore = _moreInfoAttrs(data.memory, "Klik untuk grafik Memori");
+    const cliMore = _moreInfoAttrs(data.clients, "Klik untuk grafik Client");
+    const trafficMore = _moreInfoAttrs(data.wanDown || data.wanUp, "Klik untuk grafik Traffic WAN");
+    const devMore = _moreInfoAttrs(data.topology, "Klik untuk riwayat Perangkat Reyee");
+
     const renderedChips = [];
     const chipTokens = [];
     for (const key of headerItems) {
@@ -2671,32 +2821,34 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       } else if (key === "uptime" && uptimeStr) {
         chipTokens.push(`up:${uptimeStr}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape">${_uiIconSvg("clock")}<span>${_esc(uptimeStr)}</span></span>`
+          `<span class="hdr-chip pill-shape${uptimeMore ? " clickable" : ""}" ${uptimeMore}>${_uiIconSvg("clock")}<span>${_esc(uptimeStr)}</span></span>`
         );
       } else if (key === "clients" && totalClients !== null) {
         const cnt = Math.round(totalClients);
         chipTokens.push(`cli:${cnt}`);
         renderedChips.push(
-          `<button type="button" class="hdr-chip pill-shape clickable" data-action="jump-clients" data-filter="all" title="Lihat daftar client">${_uiIconSvg("devices")}<span>${_esc(cnt)} Client</span></button>`
+          isModularHeader && cliMore
+            ? `<button type="button" class="hdr-chip pill-shape clickable" ${cliMore}>${_uiIconSvg("devices")}<span>${_esc(cnt)} Client</span></button>`
+            : `<button type="button" class="hdr-chip pill-shape clickable" data-action="jump-clients" data-filter="all" title="Lihat daftar client">${_uiIconSvg("devices")}<span>${_esc(cnt)} Client</span></button>`
         );
       } else if (key === "cpu" && cpuPct !== null) {
         const pct = Math.round(cpuPct);
         chipTokens.push(`cpu:${pct}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape">${_uiIconSvg("cpu")}<span>CPU ${_esc(pct)}%</span></span>`
+          `<span class="hdr-chip pill-shape${cpuMore ? " clickable" : ""}" ${cpuMore}>${_uiIconSvg("cpu")}<span>CPU ${_esc(pct)}%</span></span>`
         );
       } else if (key === "memory" && memPct !== null) {
         const pct = Math.round(memPct);
         chipTokens.push(`mem:${pct}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape">${_uiIconSvg("memory")}<span>RAM ${_esc(pct)}%</span></span>`
+          `<span class="hdr-chip pill-shape${memMore ? " clickable" : ""}" ${memMore}>${_uiIconSvg("memory")}<span>RAM ${_esc(pct)}%</span></span>`
         );
       } else if (key === "traffic" && (downVal !== null || upVal !== null)) {
         const dTxt = (downVal ?? 0).toFixed(1);
         const uTxt = (upVal ?? 0).toFixed(1);
         chipTokens.push(`tr:${dTxt}/${uTxt}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape">${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mbit/s</span></span>`
+          `<span class="hdr-chip pill-shape${trafficMore ? " clickable" : ""}" ${trafficMore}>${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mbit/s</span></span>`
         );
       } else if (key === "ports" && ports.length > 0) {
         chipTokens.push(`prt:${upPorts}/${ports.length}`);
@@ -2706,7 +2858,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       } else if (key === "devices" && devLoad) {
         chipTokens.push(`dev:${devLoad.total}/${devLoad.capacity}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape">${_uiIconSvg("hub")}<span>Reyee ${_esc(devLoad.total)}/${_esc(devLoad.capacity)}</span></span>`
+          `<span class="hdr-chip pill-shape${devMore ? " clickable" : ""}" ${devMore}>${_uiIconSvg("hub")}<span>Reyee ${_esc(devLoad.total)}/${_esc(devLoad.capacity)}</span></span>`
         );
       } else if (key === "serial" && serialStr) {
         chipTokens.push(`sn:${serialStr}`);
@@ -2728,14 +2880,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
 
     const chipsHtml = renderedChips.join("");
-    const fp = `${title}|${online}|${showStatus}|${showIcon}|${chipTokens.join(",")}`;
+    const fp = `${title}|${online}|${showStatus}|${showIcon}|${this._config.card_mode || "full"}|${chipTokens.join(",")}`;
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hero-card">
         <div class="hero-top">
           <div class="hero-meta">
             ${showStatus ? `
               <div class="hero-eyebrow">
-                <span class="pill ${online ? "online" : "offline"}">
+                <span class="pill ${online ? "online" : "offline"}${internetMore ? " clickable" : ""}" ${internetMore}>
                   <span class="dot"></span>${online ? "Online" : "Offline"}
                 </span>
               </div>
@@ -2828,7 +2980,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
   _renderResources(data) {
     const el = this.shadowRoot.getElementById("sec-resources");
-    if (this._config.show_resources === false) {
+    const isForced = this._config.card_mode === "resources";
+    if (!isForced && this._config.show_resources === false) {
       el.classList.add("hidden");
       return;
     }
@@ -2858,12 +3011,28 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const activeWanName = ((data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan").toUpperCase();
     const wanProto = activeWanAttr.wan_ip_mode || (activeWanAttr.protocol ? String(activeWanAttr.protocol).toUpperCase() : "");
 
-    const chips = [];
-    chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`]);
-    if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`]);
-    chips.push(["hub", `Reyee: ${devLoad.total}/${devLoad.capacity}`]);
+    const cpuMore = _moreInfoAttrs(data.cpu, "Klik untuk grafik CPU");
+    const memMore = _moreInfoAttrs(data.memory, "Klik untuk grafik Memori");
+    const cliMore = _moreInfoAttrs(data.clients, "Klik untuk grafik & riwayat Client");
+    const devMore = _moreInfoAttrs(data.topology, "Klik untuk grafik & riwayat Perangkat");
+    const upMore = _moreInfoAttrs(data.uptime, "Klik untuk riwayat Uptime Router");
+    const wanMore = _moreInfoAttrs(data.activeWan || data.internet, "Klik untuk detail & riwayat WAN");
 
-    const fp = `${cpuPct}|${cpuSource}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${chips.map((c) => c[1]).join(",")}`;
+    const chips = [];
+    chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`, wanMore]);
+    if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`, ""]);
+    chips.push(["hub", `Reyee: ${devLoad.total}/${devLoad.capacity}`, devMore]);
+
+    const entityFp = [
+      (data.cpu && data.cpu.entity_id) || "",
+      (data.memory && data.memory.entity_id) || "",
+      (data.clients && data.clients.entity_id) || "",
+      (data.topology && data.topology.entity_id) || "",
+      (data.uptime && data.uptime.entity_id) || "",
+      (data.activeWan && data.activeWan.entity_id) || "",
+      (data.internet && data.internet.entity_id) || "",
+    ].join(",");
+    const fp = `${cpuPct}|${cpuSource}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${entityFp}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
@@ -2876,12 +3045,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
       const bentoHtml = cpuPct !== null
         ? `
-          <div class="bento-hero-cpu">
+          <div class="bento-hero-cpu${cpuMore ? " clickable-card" : ""}" ${cpuMore}>
             ${_wavyCircularGaugeSvg(cpuPct, "CPU", cpuPillLabel, cpuTone)}
             <span class="cpu-core-pill">${_esc(cpuPillLabel)}</span>
           </div>
           <div class="bento-stack">
-            <div class="bento-metric-card ${memCardCls}">
+            <div class="bento-metric-card ${memCardCls}${memMore ? " clickable-card" : ""}" ${memMore}>
               <div class="bento-metric-head">
                 <div class="bento-metric-info">
                   <div class="bento-metric-title">Memori</div>
@@ -2891,7 +3060,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
               </div>
               ${_m3ProgressBarHtml(memPct ?? 0, memTone, false)}
             </div>
-            <div class="bento-metric-card st">
+            <div class="bento-metric-card st${cliMore ? " clickable-card" : ""}" ${cliMore}>
               <div class="bento-metric-head">
                 <div class="bento-metric-info">
                   <div class="bento-metric-title">Beban Client</div>
@@ -2904,12 +3073,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           </div>
         `
         : `
-          <div class="bento-hero-cpu">
+          <div class="bento-hero-cpu${memMore ? " clickable-card" : ""}" ${memMore}>
             ${_wavyCircularGaugeSvg(memPct, "RAM", memSub, memTone)}
             ${memSub ? `<span class="cpu-core-pill">${_esc(memSub)}</span>` : ""}
           </div>
           <div class="bento-stack">
-            <div class="bento-metric-card mem">
+            <div class="bento-metric-card mem${cliMore ? " clickable-card" : ""}" ${cliMore}>
               <div class="bento-metric-head">
                 <div class="bento-metric-info">
                   <div class="bento-metric-title">Beban Client</div>
@@ -2919,7 +3088,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
               </div>
               ${_m3ProgressBarHtml(clientCapPct, clientTone, true)}
             </div>
-            <div class="bento-metric-card st">
+            <div class="bento-metric-card st${devMore ? " clickable-card" : ""}" ${devMore}>
               <div class="bento-metric-head">
                 <div class="bento-metric-info">
                   <div class="bento-metric-title">Beban Perangkat</div>
@@ -2935,10 +3104,10 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return `
         <div class="section-title">
           <span>Sumber Daya Router</span>
-          ${uptimeStr ? `<span class="section-meta">Uptime ${_esc(uptimeStr)}</span>` : ""}
+          ${uptimeStr ? `<span class="section-meta${upMore ? " clickable" : ""}" ${upMore}>Uptime ${_esc(uptimeStr)}</span>` : ""}
         </div>
         <div class="bento-compute">${bentoHtml}</div>
-        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt]) => `<span class="hw-chip">${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
+        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt, moreAttr]) => `<span class="hw-chip${moreAttr ? " clickable" : ""}" ${moreAttr}>${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
       `;
     });
   }
@@ -3018,7 +3187,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   _renderTraffic(data) {
     const wrap = this.shadowRoot.getElementById("sec-traffic-wrap");
     if (!wrap) return;
-    if (this._config.show_traffic === false) {
+    const isForced = this._config.card_mode === "traffic";
+    if (!isForced && this._config.show_traffic === false) {
       wrap.classList.add("hidden");
       return;
     }
@@ -3068,14 +3238,16 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       }
     }
 
-    const fp = `${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
+    const downMore = _moreInfoAttrs(data.wanDown, "Klik untuk grafik riwayat Download");
+    const upMore = _moreInfoAttrs(data.wanUp, "Klik untuk grafik riwayat Upload");
+    const fp = `${(data.wanDown && data.wanDown.entity_id) || ""}|${(data.wanUp && data.wanUp.entity_id) || ""}|${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
     this._setSectionHtml("sec-traffic", "traffic", fp, () => `
-      <div class="flow-card down">
+      <div class="flow-card down${downMore ? " clickable-card" : ""}" ${downMore}>
         <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Max ${this._peakDown.toFixed(1)}</span></div>
         <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "egDownGrad")}
       </div>
-      <div class="flow-card up">
+      <div class="flow-card up${upMore ? " clickable-card" : ""}" ${upMore}>
         <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Max ${this._peakUp.toFixed(1)}</span></div>
         <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
         ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "egUpGrad")}
@@ -3086,8 +3258,18 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   _renderPorts(data) {
     const el = this.shadowRoot.getElementById("sec-ports");
     const ports = data.ports || [];
-    if (this._config.show_ports === false || ports.length === 0) {
+    const isForced = this._config.card_mode === "ports";
+    if (!isForced && this._config.show_ports === false) {
       el.classList.add("hidden");
+      return;
+    }
+    if (ports.length === 0) {
+      if (isForced) {
+        el.classList.remove("hidden");
+        this._setSectionHtml("sec-ports", "ports", "empty", () => `<div class="empty-msg">Belum ada sensor Port Fisik RJ45 yang aktif.</div>`);
+      } else {
+        el.classList.add("hidden");
+      }
       return;
     }
     el.classList.remove("hidden");
@@ -3274,12 +3456,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       }
 
       return `
-        <div class="section-title"><span>Port Fisik RJ45</span><span class="section-meta">Klik port untuk detail</span></div>
+        <div class="section-title">
+          <span>Port Fisik RJ45</span>
+          <span class="section-title-right">
+            <span class="faceplate-badge ${upCount === 0 ? "warn" : ""}">${upCount}/${ports.length} Aktif</span>
+            <span class="section-meta">Ketuk port</span>
+          </span>
+        </div>
         <div class="faceplate-shell">
-          <div class="faceplate-bar">
-            <span>Chassis Switch (${ports.length} Port)</span>
-            <span class="faceplate-badge ${upCount === 0 ? "warn" : ""}">${upCount}/${ports.length} Port Aktif</span>
-          </div>
           <div class="faceplate ${ports.length > 6 ? "scroll" : ""}" style="--port-count:${Math.min(Math.max(ports.length, 1), 6)}">${tiles}</div>
         </div>
         ${inspectorHtml}
@@ -3291,8 +3475,18 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const el = this.shadowRoot.getElementById("sec-devices");
     if (!el) return;
     const topoDevs = (data.topology && data.topology.attributes && data.topology.attributes.devices) || [];
-    if (this._config.show_devices === false || topoDevs.length === 0) {
+    const isForced = this._config.card_mode === "devices";
+    if (!isForced && this._config.show_devices === false) {
       el.classList.add("hidden");
+      return;
+    }
+    if (topoDevs.length === 0) {
+      if (isForced) {
+        el.classList.remove("hidden");
+        this._setSectionHtml("sec-devices", "devices", "empty", () => `<div class="empty-msg">Belum ada Access Point / perangkat Reyee terdeteksi.</div>`);
+      } else {
+        el.classList.add("hidden");
+      }
       return;
     }
     el.classList.remove("hidden");
@@ -3404,10 +3598,11 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         `;
       }).join("");
 
+      const devMore = _moreInfoAttrs(data.topology, "Klik untuk riwayat Perangkat Reyee");
       return `
         <div class="section-title">
           <span>Access Point &amp; Reyee</span>
-          <span class="section-meta">${devLoad.total}/${devLoad.capacity} Perangkat</span>
+          <span class="section-meta${devMore ? " clickable" : ""}" ${devMore}>${devLoad.total}/${devLoad.capacity} Perangkat</span>
         </div>
         ${topoStripHtml}
         <div class="m3-seg-list">${rowsHtml}</div>
@@ -3419,8 +3614,18 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const el = this.shadowRoot.getElementById("sec-vlans");
     const clientAttrs = (data.clients && data.clients.attributes) || {};
     const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
-    if (this._config.show_clients === false || vlans.length === 0) {
+    const isForced = this._config.card_mode === "vlans";
+    if (!isForced && this._config.show_vlans === false) {
       el.classList.add("hidden");
+      return;
+    }
+    if (vlans.length === 0) {
+      if (isForced) {
+        el.classList.remove("hidden");
+        this._setSectionHtml("sec-vlans", "vlans", "empty", () => `<div class="empty-msg">Belum ada segmen VLAN terdeteksi pada router.</div>`);
+      } else {
+        el.classList.add("hidden");
+      }
       return;
     }
     el.classList.remove("hidden");
@@ -3466,7 +3671,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
   _renderStats(data) {
     const el = this.shadowRoot.getElementById("sec-stats");
-    if (this._config.show_resources === false && this._config.show_clients === false) {
+    const isForced = this._config.card_mode === "stats";
+    if (!isForced && this._config.show_stats === false) {
       el.classList.add("hidden");
       return;
     }
@@ -3477,23 +3683,30 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const wired = data.wired ? _num(data.wired.state, 0) : _num(clientAttrs.wired, 0);
     const wireless = data.wireless ? _num(data.wireless.state, 0) : _num(clientAttrs.wireless, 0);
     const blocked = data.blocked ? _num(data.blocked.state, 0) : 0;
+    const useMoreInfo = this._config.card_mode && this._config.card_mode !== "full";
 
-    const fp = `${totalClients}|${wired}|${wireless}|${blocked}`;
+    const tileAttr = (filterName, entityObj, hint) => (
+      useMoreInfo && entityObj && entityObj.entity_id
+        ? _moreInfoAttrs(entityObj, hint)
+        : `data-action="jump-clients" data-filter="${filterName}"`
+    );
+
+    const fp = `${this._config.card_mode || "full"}|${totalClients}|${wired}|${wireless}|${blocked}`;
     this._setSectionHtml("sec-stats", "stats", fp, () => `
       <div class="stat-grid">
-        <div class="stat-tile" data-action="jump-clients" data-filter="all">
+        <div class="stat-tile" ${tileAttr("all", data.clients, "Riwayat Total Client")}>
           <div class="stat-num">${totalClients}</div>
           <div class="stat-lbl">Total Client</div>
         </div>
-        <div class="stat-tile" data-action="jump-clients" data-filter="wired">
+        <div class="stat-tile" ${tileAttr("wired", data.wired || data.clients, "Riwayat Client Kabel")}>
           <div class="stat-num">${wired}</div>
           <div class="stat-lbl">Client Kabel</div>
         </div>
-        <div class="stat-tile" data-action="jump-clients" data-filter="wireless">
+        <div class="stat-tile" ${tileAttr("wireless", data.wireless || data.clients, "Riwayat Client WiFi")}>
           <div class="stat-num">${wireless}</div>
           <div class="stat-lbl">Client WiFi</div>
         </div>
-        <div class="stat-tile ${blocked > 0 ? "has-update" : ""}" data-action="jump-clients" data-filter="blocked">
+        <div class="stat-tile ${blocked > 0 ? "has-update" : ""}" ${tileAttr("blocked", data.blocked || data.clients, "Riwayat Client Diblokir")}>
           <div class="stat-num">${blocked}</div>
           <div class="stat-lbl">Diblokir</div>
         </div>
@@ -3543,7 +3756,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
   _renderClientsList(data) {
     const listEl = this.shadowRoot.getElementById("client-list");
-    if (this._config.show_clients === false) {
+    const isForced = this._config.card_mode === "clients";
+    if (!isForced && this._config.show_clients === false) {
       if (listEl) listEl.innerHTML = `<div class="empty-msg">Daftar client disembunyikan di konfigurasi card.</div>`;
       return;
     }
@@ -3701,7 +3915,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
   _renderFullControls(data) {
     const el = this.shadowRoot.getElementById("sec-controls-full");
-    if (this._config.show_controls === false) {
+    const isForced = this._config.card_mode === "controls";
+    if (!isForced && this._config.show_controls === false) {
       this._setSectionHtml("sec-controls-full", "fullControls", "hidden", () =>
         `<div class="empty-msg">Kontrol router disembunyikan di konfigurasi card.</div>`
       );
@@ -4343,16 +4558,13 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 }
 
 const _EDITOR_CHECKS = [
+  ["show_header", "Tampilkan Banner Header Router"],
   ["show_header_status", "Badge Online/Offline Header"],
   ["show_header_icon", "Emblem Ikon Router Header"],
+  ["show_clients", "Tab Daftar Client"],
+  ["show_controls", "Tab Kontrol & WiFi SSID"],
   ["animations", "Animasi Spring M3"],
   ["require_confirm", "Konfirmasi Semua Tombol"],
-  ["show_resources", "Gauge CPU, RAM & Client"],
-  ["show_traffic", "Traffic WAN Live"],
-  ["show_ports", "Visual 5 Port RJ45"],
-  ["show_devices", "Access Point & Topologi AP"],
-  ["show_clients", "Segmen VLAN & Daftar Client"],
-  ["show_controls", "Tab Kontrol & WiFi SSID"],
   ["compact", "Mode Ringkas (Compact)"],
 ];
 
@@ -4364,6 +4576,8 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     this._hass = null;
     this._built = false;
     this._devicesFp = null;
+    this._dragSec = null;
+    this._dragHdr = null;
   }
 
   setConfig(config) {
@@ -4385,6 +4599,47 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       bubbles: true,
       composed: true,
     }));
+  }
+
+  _moveSection(secKey, dir) {
+    const cur = Array.isArray(this._config.section_order) && this._config.section_order.length
+      ? [...this._config.section_order]
+      : [...DEFAULT_SECTION_ORDER];
+    const idx = cur.indexOf(secKey);
+    const targetIdx = idx + dir;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= cur.length) return;
+    cur.splice(idx, 1);
+    cur.splice(targetIdx, 0, secKey);
+    this._emit({ ...this._config, section_order: cur });
+    this._sync();
+  }
+
+  _reorderSection(dragKey, dropKey) {
+    if (!dragKey || !dropKey || dragKey === dropKey) return;
+    const cur = Array.isArray(this._config.section_order) && this._config.section_order.length
+      ? [...this._config.section_order]
+      : [...DEFAULT_SECTION_ORDER];
+    const fromIdx = cur.indexOf(dragKey);
+    const toIdx = cur.indexOf(dropKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    cur.splice(fromIdx, 1);
+    cur.splice(toIdx, 0, dragKey);
+    this._emit({ ...this._config, section_order: cur });
+    this._sync();
+  }
+
+  _reorderHeaderItem(dragKey, dropKey) {
+    if (!dragKey || !dropKey || dragKey === dropKey) return;
+    const cur = Array.isArray(this._config.header_items)
+      ? [...this._config.header_items]
+      : [...DEFAULT_HEADER_ITEMS];
+    const fromIdx = cur.indexOf(dragKey);
+    const toIdx = cur.indexOf(dropKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    cur.splice(fromIdx, 1);
+    cur.splice(toIdx, 0, dragKey);
+    this._emit({ ...this._config, header_items: cur });
+    this._sync();
   }
 
   _devices() {
@@ -4498,7 +4753,8 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
         }
         .chk:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
         .chk:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
-        .chk input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        .chk input[type="checkbox"],
+        .sec-sw-wrap input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
         .ed-sw-track {
           position: relative; width: 46px; height: 28px; border-radius: 9999px; flex-shrink: 0;
           background: var(--md-ed-container-high); border: 2px solid var(--md-ed-outline);
@@ -4511,12 +4767,47 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           transform: translateX(5px);
           transition: transform 320ms cubic-bezier(0.42, 1.67, 0.21, 0.90), width 250ms ease, height 250ms ease;
         }
-        .chk.is-checked .ed-sw-track { background: var(--md-ed-primary-filled); border-color: var(--md-ed-primary-filled); }
-        .chk.is-checked .ed-sw-thumb {
+        .chk.is-checked .ed-sw-track,
+        .sec-sw-wrap.is-checked .ed-sw-track { background: var(--md-ed-primary-filled); border-color: var(--md-ed-primary-filled); }
+        .chk.is-checked .ed-sw-thumb,
+        .sec-sw-wrap.is-checked .ed-sw-thumb {
           width: 20px; height: 20px; background: #ffffff;
           color: var(--md-ed-primary);
           transform: translateX(20px);
         }
+        .ed-sec-list { display: flex; flex-direction: column; gap: 3px; }
+        .sec-sort-row {
+          display: flex; align-items: center; gap: 8px;
+          padding: 8px 12px; border-radius: 6px;
+          background: var(--md-ed-container); color: var(--md-ed-text);
+          font-size: 12.5px; font-weight: 600;
+          transition: background-color 150ms ease, opacity 150ms ease;
+        }
+        .sec-sort-row.is-first { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+        .sec-sort-row.is-last { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+        .sec-sort-row.is-dragging { opacity: 0.45; }
+        .sec-sort-row.drag-over { outline: 2px dashed var(--md-ed-primary); outline-offset: -2px; background: var(--md-ed-container-high); }
+        .sec-drag-handle { display: inline-flex; align-items: center; color: var(--md-ed-muted); cursor: grab; flex-shrink: 0; }
+        .sec-drag-handle .ui-ico { width: 16px; height: 16px; }
+        .sec-sort-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sec-sort-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .sec-move-btn {
+          width: 26px; height: 26px; border-radius: 9999px; border: 1px solid var(--md-ed-outline);
+          background: var(--md-ed-surface); color: var(--md-ed-text); font-size: 12px; font-weight: 800;
+          display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+          transition: background-color 150ms ease, border-color 150ms ease;
+        }
+        .sec-move-btn:hover:not(:disabled) { border-color: var(--md-ed-primary); background: var(--md-ed-container-high); }
+        .sec-move-btn:disabled { opacity: 0.3; cursor: default; }
+        .sec-sw-wrap { display: inline-flex; align-items: center; cursor: pointer; position: relative; }
+        .ed-chip.is-dragging { opacity: 0.45; }
+        .ed-chip.drag-over { outline: 2px dashed var(--md-ed-primary); outline-offset: 1px; }
+        .ed-mod-hint {
+          font-size: 11px; color: var(--md-ed-primary); font-weight: 700;
+          background: color-mix(in srgb, var(--md-ed-primary) 12%, var(--md-ed-surface));
+          padding: 8px 12px; border-radius: 12px; line-height: 1.35;
+        }
+        .ed-mod-hint.hidden { display: none; }
       </style>
       <div class="ed">
         <div class="ed-field">
@@ -4528,6 +4819,15 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           <select id="ed-dev">
             <option value="">Otomatis (EG105G Pertama)</option>
           </select>
+        </div>
+        <div class="ed-field">
+          <label for="ed-card-mode">Mode Card (Lengkap / Modular per Bagian)</label>
+          <select id="ed-card-mode">
+            ${Object.entries(CARD_MODES).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+          </select>
+        </div>
+        <div id="ed-mod-hint" class="ed-mod-hint hidden">
+          Mode modular aktif: tambahkan beberapa card dengan mode berbeda lalu seret bebas (drag &amp; drop) pada Dashboard Home Assistant.
         </div>
         <div class="grid-2">
           <div class="ed-field">
@@ -4585,16 +4885,36 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           <input id="ed-max" type="number" min="1" max="80" />
         </div>
         <div class="ed-sec-lbl">Chip Info Header</div>
-        <div class="ed-sec-sub">Pilih info yang tampil pada banner header (urutan klik = urutan tampil)</div>
-        <div class="ed-chip-grid">
+        <div class="ed-sec-sub">Klik untuk pilih &amp; seret (drag &amp; drop) untuk mengatur urutan chip pada header</div>
+        <div class="ed-chip-grid" id="ed-header-chips">
           ${HEADER_CHIP_DEFS.map(([k, lbl]) => `
-            <button type="button" class="ed-chip" id="hdr-chip-${k}" data-hdr-item="${k}">
+            <button type="button" class="ed-chip" id="hdr-chip-${k}" data-hdr-item="${k}" draggable="true">
               <span class="ed-chip-ico" id="hdr-chip-ico-${k}"></span>
               <span>${_esc(lbl)}</span>
             </button>
           `).join("")}
         </div>
-        <div class="ed-sec-lbl">Opsi Tampilan &amp; Animasi M3</div>
+        <div class="ed-sec-lbl">Susunan &amp; Tampilkan Bagian Ringkasan</div>
+        <div class="ed-sec-sub">Seret baris (drag &amp; drop) atau klik ↑ / ↓ untuk pindah posisi, lalu toggle tampil/sembunyi</div>
+        <div class="ed-sec-list" id="ed-section-list">
+          ${OVERVIEW_SECTIONS.map(([k, showKey, lbl]) => `
+            <div class="sec-sort-row" id="sec-row-${k}" data-sec-key="${k}" draggable="true">
+              <span class="sec-drag-handle" title="Seret untuk urutkan">${_uiIconSvg("drag")}</span>
+              <span class="sec-sort-label">${_esc(lbl)}</span>
+              <div class="sec-sort-actions">
+                <button type="button" class="sec-move-btn" id="sec-up-${k}" data-move-sec="${k}" data-dir="-1" title="Geser naik" aria-label="Geser naik">&#8593;</button>
+                <button type="button" class="sec-move-btn" id="sec-down-${k}" data-move-sec="${k}" data-dir="1" title="Geser turun" aria-label="Geser turun">&#8595;</button>
+                <label class="sec-sw-wrap" id="chk-row-${showKey}">
+                  <input id="chk-inp-${showKey}" type="checkbox" data-key="${showKey}" />
+                  <span class="ed-sw-track">
+                    <span class="ed-sw-thumb" id="chk-thumb-${showKey}"></span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="ed-sec-lbl">Opsi Global, Header &amp; Animasi M3</div>
         <div class="checks">
           ${_EDITOR_CHECKS.map(([k, lbl]) => `
             <label class="chk" id="chk-row-${k}">
@@ -4632,6 +4952,10 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
 
     root.getElementById("ed-dev").addEventListener("change", (e) => {
       this._emit({ ...this._config, device_id: e.target ? e.target.value : "" });
+    });
+    root.getElementById("ed-card-mode").addEventListener("change", (e) => {
+      this._emit({ ...this._config, card_mode: e.target ? e.target.value : "full" });
+      this._sync();
     });
     root.getElementById("ed-layout").addEventListener("change", (e) => {
       this._emit({ ...this._config, layout: e.target ? e.target.value : "tabbed" });
@@ -4681,16 +5005,78 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
 
     for (const [k] of HEADER_CHIP_DEFS) {
       const chipBtn = root.getElementById(`hdr-chip-${k}`);
-      if (chipBtn) {
-        chipBtn.addEventListener("click", () => {
-          const cur = Array.isArray(this._config.header_items)
-            ? [...this._config.header_items]
-            : [...DEFAULT_HEADER_ITEMS];
-          const next = cur.includes(k) ? cur.filter((item) => item !== k) : [...cur, k];
-          this._emit({ ...this._config, header_items: next });
-          this._sync();
-        });
-      }
+      if (!chipBtn) continue;
+      chipBtn.addEventListener("click", () => {
+        const cur = Array.isArray(this._config.header_items)
+          ? [...this._config.header_items]
+          : [...DEFAULT_HEADER_ITEMS];
+        const next = cur.includes(k) ? cur.filter((item) => item !== k) : [...cur, k];
+        this._emit({ ...this._config, header_items: next });
+        this._sync();
+      });
+      chipBtn.addEventListener("dragstart", (e) => {
+        this._dragHdr = k;
+        chipBtn.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", k);
+        }
+      });
+      chipBtn.addEventListener("dragover", (e) => {
+        if (!this._dragHdr || this._dragHdr === k) return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        chipBtn.classList.add("drag-over");
+      });
+      chipBtn.addEventListener("dragleave", () => chipBtn.classList.remove("drag-over"));
+      chipBtn.addEventListener("drop", (e) => {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        chipBtn.classList.remove("drag-over");
+        const dragKey = this._dragHdr;
+        this._dragHdr = null;
+        this._reorderHeaderItem(dragKey, k);
+      });
+      chipBtn.addEventListener("dragend", () => {
+        this._dragHdr = null;
+        chipBtn.classList.remove("is-dragging");
+      });
+    }
+
+    for (const [k] of OVERVIEW_SECTIONS) {
+      const upBtn = root.getElementById(`sec-up-${k}`);
+      if (upBtn) upBtn.addEventListener("click", () => this._moveSection(k, -1));
+      const dnBtn = root.getElementById(`sec-down-${k}`);
+      if (dnBtn) dnBtn.addEventListener("click", () => this._moveSection(k, 1));
+      const row = root.getElementById(`sec-row-${k}`);
+      if (!row) continue;
+      row.addEventListener("dragstart", (e) => {
+        if (e.target && e.target.closest && e.target.closest("button, label, input")) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          return;
+        }
+        this._dragSec = k;
+        row.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", k);
+        }
+      });
+      row.addEventListener("dragover", (e) => {
+        if (!this._dragSec || this._dragSec === k) return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        row.classList.add("drag-over");
+      });
+      row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+      row.addEventListener("drop", (e) => {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        row.classList.remove("drag-over");
+        const dragKey = this._dragSec;
+        this._dragSec = null;
+        this._reorderSection(dragKey, k);
+      });
+      row.addEventListener("dragend", () => {
+        this._dragSec = null;
+        row.classList.remove("is-dragging");
+      });
     }
   }
 
@@ -4719,6 +5105,14 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       const nextDev = c.device_id || "";
       if (active !== devEl && devEl.value !== nextDev) devEl.value = nextDev;
     }
+
+    const cardModeEl = root.getElementById("ed-card-mode");
+    const nextCardMode = CARD_MODES[c.card_mode] ? c.card_mode : "full";
+    if (cardModeEl && active !== cardModeEl && cardModeEl.value !== nextCardMode) {
+      cardModeEl.value = nextCardMode;
+    }
+    const modHintEl = root.getElementById("ed-mod-hint");
+    if (modHintEl) modHintEl.classList.toggle("hidden", nextCardMode === "full");
 
     const layoutEl = root.getElementById("ed-layout");
     if (layoutEl && active !== layoutEl) {
@@ -4767,17 +5161,49 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     }
 
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
-    const activeItems = new Set(Array.isArray(c.header_items) ? c.header_items : DEFAULT_HEADER_ITEMS);
-    for (const [k] of HEADER_CHIP_DEFS) {
+    const hdrList = Array.isArray(c.header_items) ? c.header_items : DEFAULT_HEADER_ITEMS;
+    const activeItems = new Set(hdrList);
+    HEADER_CHIP_DEFS.forEach(([k], defIdx) => {
       const selected = activeItems.has(k);
       const chipBtn = root.getElementById(`hdr-chip-${k}`);
-      if (chipBtn) chipBtn.classList.toggle("is-selected", selected);
+      if (chipBtn) {
+        chipBtn.classList.toggle("is-selected", selected);
+        const ord = selected ? hdrList.indexOf(k) : (99 + defIdx);
+        if (chipBtn.style) {
+          chipBtn.style.order = String(ord);
+          if (typeof chipBtn.style.setProperty === "function") chipBtn.style.setProperty("order", String(ord));
+        }
+      }
       const chipIco = root.getElementById(`hdr-chip-ico-${k}`);
       if (chipIco && chipIco.innerHTML !== (selected ? checkSvg : "")) {
         chipIco.innerHTML = selected ? checkSvg : "";
       }
-    }
-    for (const [k] of _EDITOR_CHECKS) {
+    });
+
+    const secOrder = Array.isArray(c.section_order) && c.section_order.length
+      ? c.section_order
+      : DEFAULT_SECTION_ORDER;
+    secOrder.forEach((secKey, idx) => {
+      const row = root.getElementById(`sec-row-${secKey}`);
+      if (row) {
+        row.classList.toggle("is-first", idx === 0);
+        row.classList.toggle("is-last", idx === secOrder.length - 1);
+        if (row.style) {
+          row.style.order = String(idx);
+          if (typeof row.style.setProperty === "function") row.style.setProperty("order", String(idx));
+        }
+      }
+      const upBtn = root.getElementById(`sec-up-${secKey}`);
+      if (upBtn) upBtn.disabled = idx === 0;
+      const dnBtn = root.getElementById(`sec-down-${secKey}`);
+      if (dnBtn) dnBtn.disabled = idx === secOrder.length - 1;
+    });
+
+    const allToggleKeys = [
+      ..._EDITOR_CHECKS.map(([k]) => k),
+      ...OVERVIEW_SECTIONS.map(([, showKey]) => showKey),
+    ];
+    for (const k of allToggleKeys) {
       const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
       const inp = root.getElementById(`chk-inp-${k}`);
       if (inp) inp.checked = checked;
