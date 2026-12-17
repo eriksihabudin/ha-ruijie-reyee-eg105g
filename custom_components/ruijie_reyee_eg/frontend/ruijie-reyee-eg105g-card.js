@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.4.1)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.4.2)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.4.1";
+const CARD_VERSION = "2.4.2";
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -1521,7 +1521,7 @@ const CARD_CSS = `
   .faceplate.scroll { grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); overflow-x: auto; padding-bottom: 4px; }
   .port-tile {
     position: relative; overflow: hidden;
-    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px;
     border-radius: 18px; cursor: pointer;
     background: var(--md-sys-color-surface-container-lowest);
     border: 1.5px solid transparent; min-width: 0; text-align: center;
@@ -1539,8 +1539,8 @@ const CARD_CSS = `
     border-color: var(--md-sys-color-primary);
   }
   .port-top {
-    display: flex; align-items: center; justify-content: center; gap: 4px;
-    font-size: 10px; font-weight: 800; max-width: 100%; color: var(--md-sys-color-on-surface);
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: -0.02em; max-width: 100%; color: var(--md-sys-color-on-surface);
   }
   .port-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .port-led { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
@@ -2006,6 +2006,8 @@ const CARD_CSS = `
     .flow-val { font-size: 18px; }
     .flow-unit { font-size: 10px; }
     .dev-meta-grid { grid-template-columns: 1fr; }
+    .port-top { font-size: 8.5px; gap: 2px; }
+    .port-led { width: 5px; height: 5px; }
   }
   @container egcard (max-width: 380px) {
     .vlan-card-grid { grid-template-columns: 1fr; }
@@ -3040,7 +3042,10 @@ class RuijieReyeeEG105GCard extends HTMLElement {
             `<div class="m3-seg-item kv-seg"><span style="color:var(--md-sys-color-on-surface-variant);display:inline-flex;align-items:center;gap:6px">${_uiIconSvg("tune")}<span>Interface Type</span></span><strong>${_esc(info.isWan ? (info.wanModeLabel ? `WAN (${info.wanModeLabel})` : "WAN") : (info.interfaceType || info.role || "LAN"))}</strong></div>`,
           ];
           if (!info.isWan) {
-            const vlanVal = info.vlanLabel || (info.portVlans.length ? info.portVlans.map((v) => v.name).join(", ") : "Terhubung ke Switch LAN");
+            let vlanVal = info.vlanLabel || (info.portVlans.length ? info.portVlans.map((v) => v.name).join(", ") : "Terhubung ke Switch LAN");
+            if (info.vlanMode === "trunk" && a.native_vlan && !vlanVal.includes("Native")) {
+              vlanVal = `${vlanVal} • Native: ${a.native_vlan}`;
+            }
             kvRows.push(`<div class="m3-seg-item kv-seg"><span style="color:var(--md-sys-color-on-surface-variant);display:inline-flex;align-items:center;gap:6px">${_uiIconSvg("lan")}<span>VLAN</span></span><strong>${_esc(vlanVal)}</strong></div>`);
           }
           if (info.alias) {

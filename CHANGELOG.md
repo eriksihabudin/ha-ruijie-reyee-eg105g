@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.4.2 — Pembacaan Real-Time Matriks VLAN Port EG105G-V3 (Access / Trunk Asli)
+
+### Perbaikan Akurasi Data Port & UI (`coordinator.py` + `ruijie-reyee-eg105g-card.js` v2.4.2)
+- **Dekode Matriks Posisi VLAN Port (`devConfig.get vlan_port`):** Memperbaiki `parse_port_configs()` agar vektor status 5-port per VLAN dari firmware ReyeeOS EG105G-V3 (contoh `["-1", "-1", "-1", "-1", "0"]` dan `["1", "0", "1", "1", "0"]`, di mana `-1` = untagged/native, `1` = tagged, `0` = bukan anggota) diterjemahkan langsung ke **Port 1–5** yang sebenarnya — bukan terbaca sebagai string list mentah. Kini setiap port LAN otomatis menampilkan **Interface Type asli (`Access` atau `Trunk`)**, daftar **VLAN asli** beserta badge isolasi & jumlah client aktif di **Port Inspector**, serta tidak lagi jatuh ke label umum `Terhubung ke Switch LAN`.
+- **Auto-Discovery Endpoint Switch & Array Alias Paralel:** Menambahkan kandidat read-only `api/switch` (`getPort`, `getPortInfo`, `getPortAlias`, `getPortDesc`, `getPortVlan`, `getVlanPort`) dan `rg_switch` / `l3_interface_info` / `port_remark`, serta dukungan array alias port paralel (`portAlias` / `portDesc`).
+- **Polishing Label `LAN3/WAN1` & Detail Native VLAN Trunk:** Merapatkan ukuran tipografi label port pada kolom sempit agar **`LAN3/WAN1`** tampil utuh, dan menampilkan nama **Native VLAN** asli pada baris VLAN Port Trunk di Port Inspector.
+
+---
+
 ## v2.4.1 — 100% Lokal Murni (Penghapusan Opsi Ruijie Cloud)
 
 ### Pembersihan Fitur & Fokus Full Local Polling

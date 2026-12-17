@@ -230,6 +230,86 @@ class TestFrontendAndEnrichedSensors(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(wan_attrs["wan_ip_mode"], "Static IP")
         self.assertEqual(wan_attrs["wan_mode_code"], "S")
 
+    async def test_eg105g_positional_matrix_populates_port_sensors(self) -> None:
+        from custom_components.ruijie_reyee_eg.coordinator import parse_port_configs
+
+        hass = HomeAssistant()
+        entry = ConfigEntry(
+            entry_id="eg_matrix",
+            domain=DOMAIN,
+            data={"host": "192.168.110.1"},
+            options={},
+        )
+        coord = ReyeeEGCoordinator(hass, entry, _StubClient())
+        parsed_cfgs = parse_port_configs(
+            {
+                "list": [
+                    {"pvid": "233", "port": ["-1", "-1", "-1", "-1", "0"]},
+                    {"pvid": "20", "port": ["1", "0", "1", "1", "0"]},
+                    {"pvid": "30", "port": ["1", "0", "1", "1", "0"]},
+                    {"pvid": "40", "port": ["1", "0", "0", "1", "0"]},
+                ]
+            }
+        )
+        coord.data = {
+            "ports": [
+                {"portId": "1", "panel_name": "LAN0", "name": "LAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "192.168.0.1"},
+                {"portId": "2", "panel_name": "LAN1", "name": "LAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "192.168.0.1"},
+                {"portId": "3", "panel_name": "LAN2", "name": "LAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "192.168.0.1"},
+                {"portId": "4", "panel_name": "LAN3/WAN1", "name": "LAN", "status": "off", "speed": "0", "ipaddr": "192.168.0.1"},
+                {"portId": "5", "panel_name": "WAN", "name": "WAN", "status": "on", "speed": "1000", "duplex": "full", "ipaddr": "203.0.113.10"},
+            ],
+            "vlan_summaries": [
+                {"name": "Main", "vlan_id": "233", "gateway": "192.168.0.1", "cidr": "192.168.0.0/24", "count": 5, "isolated": False},
+                {"name": "IoT", "vlan_id": "20", "gateway": "192.168.20.1", "cidr": "192.168.20.0/24", "count": 12, "isolated": True},
+                {"name": "CCTV", "vlan_id": "30", "gateway": "192.168.30.1", "cidr": "192.168.30.0/24", "count": 4, "isolated": True},
+                {"name": "Guest", "vlan_id": "40", "gateway": "192.168.40.1", "cidr": "192.168.40.0/24", "count": 1, "isolated": True},
+            ],
+            "ipinfo": {"wan": {"proto": "static", "ip": "203.0.113.10", "gateway": "203.0.113.1"}},
+            "active_wan": "wan",
+            "port_configs": parsed_cfgs,
+            "wan_lines": [],
+            "pppoe": {},
+            "blocks": [],
+            "port_forwards": [],
+            "flowctrl": {},
+            "topology": [],
+            "ssids": [],
+            "sysinfo": {},
+            "clients": [],
+            "vlan_counts": {},
+            "total_wan_flow": {},
+            "wan_flow": {},
+        }
+        entry.runtime_data = coord
+
+        entities: list[Any] = []
+        await sensor.async_setup_entry(hass, entry, lambda new: entities.extend(new))
+        by_uid = {e._attr_unique_id: e for e in entities}
+
+        p1 = by_uid["eg_matrix_port_status_1"].extra_state_attributes
+        self.assertEqual(p1["interface_type"], "Trunk")
+        self.assertEqual(p1["vlan_mode"], "trunk")
+        self.assertEqual(p1["vlan_label"], "Trunk (4 VLAN)")
+        self.assertEqual(p1["native_vlan"], "Main")
+        self.assertEqual([v["name"] for v in p1["vlans"]], ["Main", "IoT", "CCTV", "Guest"])
+
+        p2 = by_uid["eg_matrix_port_status_2"].extra_state_attributes
+        self.assertEqual(p2["interface_type"], "Access")
+        self.assertEqual(p2["vlan_mode"], "access")
+        self.assertEqual(p2["vlan_label"], "Default VLAN")
+        self.assertEqual(p2["native_vlan"], "Main")
+        self.assertEqual([v["name"] for v in p2["vlans"]], ["Main"])
+
+        p3 = by_uid["eg_matrix_port_status_3"].extra_state_attributes
+        self.assertEqual(p3["interface_type"], "Trunk")
+        self.assertEqual(p3["vlan_label"], "Trunk (3 VLAN)")
+        self.assertEqual([v["name"] for v in p3["vlans"]], ["Main", "IoT", "CCTV"])
+
+        p5 = by_uid["eg_matrix_port_status_5"].extra_state_attributes
+        self.assertEqual(p5["interface_type"], "WAN")
+        self.assertEqual(p5["wan_mode_code"], "S")
+
     def test_local_brand_assets_exist_and_match_ha_dimensions(self) -> None:
         brand_dir = Path(__file__).resolve().parents[1] / "custom_components" / "ruijie_reyee_eg" / "brand"
         expected = {

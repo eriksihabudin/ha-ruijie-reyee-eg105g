@@ -189,6 +189,10 @@ _PORT_CONFIG_CMD_CANDIDATES: tuple[tuple[str, str, Any, bool], ...] = (
             "lanPort",
             "switch_port",
             "switchPort",
+            "rg_switch",
+            "l3_interface_info",
+            "port_remark",
+            "portRemark",
             "interface",
             "port",
             "vlan",
@@ -216,6 +220,12 @@ _PORT_CONFIG_CMD_CANDIDATES: tuple[tuple[str, str, Any, bool], ...] = (
             ("portInfo", False),
             ("port_alias", False),
             ("portAlias", False),
+            ("port_remark", False),
+            ("portRemark", False),
+            ("rg_switch", True),
+            ("rg_switch", False),
+            ("l3_interface_info", True),
+            ("l3_interface_info", False),
             ("phy_port", False),
             ("phyPort", False),
             ("switch_vlan", True),
@@ -236,13 +246,27 @@ _LUCI_PORT_CANDIDATES: tuple[tuple[str, str, Any], ...] = (
     ("common", "getPortInfo", None),
     ("diagnose", "getPortInfo", None),
     ("eweb", "getPortInfo", None),
+    ("switch", "getPort", None),
+    ("switch", "getPortInfo", None),
+    ("switch", "getPortList", None),
+    ("switch", "getPortAlias", None),
+    ("switch", "getPortDesc", None),
+    ("switch", "getPortBase", None),
+    ("switch", "getPortVlan", None),
+    ("switch", "getVlanPort", None),
+    ("switch", "getLanPort", None),
+    ("switch", "getSwitchPort", None),
     ("network", "getPort", None),
     ("network", "getPortInfo", None),
     ("network", "getPortList", None),
+    ("network", "getPortAlias", None),
+    ("network", "getPortDesc", None),
+    ("network", "getPortBase", None),
     ("network", "getPortVlan", None),
     ("network", "getVlanPort", None),
     ("network", "getLanPort", None),
     ("network", "getPortConfig", None),
+    ("network", "getInterface", None),
     ("port", "getPort", None),
     ("port", "getPortInfo", None),
     ("port", "getPortVlan", None),
@@ -950,6 +974,31 @@ def _split_port_tokens(val: Any, force_tagged: bool | None = None) -> list[tuple
     return out_tokens
 
 
+_MATRIX_TOKENS = {"-1", "0", "1", "u", "t", "untag", "untagged", "tag", "tagged", ""}
+
+
+def _is_scalar_port_ref(val: Any) -> bool:
+    """Return True if val is a scalar port ID or panel label rather than a list/dict."""
+    return val not in (None, "") and not isinstance(val, (list, tuple, dict, bool))
+
+
+def _is_positional_port_matrix(val: Any) -> bool:
+    """Return True for Reyee positional port vectors like ['-1', '1', '0', ...]."""
+    if not isinstance(val, (list, tuple)) or len(val) < 2:
+        return False
+    tokens: list[str] = []
+    for item in val:
+        if isinstance(item, (bool, dict, list, tuple)):
+            return False
+        tok = str(item).strip().lower()
+        if tok not in _MATRIX_TOKENS:
+            return False
+        tokens.append(tok)
+    return len(val) >= 4 or any(
+        t in {"-1", "0", "u", "untag", "untagged", "t", "tag", "tagged"} for t in tokens
+    )
+
+
 def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
     """Parse per-port Interface Type, VLAN, Alias, and WAN IP mode from firmware payloads."""
     unwrapped = peel_wrapper(raw) if isinstance(raw, dict) else raw
@@ -967,14 +1016,24 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             "port_list",
             "vlanPort",
             "vlan_port",
+            "port_vlan",
+            "portVlan",
             "vlanPortList",
             "vlan_port_list",
             "switchVlan",
             "switch_vlan",
+            "switchPort",
+            "switch_port",
             "lanPort",
             "lan_port",
             "portBase",
             "port_base",
+            "portAlias",
+            "port_alias",
+            "portDesc",
+            "port_desc",
+            "rg_switch",
+            "l3_interface_info",
             "vlanList",
             "vlan_list",
             "interfaces",
@@ -1010,6 +1069,39 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             elif fv not in (None, "") and existing.get(fk) in (None, ""):
                 existing[fk] = fv
 
+    if isinstance(unwrapped, dict):
+        for ak in ("portAlias", "port_alias", "aliasList", "portDesc", "port_desc", "descList"):
+            arr = unwrapped.get(ak)
+            if not isinstance(arr, list) or not (2 <= len(arr) <= 32):
+                continue
+            if any(isinstance(x, (bool, dict, list, tuple)) for x in arr):
+                continue
+            for idx, item in enumerate(arr):
+                if item in (None, ""):
+                    continue
+                s = str(item).strip()
+                if not s:
+                    continue
+                low_s = s.lower()
+                if (
+                    low_s in _GENERIC_PORT_LABELS
+                    or re.fullmatch(r"(?:lan|wan|vlan|br-lan|eth|port)[-_./ ]?\d*(?:/wan\d+)?", low_s)
+                ):
+                    continue
+                pid_s = str(idx + 1)
+                _merge(
+                    pid_s,
+                    {
+                        "port_id": pid_s,
+                        "panel": None,
+                        "interface_type": None,
+                        "alias": s,
+                        "pvid": None,
+                        "allowed_vlans": [],
+                        "wan_proto": None,
+                    },
+                )
+
     untag_fields = ("untagPort", "untag_port", "untagged", "untag", "untagPorts", "untag_ports", "accessPorts", "access_ports")
     tag_fields = ("tagPort", "tag_port", "tagged", "tag", "tagPorts", "tag_ports", "trunkPorts", "trunk_ports")
     mixed_fields = ("ports", "portList", "port_list", "member", "members", "portMembers")
@@ -1017,7 +1109,7 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
 
     for fb_key, d in items:
         has_single_port = any(
-            d.get(k) not in (None, "")
+            _is_scalar_port_ref(d.get(k))
             for k in ("portId", "port_id", "lport", "port", "panel_name", "panel", "portName")
         ) or bool(fb_key and re.fullmatch(r"(?:port[_-]?)?\d+", fb_key.strip(), re.IGNORECASE))
         raw_vid = (
@@ -1035,6 +1127,45 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
                 else None
             )
         )
+        raw_vid_or_pvid = raw_vid if raw_vid is not None else d.get("pvid")
+        matrix_val = next(
+            (
+                d.get(mk)
+                for mk in (
+                    "port",
+                    "ports",
+                    "portList",
+                    "port_list",
+                    "member",
+                    "members",
+                    "portMembers",
+                    "portStatus",
+                    "port_status",
+                )
+                if _is_positional_port_matrix(d.get(mk))
+            ),
+            None,
+        )
+        if (
+            not has_single_port
+            and matrix_val is not None
+            and raw_vid_or_pvid is not None
+            and str(raw_vid_or_pvid).strip().lower() not in ("", "0", "none", "null")
+        ):
+            vid_s = str(raw_vid_or_pvid).strip()
+            for idx, state_val in enumerate(matrix_val):
+                ptok = str(idx + 1)
+                sv = str(state_val).strip().lower()
+                if sv in ("-1", "u", "untag", "untagged"):
+                    slot = vlan_port_acc.setdefault(ptok, {"untagged": [], "tagged": []})
+                    if vid_s not in slot["untagged"]:
+                        slot["untagged"].append(vid_s)
+                elif sv in ("1", "t", "tag", "tagged"):
+                    slot = vlan_port_acc.setdefault(ptok, {"untagged": [], "tagged": []})
+                    if vid_s not in slot["tagged"]:
+                        slot["tagged"].append(vid_s)
+            continue
+
         has_member_lists = any(d.get(k) not in (None, "", [], {}) for k in (*untag_fields, *tag_fields, *mixed_fields))
         if not has_single_port and raw_vid is not None and str(raw_vid).strip() and has_member_lists:
             vid_s = str(raw_vid).strip()
@@ -1056,16 +1187,13 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
                         slot[bucket].append(vid_s)
             continue
 
-        pid_raw = (
-            d.get("portId")
-            if d.get("portId") is not None
-            else d.get("port_id")
-            if d.get("port_id") is not None
-            else d.get("lport")
-            if d.get("lport") is not None
-            else d.get("port")
-            if d.get("port") is not None
-            else d.get("id")
+        pid_raw = next(
+            (
+                d.get(pk)
+                for pk in ("portId", "port_id", "lport", "port", "id")
+                if _is_scalar_port_ref(d.get(pk))
+            ),
+            None,
         )
         panel_fallback: str | None = None
         if pid_raw is None and fb_key:
@@ -1244,7 +1372,7 @@ def parse_port_configs(raw: Any) -> dict[str, dict[str, Any]]:
             p_id = pm.group(1)
         else:
             p_panel = ptok.strip()
-        is_hybrid = len(slot["untagged"]) > 1 or (slot["tagged"] and slot["untagged"] and len(all_vids) > 1)
+        is_hybrid = len(slot["untagged"]) > 1
         if slot["tagged"] or len(all_vids) > 1:
             v_itype = "hybrid" if is_hybrid else "trunk"
             v_pvid = slot["untagged"][0] if slot["untagged"] else all_vids[0]

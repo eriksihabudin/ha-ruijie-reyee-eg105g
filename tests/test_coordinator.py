@@ -839,6 +839,34 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(vlan_tbl["3"]["pvid"], "1")
         self.assertEqual(vlan_tbl["3"]["allowed_vlans"], ["1", "20"])
 
+        eg_matrix = parse_port_configs(
+            {
+                "list": [
+                    {"pvid": "233", "port": ["-1", "-1", "-1", "-1", "0"]},
+                    {"pvid": "20", "port": ["1", "0", "1", "1", "0"]},
+                    {"pvid": "30", "port": ["1", "0", "1", "1", "0"]},
+                    {"pvid": "40", "port": ["1", "0", "0", "1", "0"]},
+                ]
+            }
+        )
+        self.assertEqual(eg_matrix["1"]["interface_type"], "trunk")
+        self.assertEqual(eg_matrix["1"]["pvid"], "233")
+        self.assertEqual(eg_matrix["1"]["allowed_vlans"], ["233", "20", "30", "40"])
+        self.assertEqual(eg_matrix["2"]["interface_type"], "access")
+        self.assertEqual(eg_matrix["2"]["pvid"], "233")
+        self.assertEqual(eg_matrix["2"]["allowed_vlans"], ["233"])
+        self.assertEqual(eg_matrix["3"]["interface_type"], "trunk")
+        self.assertEqual(eg_matrix["3"]["allowed_vlans"], ["233", "20", "30"])
+        self.assertEqual(eg_matrix["4"]["interface_type"], "trunk")
+        self.assertEqual(eg_matrix["4"]["allowed_vlans"], ["233", "20", "30", "40"])
+        self.assertNotIn("5", eg_matrix)
+        self.assertFalse(any(k.startswith("[") for k in eg_matrix))
+
+        alias_arr = parse_port_configs({"portAlias": ["AP", "Home Server", "", "", ""]})
+        self.assertEqual(alias_arr["1"]["alias"], "AP")
+        self.assertEqual(alias_arr["2"]["alias"], "Home Server")
+        self.assertNotIn("3", alias_arr)
+
         class _JsPortClient(_StubClient):
             async def raw_cmd(self, method: str, module: str, data: Any = None, no_parse: bool = False) -> Any:
                 if method == "devConfig.get" and module == "line_detection":
