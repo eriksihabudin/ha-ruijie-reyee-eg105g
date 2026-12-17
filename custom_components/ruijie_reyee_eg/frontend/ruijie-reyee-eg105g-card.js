@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.4.2)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.5.0)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,26 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.4.2";
+const CARD_VERSION = "2.5.0";
+
+const DEFAULT_HEADER_ITEMS = ["mode", "firmware"];
+const HEADER_CHIP_DEFS = [
+  ["mode", "Mode Router"],
+  ["firmware", "Firmware"],
+  ["wan_ip", "IP WAN"],
+  ["lan_ip", "IP LAN"],
+  ["uptime", "Uptime"],
+  ["clients", "Client Aktif"],
+  ["cpu", "CPU (%)"],
+  ["memory", "RAM (%)"],
+  ["traffic", "Traffic Live"],
+  ["ports", "Port Aktif"],
+  ["devices", "Perangkat Reyee"],
+  ["serial", "Serial Number"],
+  ["mac", "MAC Address"],
+  ["hardware", "Hardware"],
+];
+const _VALID_HEADER_ITEMS = new Set(HEADER_CHIP_DEFS.map(([k]) => k));
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -30,6 +49,9 @@ const DEFAULT_CONFIG = {
   default_tab: "overview",
   animations: true,
   require_confirm: true,
+  show_header_status: true,
+  show_header_icon: true,
+  header_items: [...DEFAULT_HEADER_ITEMS],
   show_resources: true,
   show_traffic: true,
   show_ports: true,
@@ -100,6 +122,20 @@ function _normalizeThemeConfig(rawCfg) {
   if (rawCfg && rawCfg.animations === undefined && rawCfg.motion_scheme === "off") {
     cfg.animations = false;
   }
+  if (rawCfg && Array.isArray(rawCfg.header_items)) {
+    const dedup = [];
+    for (const rawItem of rawCfg.header_items) {
+      const k = String(rawItem || "").trim();
+      if (_VALID_HEADER_ITEMS.has(k) && !dedup.includes(k)) {
+        dedup.push(k);
+      }
+    }
+    cfg.header_items = dedup;
+  } else {
+    cfg.header_items = [...DEFAULT_HEADER_ITEMS];
+  }
+  cfg.show_header_status = rawCfg && rawCfg.show_header_status !== undefined ? Boolean(rawCfg.show_header_status) : true;
+  cfg.show_header_icon = rawCfg && rawCfg.show_header_icon !== undefined ? Boolean(rawCfg.show_header_icon) : true;
   return cfg;
 }
 
@@ -470,6 +506,8 @@ const _M3_ICON_PATHS = {
   failover: "M16 3h5v5h-2V6.4l-5.3 5.3V21h-2v-9.3L6.4 6.4V8H4V3h5v2H7.8l4.2 4.2L16.2 5H16V3z",
   p2p: "M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z",
   arrow_forward: "M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z",
+  cpu: "M9 3v2H7a2 2 0 0 0-2 2v2H3v2h2v2H3v2h2v2a2 2 0 0 0 2 2h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-2h2V9h-2V7a2 2 0 0 0-2-2h-2V3h-2v2h-2V3H9zm-2 4h10v10H7V7zm2 2v6h6V9H9z",
+  memory: "M4 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H4zm2 3h2v6H6V9zm5 0h2v6h-2V9zm5 0h2v6h-2V9z",
 };
 
 function _uiIconSvg(name, cls = "") {
@@ -1198,9 +1236,10 @@ const CARD_CSS = `
     font-family: inherit;
     white-space: nowrap;
   }
+  .hdr-chip .ui-ico { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.85; }
   .hdr-chip.pill-shape { border-radius: var(--md-sys-shape-corner-full); }
-  .hdr-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial); }
-  .hdr-chip.clickable:hover { color: var(--md-sys-color-on-surface); }
+  .hdr-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial), background-color 180ms ease, color 180ms ease; }
+  .hdr-chip.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
   .hdr-chip.clickable:active { transform: scale(0.95); }
 
   .nas-badge { width: 54px; height: 54px; flex-shrink: 0; overflow: visible; }
@@ -2570,24 +2609,141 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const shortFw = String(fullFw).split(";")[0].trim();
     const online = data.internet ? data.internet.state === "on" : true;
     const modeChip = gwAttr.forward_mode || "ROUTER";
+    const showStatus = this._config.show_header_status !== false;
+    const showIcon = this._config.show_header_icon !== false;
+    const headerItems = Array.isArray(this._config.header_items)
+      ? this._config.header_items
+      : DEFAULT_HEADER_ITEMS;
 
-    const fp = `${title}|${online}|${shortFw}|${modeChip}`;
+    const cleanVal = (v) => {
+      const s = v !== undefined && v !== null ? String(v).trim() : "";
+      return s && !["unknown", "unavailable", "none", "null"].includes(s.toLowerCase()) ? s : "";
+    };
+
+    const activeWanAttrs = (data.activeWan && data.activeWan.attributes) || {};
+    const wanIp = cleanVal(
+      activeWanAttrs.public_ip
+      || (data.publicIp && data.publicIp.state)
+      || (data.internet && data.internet.attributes && data.internet.attributes.public_ip)
+    );
+    const clientAttrs = (data.clients && data.clients.attributes) || {};
+    const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
+    const ports = data.ports || [];
+    const vlanGw = vlans.find((v) => v && cleanVal(v.gateway));
+    const lanPort = ports.find((p) => {
+      const pa = (p && p.attributes) || {};
+      const role = String(pa.role || pa.interface_type || "").toUpperCase();
+      return !role.startsWith("WAN") && Boolean(cleanVal(pa.ip));
+    });
+    const lanIp = cleanVal((vlanGw && vlanGw.gateway) || (lanPort && lanPort.attributes && lanPort.attributes.ip));
+    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
+    const totalClients = data.clients ? _num(data.clients.state, null) : null;
+    const cpuPct = data.cpu ? _num(data.cpu.state) : null;
+    const memPct = data.memory ? _num(data.memory.state) : null;
+    const downVal = data.wanDown ? _num(data.wanDown.state, 0) : null;
+    const upVal = data.wanUp ? _num(data.wanUp.state, 0) : null;
+    const upPorts = ports.filter((p) => p.state === "up").length;
+    const devLoad = headerItems.includes("devices") ? this._resolveDeviceLoad(data) : null;
+    const serialStr = cleanVal(gwAttr.serial_number);
+    const macStr = cleanVal(gwAttr.mac);
+    const hwStr = cleanVal(gwAttr.hardware_version);
+
+    const renderedChips = [];
+    const chipTokens = [];
+    for (const key of headerItems) {
+      if (key === "mode" && modeChip) {
+        const txt = String(modeChip).toUpperCase();
+        chipTokens.push(`mode:${txt}`);
+        renderedChips.push(`<span class="hdr-chip">${_esc(txt)}</span>`);
+      } else if (key === "firmware" && shortFw) {
+        chipTokens.push(`fw:${shortFw}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape">${_esc(shortFw)}</span>`);
+      } else if (key === "wan_ip" && wanIp) {
+        chipTokens.push(`wan:${wanIp}`);
+        renderedChips.push(
+          `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-text" data-value="${_esc(wanIp)}" data-label="IP WAN" title="Klik untuk salin IP WAN">${_uiIconSvg("globe")}<span>WAN • ${_esc(wanIp)}</span></button>`
+        );
+      } else if (key === "lan_ip" && lanIp) {
+        chipTokens.push(`lan:${lanIp}`);
+        renderedChips.push(
+          `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-text" data-value="${_esc(lanIp)}" data-label="IP LAN" title="Klik untuk salin IP LAN">${_uiIconSvg("lan")}<span>LAN • ${_esc(lanIp)}</span></button>`
+        );
+      } else if (key === "uptime" && uptimeStr) {
+        chipTokens.push(`up:${uptimeStr}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("clock")}<span>${_esc(uptimeStr)}</span></span>`
+        );
+      } else if (key === "clients" && totalClients !== null) {
+        const cnt = Math.round(totalClients);
+        chipTokens.push(`cli:${cnt}`);
+        renderedChips.push(
+          `<button type="button" class="hdr-chip pill-shape clickable" data-action="jump-clients" data-filter="all" title="Lihat daftar client">${_uiIconSvg("devices")}<span>${_esc(cnt)} Client</span></button>`
+        );
+      } else if (key === "cpu" && cpuPct !== null) {
+        const pct = Math.round(cpuPct);
+        chipTokens.push(`cpu:${pct}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("cpu")}<span>CPU ${_esc(pct)}%</span></span>`
+        );
+      } else if (key === "memory" && memPct !== null) {
+        const pct = Math.round(memPct);
+        chipTokens.push(`mem:${pct}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("memory")}<span>RAM ${_esc(pct)}%</span></span>`
+        );
+      } else if (key === "traffic" && (downVal !== null || upVal !== null)) {
+        const dTxt = (downVal ?? 0).toFixed(1);
+        const uTxt = (upVal ?? 0).toFixed(1);
+        chipTokens.push(`tr:${dTxt}/${uTxt}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mbit/s</span></span>`
+        );
+      } else if (key === "ports" && ports.length > 0) {
+        chipTokens.push(`prt:${upPorts}/${ports.length}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("rj45")}<span>${_esc(upPorts)}/${_esc(ports.length)} Port</span></span>`
+        );
+      } else if (key === "devices" && devLoad) {
+        chipTokens.push(`dev:${devLoad.total}/${devLoad.capacity}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("hub")}<span>Reyee ${_esc(devLoad.total)}/${_esc(devLoad.capacity)}</span></span>`
+        );
+      } else if (key === "serial" && serialStr) {
+        chipTokens.push(`sn:${serialStr}`);
+        renderedChips.push(
+          `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-text" data-value="${_esc(serialStr)}" data-label="Serial Number" title="Klik untuk salin Serial">${_uiIconSvg("label")}<span>SN: ${_esc(serialStr)}</span></button>`
+        );
+      } else if (key === "mac" && macStr) {
+        const macUp = macStr.toUpperCase();
+        chipTokens.push(`mac:${macUp}`);
+        renderedChips.push(
+          `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-text" data-value="${_esc(macUp)}" data-label="MAC Router" title="Klik untuk salin MAC">${_uiIconSvg("label")}<span>${_esc(macUp)}</span></button>`
+        );
+      } else if (key === "hardware" && hwStr) {
+        chipTokens.push(`hw:${hwStr}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape">${_uiIconSvg("tune")}<span>HW ${_esc(hwStr)}</span></span>`
+        );
+      }
+    }
+
+    const chipsHtml = renderedChips.join("");
+    const fp = `${title}|${online}|${showStatus}|${showIcon}|${chipTokens.join(",")}`;
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hero-card">
         <div class="hero-top">
           <div class="hero-meta">
-            <div class="hero-eyebrow">
-              <span class="pill ${online ? "online" : "offline"}">
-                <span class="dot"></span>${online ? "Online" : "Offline"}
-              </span>
-            </div>
+            ${showStatus ? `
+              <div class="hero-eyebrow">
+                <span class="pill ${online ? "online" : "offline"}">
+                  <span class="dot"></span>${online ? "Online" : "Offline"}
+                </span>
+              </div>
+            ` : ""}
             <div class="hdr-title">${_esc(title)}</div>
-            <div class="hdr-sub">
-              ${modeChip ? `<span class="hdr-chip">${_esc(String(modeChip).toUpperCase())}</span>` : ""}
-              ${shortFw ? `<span class="hdr-chip pill-shape">${_esc(shortFw)}</span>` : ""}
-            </div>
+            ${chipsHtml ? `<div class="hdr-sub">${chipsHtml}</div>` : ""}
           </div>
-          ${_routerBadgeSvg(online)}
+          ${showIcon ? _routerBadgeSvg(online) : ""}
         </div>
       </div>
     `);
@@ -4187,6 +4343,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 }
 
 const _EDITOR_CHECKS = [
+  ["show_header_status", "Badge Online/Offline Header"],
+  ["show_header_icon", "Emblem Ikon Router Header"],
   ["animations", "Animasi Spring M3"],
   ["require_confirm", "Konfirmasi Semua Tombol"],
   ["show_resources", "Gauge CPU, RAM & Client"],
@@ -4300,6 +4458,37 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
         .ed-sec-lbl {
           font-size: 12px; font-weight: 800; color: var(--md-ed-text); margin-top: 2px;
         }
+        .ed-sec-sub {
+          font-size: 11px; font-weight: 500; color: var(--md-ed-muted);
+          margin-top: -6px; margin-bottom: 2px; line-height: 1.35;
+        }
+        .ed-chip-grid {
+          display: flex; flex-wrap: wrap; gap: 6px;
+        }
+        .ed-chip {
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 6px 11px; border-radius: 9999px;
+          border: 1px solid var(--md-ed-outline);
+          background: var(--md-ed-surface);
+          color: var(--md-ed-text);
+          font-family: inherit; font-size: 11.5px; font-weight: 600;
+          cursor: pointer; user-select: none;
+          transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+        }
+        .ed-chip:hover { background: var(--md-ed-container); }
+        .ed-chip:active { transform: scale(0.95); }
+        .ed-chip.is-selected {
+          background: color-mix(in srgb, var(--md-ed-primary) 20%, var(--md-ed-surface));
+          border-color: var(--md-ed-primary);
+          color: var(--md-ed-text);
+          font-weight: 700;
+        }
+        .ed-chip-ico {
+          display: inline-flex; align-items: center; justify-content: center;
+          width: 0; overflow: hidden; color: var(--md-ed-primary);
+          transition: width 150ms ease;
+        }
+        .ed-chip.is-selected .ed-chip-ico { width: 13px; }
         .checks { display: flex; flex-direction: column; gap: 3px; }
         .chk {
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -4395,6 +4584,16 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           <label for="ed-max">Maksimal Client Ditampilkan</label>
           <input id="ed-max" type="number" min="1" max="80" />
         </div>
+        <div class="ed-sec-lbl">Chip Info Header</div>
+        <div class="ed-sec-sub">Pilih info yang tampil pada banner header (urutan klik = urutan tampil)</div>
+        <div class="ed-chip-grid">
+          ${HEADER_CHIP_DEFS.map(([k, lbl]) => `
+            <button type="button" class="ed-chip" id="hdr-chip-${k}" data-hdr-item="${k}">
+              <span class="ed-chip-ico" id="hdr-chip-ico-${k}"></span>
+              <span>${_esc(lbl)}</span>
+            </button>
+          `).join("")}
+        </div>
         <div class="ed-sec-lbl">Opsi Tampilan &amp; Animasi M3</div>
         <div class="checks">
           ${_EDITOR_CHECKS.map(([k, lbl]) => `
@@ -4479,6 +4678,20 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
         this._sync();
       });
     });
+
+    for (const [k] of HEADER_CHIP_DEFS) {
+      const chipBtn = root.getElementById(`hdr-chip-${k}`);
+      if (chipBtn) {
+        chipBtn.addEventListener("click", () => {
+          const cur = Array.isArray(this._config.header_items)
+            ? [...this._config.header_items]
+            : [...DEFAULT_HEADER_ITEMS];
+          const next = cur.includes(k) ? cur.filter((item) => item !== k) : [...cur, k];
+          this._emit({ ...this._config, header_items: next });
+          this._sync();
+        });
+      }
+    }
   }
 
   _sync() {
@@ -4554,6 +4767,16 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     }
 
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
+    const activeItems = new Set(Array.isArray(c.header_items) ? c.header_items : DEFAULT_HEADER_ITEMS);
+    for (const [k] of HEADER_CHIP_DEFS) {
+      const selected = activeItems.has(k);
+      const chipBtn = root.getElementById(`hdr-chip-${k}`);
+      if (chipBtn) chipBtn.classList.toggle("is-selected", selected);
+      const chipIco = root.getElementById(`hdr-chip-ico-${k}`);
+      if (chipIco && chipIco.innerHTML !== (selected ? checkSvg : "")) {
+        chipIco.innerHTML = selected ? checkSvg : "";
+      }
+    }
     for (const [k] of _EDITOR_CHECKS) {
       const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
       const inp = root.getElementById(`chk-inp-${k}`);

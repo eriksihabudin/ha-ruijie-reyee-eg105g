@@ -242,6 +242,21 @@ const themeModeEl = editor.shadowRoot.getElementById("ed-theme-mode");
 themeModeEl.dispatchEvent({ type: "change", target: { value: "light" } });
 assert.equal(editorConfigEvents.at(-1).theme_mode, "light");
 
+// 2c. Visual editor Hero Header chip picker ("Chip Info Header")
+assert.ok(edHtml.includes("Chip Info Header"));
+assert.ok(edHtml.includes("Badge Online/Offline Header"));
+assert.ok(edHtml.includes("Emblem Ikon Router Header"));
+const upChipBtn = editor.shadowRoot.getElementById("hdr-chip-uptime");
+const wanChipBtn = editor.shadowRoot.getElementById("hdr-chip-wan_ip");
+const modeChipBtn = editor.shadowRoot.getElementById("hdr-chip-mode");
+assert.ok(upChipBtn && wanChipBtn && modeChipBtn);
+upChipBtn.dispatchEvent({ type: "click" });
+assert.deepEqual(editorConfigEvents.at(-1).header_items, ["mode", "firmware", "uptime"]);
+wanChipBtn.dispatchEvent({ type: "click" });
+assert.deepEqual(editorConfigEvents.at(-1).header_items, ["mode", "firmware", "uptime", "wan_ip"]);
+modeChipBtn.dispatchEvent({ type: "click" });
+assert.deepEqual(editorConfigEvents.at(-1).header_items, ["firmware", "uptime", "wan_ip"]);
+
 // 3. Auto-discovery, unified Bento, 6 network bridges, 4 tabs, port inspector, XSS, actions
 const card = new RuijieReyeeEG105GCard();
 card.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
@@ -777,6 +792,67 @@ card.hass = {
   },
 };
 assert.ok(sr.getElementById("sec-resources").innerHTML.includes("CPU • SNMP"));
+
+// 9. Customizable Hero Header items & element toggles
+const hdrCard = document.createElement("ruijie-reyee-eg105g-card");
+const customHeaderItems = [
+  "wan_ip", "lan_ip", "uptime", "clients", "cpu", "memory",
+  "traffic", "ports", "devices", "serial", "mac", "hardware",
+];
+hdrCard.setConfig({ type: "custom:ruijie-reyee-eg105g-card", header_items: customHeaderItems });
+hdrCard.hass = {
+  ...mockHass,
+  states: {
+    ...mockHass.states,
+    "sensor.eg_gateway": {
+      entity_id: "sensor.eg_gateway",
+      state: "RG-EG105G-V3",
+      attributes: {
+        entry_id: "entry1",
+        firmware: "ReyeeOS 2.340",
+        serial_number: "SN1",
+        forward_mode: "ROUTER",
+        mac: "00:11:22:33:44:55",
+        hardware_version: "1.22",
+      },
+    },
+    "sensor.eg_clients": {
+      ...mockHass.states["sensor.eg_clients"],
+      state: "2",
+    },
+    "sensor.eg_cpu_usage": { entity_id: "sensor.eg_cpu_usage", state: "22", attributes: { source: "snmp" } },
+  },
+};
+const customHdr = hdrCard.shadowRoot.getElementById("sec-header").innerHTML;
+assert.ok(customHdr.includes("WAN • 203.0.113.10"));
+assert.ok(customHdr.includes("LAN • 192.168.0.1"));
+assert.ok(customHdr.includes("2j 0m"));
+assert.ok(customHdr.includes("2 Client"));
+assert.ok(customHdr.includes("CPU 22%"));
+assert.ok(customHdr.includes("RAM 48%"));
+assert.ok(customHdr.includes("10.0"));
+assert.ok(customHdr.includes("2.5 Mbit/s"));
+assert.ok(customHdr.includes("3/4 Port"));
+assert.ok(customHdr.includes("Reyee 2/32"));
+assert.ok(customHdr.includes("SN: SN1"));
+assert.ok(customHdr.includes("00:11:22:33:44:55"));
+assert.ok(customHdr.includes("HW 1.22"));
+assert.ok(customHdr.includes('data-action="copy-text"'));
+assert.ok(customHdr.includes('data-action="jump-clients"'));
+
+// Empty header_items + hidden status pill + hidden router icon omits those blocks cleanly
+hdrCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  header_items: [],
+  show_header_status: false,
+  show_header_icon: false,
+});
+const bareHdr = hdrCard.shadowRoot.getElementById("sec-header").innerHTML;
+assert.ok(!bareHdr.includes("hdr-sub"));
+assert.ok(!bareHdr.includes("hero-eyebrow"));
+assert.ok(!bareHdr.includes("nas-cookie-bg"));
+assert.ok(bareHdr.includes("RG-EG105G-V3"));
+hdrCard.disconnectedCallback();
 
 roleCard.disconnectedCallback();
 card.disconnectedCallback();

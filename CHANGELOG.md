@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.5.0 — Kustomisasi Penuh Hero Header (Uptime, IP WAN/LAN, CPU/RAM, Traffic, dll.)
+
+### Fitur Baru di Dashboard Card & Visual Editor (`ruijie-reyee-eg105g-card` v2.5.0)
+- **Pemilih `Chip Info Header` di Visual Card Editor & YAML (`header_items`):** Kini pengguna dapat memilih info real-time apa saja yang tampil pada banner hero paling atas sesuai urutan klik — mendukung hingga **14 jenis chip**: **Mode Router (`mode`)**, **Firmware (`firmware`)**, **IP WAN (`wan_ip`)**, **IP LAN (`lan_ip`)**, **Uptime (`uptime`)**, **Client Aktif (`clients`)**, **CPU (`cpu`)**, **RAM (`memory`)**, **Traffic Live (`traffic`)**, **Port Aktif (`ports`)**, **Perangkat Reyee (`devices`)**, **Serial Number (`serial`)**, **MAC Address (`mac`)**, dan **Hardware (`hardware`)**.
+- **Chip Header Interaktif & Akurat:** Chip IP WAN, IP LAN, Serial Number, dan MAC Address di header dapat langsung diklik untuk menyalin nilainya ke clipboard, chip **Client Aktif** langsung membuka tab daftar client, dan chip hanya tampil bila data sensor nyatanya tersedia (tanpa teks dummy).
+- **Sakelar Kontrol Elemen Header:** Menambahkan opsi **`Badge Online/Offline Header`** (`show_header_status`) dan **`Emblem Ikon Router Header`** (`show_header_icon`) di Visual Editor maupun konfigurasi YAML.
+
+---
+
 ## v2.4.2 — Pembacaan Real-Time Matriks VLAN Port EG105G-V3 (Access / Trunk Asli)
 
 ### Perbaikan Akurasi Data Port & UI (`coordinator.py` + `ruijie-reyee-eg105g-card.js` v2.4.2)
