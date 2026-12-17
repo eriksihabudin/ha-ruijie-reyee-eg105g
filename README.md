@@ -9,7 +9,7 @@
 # Ruijie Reyee EG105G untuk Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-2.6.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
+[![Version](https://img.shields.io/badge/Version-2.7.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-ruijie-reyee-eg105g)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*local polling*, **tanpa perlu Ruijie Cloud**) untuk router **Ruijie Reyee RG-EG105G-V3** (dan seri EG lain berbasis ReyeeOS / eWeb) ke Home Assistant melalui API eWeb lokal (`/cgi-bin/luci/api/`).
@@ -115,9 +115,10 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.6.1` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.6.1` — Modular M3 Expressive Architecture)
+### Fitur Utama Card (`v2.7.0` — Full Individual Chip & Modular Customization)
+- **Kustomisasi Semua Chip & Badge Per-Individu:** Selain **14 Chip Info Header** (`header_items`), kini **Chip Info Sumber Daya** (`resource_chips`: `wan`, `wifi`, `reyee`, `wan_ip`, `lan_ip`, `uptime`, `ports`, `clients`, `vlans` + *drag & drop* urutan) dan **Badge Judul Bagian** (`section_badges`: `uptime`, `traffic_wan`, `ports_active`, `ports_hint`, `devices_count`, `vlans_count`) dapat dipilih tampil/sembunyi satu per satu di Visual Editor.
 - **Card Modular per Bagian (`card_mode`) & Drag-and-Drop Dashboard:** Selain mode **Lengkap**, kini setiap bagian dapat dipasang sebagai **mini-card terpisah** (`header`, `resources`, `traffic`, `ports`, `devices`, `vlans`, `stats`, `clients`, `controls`, `network`) agar Anda bebas menyeret dan memindah-mindahkan posisi card di Grid/Sections Dashboard Home Assistant.
 - **Drag & Drop Urutan Bagian & Chip Header di Visual Editor:** Atur ulang posisi **6 bagian Ringkasan** (`section_order`: via *drag & drop* maupun tombol `↑`/`↓`) serta **14 Chip Info Header** (`header_items`: klik & *drag & drop*), dilengkapi sakelar tampil/sembunyi untuk **setiap bagian** (`show_header`, `show_resources`, `show_traffic`, `show_ports`, `show_devices`, `show_vlans`, `show_stats`, `show_clients`, `show_controls`).
 - **Klik Kartu Metrik → Dialog Grafik & Riwayat HA (`hass-more-info`):** Ketuk **CPU**, **Memori**, **Download**, **Upload**, **Beban Client**, **Beban Perangkat**, **Uptime**, pill **Online/Offline**, chip **WAN/Reyee**, atau chip header untuk membuka langsung grafik riwayat 24 jam / 7 hari bawaan Home Assistant.
@@ -147,6 +148,17 @@ show_header_icon: true
 header_items:
   - mode
   - firmware
+resource_chips:
+  - wan
+  - wifi
+  - reyee
+section_badges:
+  - uptime
+  - traffic_wan
+  - ports_active
+  - ports_hint
+  - devices_count
+  - vlans_count
 section_order:
   - resources
   - traffic
@@ -183,6 +195,8 @@ max_clients: 12
 | `show_header_status` | `true` | Tampilkan pill status `Online`/`Offline` di header hero. |
 | `show_header_icon` | `true` | Tampilkan emblem ikon router animasi di header hero. |
 | `header_items` | `[mode, firmware]` | Daftar chip info di header hero (klik & *drag-and-drop* di editor): `mode`, `firmware`, `wan_ip`, `lan_ip`, `uptime`, `clients`, `cpu`, `memory`, `traffic`, `ports`, `devices`, `serial`, `mac`, `hardware`. |
+| `resource_chips` | `[wan, wifi, reyee]` | Daftar chip info di bawah gauge Sumber Daya Router (klik & *drag-and-drop*): `wan`, `wifi`, `reyee`, `wan_ip`, `lan_ip`, `uptime`, `ports`, `clients`, `vlans`. Set `[]` untuk menyembunyikan baris chip. |
+| `section_badges` | `[uptime, traffic_wan, ports_active, ports_hint, devices_count, vlans_count]` | Daftar badge pill di sebelah kanan tiap judul bagian (`Uptime`, `WAN • IP`, `Port Aktif`, `Ketuk port`, `Perangkat Reyee`, `Segmen VLAN`). |
 | `section_order` | `[resources, traffic, ports, devices, vlans, stats]` | Urutan tampil bagian di Ringkasan (ubah lewat *drag & drop* atau tombol `↑`/`↓` di Visual Editor). |
 | `show_resources` | `true` | Tampilkan bento gauge CPU/RAM, Client, & Perangkat. |
 | `show_traffic` | `true` | Tampilkan Network Flow Bridge & grafik sparkline Download/Upload WAN. |

@@ -4,6 +4,14 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.7.0 — Kustomisasi Semua Chip & Badge Per-Individu
+
+### Fitur Baru (`ruijie-reyee-eg105g-card` v2.7.0)
+- **Pemilih `Chip Info Sumber Daya` (`resource_chips`):** Kini barisan chip pill di bawah bento **Sumber Daya Router** (`WAN: STATIC`, `WiFi: 4/4 SSID`, `Reyee: 2/32`) bisa dikustomisasi per-individu dan diurutkan lewat *drag & drop* di Visual Card Editor — mendukung 9 opsi real-time (`wan`, `wifi`, `reyee`, `wan_ip`, `lan_ip`, `uptime`, `ports`, `clients`, `vlans`) atau dikosongkan untuk menyembunyikan baris chip.
+- **Pemilih `Badge Judul Bagian` (`section_badges`):** Setiap badge pill di sebelah kanan judul bagian kini bisa ditampilkan/disembunyikan masing-masing: **Uptime** (`uptime`), **WAN • IP** pada Traffic (`traffic_wan`), **Port Aktif** (`ports_active`), **Hint Ketuk Port** (`ports_hint`), **Jumlah Perangkat Reyee** (`devices_count`), dan **Jumlah Segmen VLAN** (`vlans_count`).
+
+---
+
 ## v2.6.1 — Perbaikan Scroll Jump pada Visual Card Editor
 
 ### Perbaikan Stabilitas Editor (`ruijie-reyee-eg105g-card` v2.6.1)

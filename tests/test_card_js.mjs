@@ -1032,6 +1032,79 @@ diffCard.setConfig({
 assert.ok(diffSr.getElementById("client-list").innerHTML.includes("Smart Plug"));
 diffCard.disconnectedCallback();
 
+// 12. v2.7.0 Individual Resource Chips & Section Title Badges customization
+const chipEditor = RuijieReyeeEG105GCard.getConfigElement();
+const chipEvents = [];
+chipEditor.addEventListener("config-changed", (ev) => chipEvents.push(ev.detail.config));
+chipEditor.setConfig({ type: "custom:ruijie-reyee-eg105g-card" });
+
+assert.ok(chipEditor.shadowRoot.innerHTML.includes("Chip Info Sumber Daya"));
+assert.ok(chipEditor.shadowRoot.innerHTML.includes("Badge Judul Bagian"));
+
+chipEditor.shadowRoot.getElementById("res-chip-wifi").dispatchEvent({ type: "click" });
+assert.deepEqual(chipEvents.at(-1).resource_chips, ["wan", "reyee"]);
+
+chipEditor.shadowRoot.getElementById("res-chip-wan_ip").dispatchEvent({ type: "click" });
+assert.deepEqual(chipEvents.at(-1).resource_chips, ["wan", "reyee", "wan_ip"]);
+
+const resChipWanIp = chipEditor.shadowRoot.getElementById("res-chip-wan_ip");
+const resChipWan = chipEditor.shadowRoot.getElementById("res-chip-wan");
+resChipWanIp.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+resChipWan.dispatchEvent({ type: "drop", preventDefault() {} });
+assert.deepEqual(chipEvents.at(-1).resource_chips, ["wan_ip", "wan", "reyee"]);
+
+chipEditor.shadowRoot.getElementById("sec-badge-traffic_wan").dispatchEvent({ type: "click" });
+assert.equal(chipEvents.at(-1).section_badges.includes("traffic_wan"), false);
+chipEditor.shadowRoot.getElementById("sec-badge-devices_count").dispatchEvent({ type: "click" });
+assert.equal(chipEvents.at(-1).section_badges.includes("devices_count"), false);
+chipEditor.disconnectedCallback();
+
+const chipCard = document.createElement("ruijie-reyee-eg105g-card");
+chipCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  resource_chips: ["wan_ip", "lan_ip", "uptime", "ports", "clients", "vlans", "reyee"],
+  section_badges: ["uptime", "ports_active", "vlans_count"],
+});
+chipCard.hass = modHass;
+const chipSr = chipCard.shadowRoot;
+const resCustomHtml = chipSr.getElementById("sec-resources").innerHTML;
+assert.ok(resCustomHtml.includes("IP: 203.0.113.10"));
+assert.ok(resCustomHtml.includes("LAN: 192.168.0.1"));
+assert.ok(resCustomHtml.includes("Uptime: 2j 0m"));
+assert.ok(resCustomHtml.includes("Port: 3/4"));
+assert.ok(resCustomHtml.includes("Client: 2"));
+assert.ok(resCustomHtml.includes("VLAN: 4"));
+assert.ok(resCustomHtml.includes("Reyee: 2/32"));
+assert.ok(!resCustomHtml.includes("WiFi:"));
+assert.ok(resCustomHtml.indexOf("IP: 203.0.113.10") < resCustomHtml.indexOf("Reyee: 2/32"));
+assert.ok(resCustomHtml.includes("Uptime 2j 0m"));
+assert.equal(chipSr.getElementById("net-iface-meta").classList.contains("hidden"), true);
+assert.ok(chipSr.getElementById("sec-ports").innerHTML.includes("3/4 Aktif"));
+assert.ok(!chipSr.getElementById("sec-ports").innerHTML.includes("Ketuk port"));
+assert.ok(!chipSr.getElementById("sec-devices").innerHTML.includes("2/32 Perangkat"));
+assert.ok(chipSr.getElementById("sec-vlans").innerHTML.includes("4 Segmen"));
+
+// Clearing resource_chips & section_badges hides them cleanly and restores via differential setConfig
+chipCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  resource_chips: [],
+  section_badges: [],
+});
+assert.ok(!chipSr.getElementById("sec-resources").innerHTML.includes("hw-chips"));
+assert.ok(!chipSr.getElementById("sec-resources").innerHTML.includes("Uptime 2j 0m"));
+assert.ok(!chipSr.getElementById("sec-ports").innerHTML.includes("faceplate-badge"));
+assert.ok(!chipSr.getElementById("sec-vlans").innerHTML.includes("4 Segmen"));
+
+chipCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  resource_chips: ["wan", "reyee"],
+  section_badges: ["traffic_wan", "devices_count"],
+});
+assert.ok(chipSr.getElementById("sec-resources").innerHTML.includes("hw-chips"));
+assert.equal(chipSr.getElementById("net-iface-meta").classList.contains("hidden"), false);
+assert.ok(chipSr.getElementById("sec-devices").innerHTML.includes("2/32 Perangkat"));
+chipCard.disconnectedCallback();
+
 modCard.disconnectedCallback();
 roleCard.disconnectedCallback();
 card.disconnectedCallback();

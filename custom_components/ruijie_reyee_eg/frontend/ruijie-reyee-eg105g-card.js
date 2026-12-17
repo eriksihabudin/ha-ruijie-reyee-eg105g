@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.6.1)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.0)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.6.1";
+const CARD_VERSION = "2.7.0";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -70,6 +70,31 @@ const HEADER_CHIP_DEFS = [
 ];
 const _VALID_HEADER_ITEMS = new Set(HEADER_CHIP_DEFS.map(([k]) => k));
 
+const DEFAULT_RESOURCE_CHIPS = ["wan", "wifi", "reyee"];
+const RESOURCE_CHIP_DEFS = [
+  ["wan", "WAN / Uplink"],
+  ["wifi", "WiFi SSID"],
+  ["reyee", "Perangkat Reyee"],
+  ["wan_ip", "IP WAN"],
+  ["lan_ip", "IP LAN"],
+  ["uptime", "Uptime"],
+  ["ports", "Port Aktif"],
+  ["clients", "Client Aktif"],
+  ["vlans", "Jumlah VLAN"],
+];
+const _VALID_RESOURCE_CHIPS = new Set(RESOURCE_CHIP_DEFS.map(([k]) => k));
+
+const DEFAULT_SECTION_BADGES = ["uptime", "traffic_wan", "ports_active", "ports_hint", "devices_count", "vlans_count"];
+const SECTION_BADGE_DEFS = [
+  ["uptime", "Uptime (Sumber Daya)"],
+  ["traffic_wan", "WAN • IP (Traffic)"],
+  ["ports_active", "Port Aktif (RJ45)"],
+  ["ports_hint", "Hint Ketuk Port"],
+  ["devices_count", "Jumlah Perangkat Reyee"],
+  ["vlans_count", "Jumlah Segmen VLAN"],
+];
+const _VALID_SECTION_BADGES = new Set(SECTION_BADGE_DEFS.map(([k]) => k));
+
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
   title: "",
@@ -87,6 +112,8 @@ const DEFAULT_CONFIG = {
   show_header_status: true,
   show_header_icon: true,
   header_items: [...DEFAULT_HEADER_ITEMS],
+  resource_chips: [...DEFAULT_RESOURCE_CHIPS],
+  section_badges: [...DEFAULT_SECTION_BADGES],
   section_order: [...DEFAULT_SECTION_ORDER],
   show_resources: true,
   show_traffic: true,
@@ -173,6 +200,17 @@ function _normalizeThemeConfig(rawCfg) {
   } else {
     cfg.header_items = [...DEFAULT_HEADER_ITEMS];
   }
+  const normalizeChipArray = (rawArr, validSet, fallback) => {
+    if (!Array.isArray(rawArr)) return [...fallback];
+    const out = [];
+    for (const rawItem of rawArr) {
+      const k = String(rawItem || "").trim();
+      if (validSet.has(k) && !out.includes(k)) out.push(k);
+    }
+    return out;
+  };
+  cfg.resource_chips = normalizeChipArray(rawCfg && rawCfg.resource_chips, _VALID_RESOURCE_CHIPS, DEFAULT_RESOURCE_CHIPS);
+  cfg.section_badges = normalizeChipArray(rawCfg && rawCfg.section_badges, _VALID_SECTION_BADGES, DEFAULT_SECTION_BADGES);
   if (rawCfg && Array.isArray(rawCfg.section_order)) {
     const order = [];
     for (const rawSec of rawCfg.section_order) {
@@ -575,6 +613,36 @@ const _M3_ICON_PATHS = {
 function _moreInfoAttrs(entityObj, title = "Klik untuk grafik & riwayat") {
   const eid = entityObj && entityObj.entity_id ? String(entityObj.entity_id) : "";
   return eid ? `data-action="more-info" data-entity="${_esc(eid)}" title="${_esc(title)}"` : "";
+}
+
+function _copyAttrs(val, label) {
+  const v = val !== undefined && val !== null ? String(val).trim() : "";
+  return v ? `data-action="copy-text" data-value="${_esc(v)}" data-label="${_esc(label)}" title="${_esc(`Klik untuk salin ${label}`)}"` : "";
+}
+
+function _cleanNetVal(v) {
+  const s = v !== undefined && v !== null ? String(v).trim() : "";
+  return s && !["unknown", "unavailable", "none", "null"].includes(s.toLowerCase()) ? s : "";
+}
+
+function _extractNetworkAddrs(data) {
+  const activeWanAttrs = (data.activeWan && data.activeWan.attributes) || {};
+  const wanIp = _cleanNetVal(
+    activeWanAttrs.public_ip
+    || (data.publicIp && data.publicIp.state)
+    || (data.internet && data.internet.attributes && data.internet.attributes.public_ip)
+  );
+  const clientAttrs = (data.clients && data.clients.attributes) || {};
+  const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
+  const ports = data.ports || [];
+  const vlanGw = vlans.find((v) => v && _cleanNetVal(v.gateway));
+  const lanPort = ports.find((p) => {
+    const pa = (p && p.attributes) || {};
+    const role = String(pa.role || pa.interface_type || "").toUpperCase();
+    return !role.startsWith("WAN") && Boolean(_cleanNetVal(pa.ip));
+  });
+  const lanIp = _cleanNetVal((vlanGw && vlanGw.gateway) || (lanPort && lanPort.attributes && lanPort.attributes.ip));
+  return { wanIp, lanIp };
 }
 
 function _uiIconSvg(name, cls = "") {
@@ -2542,6 +2610,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     return (gw && gw.attributes && gw.attributes.entry_id) || "";
   }
 
+  _activeSectionBadges() {
+    return new Set(
+      Array.isArray(this._config.section_badges)
+        ? this._config.section_badges
+        : DEFAULT_SECTION_BADGES
+    );
+  }
+
   _resolveThemeState() {
     const colorTheme = COLOR_THEMES[this._config.color_theme] ? this._config.color_theme : "auto";
     const themeMode = ["auto", "dark", "light"].includes(this._config.theme_mode) ? this._config.theme_mode : "auto";
@@ -2764,27 +2840,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       ? this._config.header_items
       : DEFAULT_HEADER_ITEMS;
 
-    const cleanVal = (v) => {
-      const s = v !== undefined && v !== null ? String(v).trim() : "";
-      return s && !["unknown", "unavailable", "none", "null"].includes(s.toLowerCase()) ? s : "";
-    };
-
-    const activeWanAttrs = (data.activeWan && data.activeWan.attributes) || {};
-    const wanIp = cleanVal(
-      activeWanAttrs.public_ip
-      || (data.publicIp && data.publicIp.state)
-      || (data.internet && data.internet.attributes && data.internet.attributes.public_ip)
-    );
-    const clientAttrs = (data.clients && data.clients.attributes) || {};
-    const vlans = Array.isArray(clientAttrs.vlans) ? clientAttrs.vlans : [];
+    const { wanIp, lanIp } = _extractNetworkAddrs(data);
+    const cleanVal = _cleanNetVal;
     const ports = data.ports || [];
-    const vlanGw = vlans.find((v) => v && cleanVal(v.gateway));
-    const lanPort = ports.find((p) => {
-      const pa = (p && p.attributes) || {};
-      const role = String(pa.role || pa.interface_type || "").toUpperCase();
-      return !role.startsWith("WAN") && Boolean(cleanVal(pa.ip));
-    });
-    const lanIp = cleanVal((vlanGw && vlanGw.gateway) || (lanPort && lanPort.attributes && lanPort.attributes.ip));
     const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
     const totalClients = data.clients ? _num(data.clients.state, null) : null;
     const cpuPct = data.cpu ? _num(data.cpu.state) : null;
@@ -3018,6 +3076,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const activeWanAttr = (data.activeWan && data.activeWan.attributes) || {};
     const activeWanName = ((data.activeWan && data.activeWan.state) || (data.internet && data.internet.attributes.active_wan) || "wan").toUpperCase();
     const wanProto = activeWanAttr.wan_ip_mode || (activeWanAttr.protocol ? String(activeWanAttr.protocol).toUpperCase() : "");
+    const { wanIp, lanIp } = _extractNetworkAddrs(data);
+    const ports = data.ports || [];
+    const upPorts = ports.filter((p) => p.state === "up").length;
 
     const cpuMore = _moreInfoAttrs(data.cpu, "Klik untuk grafik CPU");
     const memMore = _moreInfoAttrs(data.memory, "Klik untuk grafik Memori");
@@ -3026,10 +3087,34 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const upMore = _moreInfoAttrs(data.uptime, "Klik untuk riwayat Uptime Router");
     const wanMore = _moreInfoAttrs(data.activeWan || data.internet, "Klik untuk detail & riwayat WAN");
 
+    const badges = this._activeSectionBadges();
+    const showUptimeBadge = badges.has("uptime");
+    const resChipKeys = Array.isArray(this._config.resource_chips)
+      ? this._config.resource_chips
+      : DEFAULT_RESOURCE_CHIPS;
+
     const chips = [];
-    chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`, wanMore]);
-    if (totalSsids > 0) chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`, ""]);
-    chips.push(["hub", `Reyee: ${devLoad.total}/${devLoad.capacity}`, devMore]);
+    for (const key of resChipKeys) {
+      if (key === "wan") {
+        chips.push(["globe", wanProto ? `${activeWanName}: ${wanProto}` : `Uplink: ${activeWanName}`, wanMore]);
+      } else if (key === "wifi" && totalSsids > 0) {
+        chips.push(["wifi", `WiFi: ${onSsids}/${totalSsids} SSID`, ""]);
+      } else if (key === "reyee") {
+        chips.push(["hub", `Reyee: ${devLoad.total}/${devLoad.capacity}`, devMore]);
+      } else if (key === "wan_ip" && wanIp) {
+        chips.push(["globe", `IP: ${wanIp}`, _copyAttrs(wanIp, "IP WAN")]);
+      } else if (key === "lan_ip" && lanIp) {
+        chips.push(["lan", `LAN: ${lanIp}`, _copyAttrs(lanIp, "IP LAN")]);
+      } else if (key === "uptime" && uptimeStr) {
+        chips.push(["clock", `Uptime: ${uptimeStr}`, upMore]);
+      } else if (key === "ports" && ports.length > 0) {
+        chips.push(["rj45", `Port: ${upPorts}/${ports.length}`, ""]);
+      } else if (key === "clients") {
+        chips.push(["devices", `Client: ${totalClients}`, cliMore]);
+      } else if (key === "vlans" && vlans.length > 0) {
+        chips.push(["lan", `VLAN: ${vlans.length}`, ""]);
+      }
+    }
 
     const entityFp = [
       (data.cpu && data.cpu.entity_id) || "",
@@ -3040,7 +3125,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       (data.activeWan && data.activeWan.entity_id) || "",
       (data.internet && data.internet.entity_id) || "",
     ].join(",");
-    const fp = `${cpuPct}|${cpuSource}|${memPct}|${memSub}|${uptimeStr}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${entityFp}|${chips.map((c) => c[1]).join(",")}`;
+    const fp = `${cpuPct}|${cpuSource}|${memPct}|${memSub}|${uptimeStr}|${showUptimeBadge}|${totalClients}|${clientCapacity}|${wired}|${wireless}|${devLoad.total}|${devLoad.downstream}|${devLoad.capacity}|${onSsids}|${totalSsids}|${vlans.length}|${resChipKeys.join(",")}|${entityFp}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
@@ -3112,7 +3197,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return `
         <div class="section-title">
           <span>Sumber Daya Router</span>
-          ${uptimeStr ? `<span class="section-meta${upMore ? " clickable" : ""}" ${upMore}>Uptime ${_esc(uptimeStr)}</span>` : ""}
+          ${showUptimeBadge && uptimeStr ? `<span class="section-meta${upMore ? " clickable" : ""}" ${upMore}>Uptime ${_esc(uptimeStr)}</span>` : ""}
         </div>
         <div class="bento-compute">${bentoHtml}</div>
         ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt, moreAttr]) => `<span class="hw-chip${moreAttr ? " clickable" : ""}" ${moreAttr}>${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
@@ -3215,7 +3300,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       : ((data.activeWan && data.activeWan.attributes.public_ip) || (data.internet && data.internet.attributes.public_ip) || "");
     const metaText = pubIp ? `${wanLabel} • ${pubIp}` : wanLabel;
     const metaEl = this.shadowRoot.getElementById("net-iface-meta");
+    const showWanBadge = this._activeSectionBadges().has("traffic_wan");
     if (metaEl) {
+      metaEl.classList.toggle("hidden", !showWanBadge);
       if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
       metaEl.classList.toggle("clickable", Boolean(pubIp));
       if (pubIp) {
@@ -3303,8 +3390,13 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return { a, role, isWan, portVlans, ip, gateway, protocol, wanCode, wanModeLabel, cidr, vlanMode, alias, interfaceType, vlanLabel };
     };
 
+    const badges = this._activeSectionBadges();
+    const showPortsActive = badges.has("ports_active");
+    const showPortsHint = badges.has("ports_hint");
     const fp = [
       this._selectedPortId || "",
+      showPortsActive ? "1" : "0",
+      showPortsHint ? "1" : "0",
       activeWanAttrs.public_ip || "",
       activeWanAttrs.gateway || "",
       activeWanAttrs.protocol || "",
@@ -3463,13 +3555,14 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         }
       }
 
+      const rightBadges = [
+        showPortsActive ? `<span class="faceplate-badge ${upCount === 0 ? "warn" : ""}">${upCount}/${ports.length} Aktif</span>` : "",
+        showPortsHint ? `<span class="section-meta">Ketuk port</span>` : "",
+      ].filter(Boolean).join("");
       return `
         <div class="section-title">
           <span>Port Fisik RJ45</span>
-          <span class="section-title-right">
-            <span class="faceplate-badge ${upCount === 0 ? "warn" : ""}">${upCount}/${ports.length} Aktif</span>
-            <span class="section-meta">Ketuk port</span>
-          </span>
+          ${rightBadges ? `<span class="section-title-right">${rightBadges}</span>` : ""}
         </div>
         <div class="faceplate-shell">
           <div class="faceplate ${ports.length > 6 ? "scroll" : ""}" style="--port-count:${Math.min(Math.max(ports.length, 1), 6)}">${tiles}</div>
@@ -3501,7 +3594,8 @@ class RuijieReyeeEG105GCard extends HTMLElement {
 
     const devLoad = this._resolveDeviceLoad(data);
     const gwModel = String((data.gateway && data.gateway.state) || "EG105G-V3").replace(/^RG-/i, "");
-    const fp = `${this._expandedDeviceKey || ""}|${devLoad.total}|${devLoad.capacity}|${gwModel}|${JSON.stringify(topoDevs)}`;
+    const showDevBadge = this._activeSectionBadges().has("devices_count");
+    const fp = `${showDevBadge ? "1" : "0"}|${this._expandedDeviceKey || ""}|${devLoad.total}|${devLoad.capacity}|${gwModel}|${JSON.stringify(topoDevs)}`;
 
     this._setSectionHtml("sec-devices", "devices", fp, () => {
       const linkText = (d) => {
@@ -3610,7 +3704,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       return `
         <div class="section-title">
           <span>Access Point &amp; Reyee</span>
-          <span class="section-meta${devMore ? " clickable" : ""}" ${devMore}>${devLoad.total}/${devLoad.capacity} Perangkat</span>
+          ${showDevBadge ? `<span class="section-meta${devMore ? " clickable" : ""}" ${devMore}>${devLoad.total}/${devLoad.capacity} Perangkat</span>` : ""}
         </div>
         ${topoStripHtml}
         <div class="m3-seg-list">${rowsHtml}</div>
@@ -3638,11 +3732,12 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     }
     el.classList.remove("hidden");
 
-    const fp = JSON.stringify(vlans);
+    const showVlanBadge = this._activeSectionBadges().has("vlans_count");
+    const fp = `${showVlanBadge ? "1" : "0"}|${JSON.stringify(vlans)}`;
     this._setSectionHtml("sec-vlans", "vlans", fp, () => `
       <div class="section-title">
         <span>Segmen Jaringan &amp; VLAN</span>
-        <span class="section-meta">${vlans.length} Segmen</span>
+        ${showVlanBadge ? `<span class="section-meta">${vlans.length} Segmen</span>` : ""}
       </div>
       <div class="vlan-card-grid">
         ${vlans.map((v) => {
@@ -4588,6 +4683,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     this._devicesFp = null;
     this._dragSec = null;
     this._dragHdr = null;
+    this._dragResChip = null;
     this._scrollSnap = null;
     this._scrollSnapTs = 0;
     this._scrollTimers = [];
@@ -4745,32 +4841,87 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     this._sync();
   }
 
-  _reorderSection(dragKey, dropKey) {
+  _reorderArrayKey(cfgKey, fallback, dragKey, dropKey) {
     if (!dragKey || !dropKey || dragKey === dropKey) return;
-    const cur = Array.isArray(this._config.section_order) && this._config.section_order.length
-      ? [...this._config.section_order]
-      : [...DEFAULT_SECTION_ORDER];
+    const raw = this._config[cfgKey];
+    const cur = Array.isArray(raw) && (cfgKey !== "section_order" || raw.length)
+      ? [...raw]
+      : [...fallback];
     const fromIdx = cur.indexOf(dragKey);
     const toIdx = cur.indexOf(dropKey);
     if (fromIdx < 0 || toIdx < 0) return;
     cur.splice(fromIdx, 1);
     cur.splice(toIdx, 0, dragKey);
-    this._emit({ ...this._config, section_order: cur });
+    this._emit({ ...this._config, [cfgKey]: cur });
     this._sync();
   }
 
-  _reorderHeaderItem(dragKey, dropKey) {
-    if (!dragKey || !dropKey || dragKey === dropKey) return;
-    const cur = Array.isArray(this._config.header_items)
-      ? [...this._config.header_items]
-      : [...DEFAULT_HEADER_ITEMS];
-    const fromIdx = cur.indexOf(dragKey);
-    const toIdx = cur.indexOf(dropKey);
-    if (fromIdx < 0 || toIdx < 0) return;
-    cur.splice(fromIdx, 1);
-    cur.splice(toIdx, 0, dragKey);
-    this._emit({ ...this._config, header_items: cur });
-    this._sync();
+  _reorderSection(dragKey, dropKey) {
+    this._reorderArrayKey("section_order", DEFAULT_SECTION_ORDER, dragKey, dropKey);
+  }
+
+  _bindChipPicker(defs, idPrefix, cfgKey, defaults, dragField = null) {
+    const root = this.shadowRoot;
+    for (const [k] of defs) {
+      const btn = root.getElementById(`${idPrefix}${k}`);
+      if (!btn) continue;
+      btn.addEventListener("click", () => {
+        const cur = Array.isArray(this._config[cfgKey]) ? [...this._config[cfgKey]] : [...defaults];
+        const next = cur.includes(k) ? cur.filter((item) => item !== k) : [...cur, k];
+        this._emit({ ...this._config, [cfgKey]: next });
+        this._sync();
+      });
+      if (!dragField) continue;
+      btn.addEventListener("dragstart", (e) => {
+        this[dragField] = k;
+        btn.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", k);
+        }
+      });
+      btn.addEventListener("dragover", (e) => {
+        if (!this[dragField] || this[dragField] === k) return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        btn.classList.add("drag-over");
+      });
+      btn.addEventListener("dragleave", () => btn.classList.remove("drag-over"));
+      btn.addEventListener("drop", (e) => {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        btn.classList.remove("drag-over");
+        const dragKey = this[dragField];
+        this[dragField] = null;
+        this._reorderArrayKey(cfgKey, defaults, dragKey, k);
+      });
+      btn.addEventListener("dragend", () => {
+        this[dragField] = null;
+        btn.classList.remove("is-dragging");
+      });
+    }
+  }
+
+  _syncChipPicker(defs, idPrefix, cfgKey, defaults, checkSvg, reorderActiveFirst = true) {
+    const root = this.shadowRoot;
+    const list = Array.isArray(this._config[cfgKey]) ? this._config[cfgKey] : defaults;
+    const activeSet = new Set(list);
+    defs.forEach(([k], defIdx) => {
+      const selected = activeSet.has(k);
+      const btn = root.getElementById(`${idPrefix}${k}`);
+      if (btn) {
+        btn.classList.toggle("is-selected", selected);
+        if (reorderActiveFirst && btn.style) {
+          const ordStr = String(selected ? list.indexOf(k) : (99 + defIdx));
+          if (btn.style.order !== ordStr) {
+            btn.style.order = ordStr;
+            if (typeof btn.style.setProperty === "function") btn.style.setProperty("order", ordStr);
+          }
+        }
+      }
+      const ico = root.getElementById(`${idPrefix}ico-${k}`);
+      if (ico && ico.innerHTML !== (selected ? checkSvg : "")) {
+        ico.innerHTML = selected ? checkSvg : "";
+      }
+    });
   }
 
   _devices() {
@@ -5030,6 +5181,26 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
             </button>
           `).join("")}
         </div>
+        <div class="ed-sec-lbl">Chip Info Sumber Daya</div>
+        <div class="ed-sec-sub">Klik &amp; seret (drag &amp; drop) untuk mengatur chip pill di bawah gauge Sumber Daya Router</div>
+        <div class="ed-chip-grid" id="ed-resource-chips">
+          ${RESOURCE_CHIP_DEFS.map(([k, lbl]) => `
+            <button type="button" class="ed-chip" id="res-chip-${k}" data-res-chip="${k}" draggable="true">
+              <span class="ed-chip-ico" id="res-chip-ico-${k}"></span>
+              <span>${_esc(lbl)}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="ed-sec-lbl">Badge Judul Bagian</div>
+        <div class="ed-sec-sub">Pilih pill/badge info kanan pada tiap judul seksi (Uptime, WAN IP, Port Aktif, Reyee, VLAN)</div>
+        <div class="ed-chip-grid" id="ed-section-badges">
+          ${SECTION_BADGE_DEFS.map(([k, lbl]) => `
+            <button type="button" class="ed-chip" id="sec-badge-${k}" data-sec-badge="${k}">
+              <span class="ed-chip-ico" id="sec-badge-ico-${k}"></span>
+              <span>${_esc(lbl)}</span>
+            </button>
+          `).join("")}
+        </div>
         <div class="ed-sec-lbl">Susunan &amp; Tampilkan Bagian Ringkasan</div>
         <div class="ed-sec-sub">Seret baris (drag &amp; drop) atau klik ↑ / ↓ untuk pindah posisi, lalu toggle tampil/sembunyi</div>
         <div class="ed-sec-list" id="ed-section-list">
@@ -5140,43 +5311,9 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       });
     });
 
-    for (const [k] of HEADER_CHIP_DEFS) {
-      const chipBtn = root.getElementById(`hdr-chip-${k}`);
-      if (!chipBtn) continue;
-      chipBtn.addEventListener("click", () => {
-        const cur = Array.isArray(this._config.header_items)
-          ? [...this._config.header_items]
-          : [...DEFAULT_HEADER_ITEMS];
-        const next = cur.includes(k) ? cur.filter((item) => item !== k) : [...cur, k];
-        this._emit({ ...this._config, header_items: next });
-        this._sync();
-      });
-      chipBtn.addEventListener("dragstart", (e) => {
-        this._dragHdr = k;
-        chipBtn.classList.add("is-dragging");
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", k);
-        }
-      });
-      chipBtn.addEventListener("dragover", (e) => {
-        if (!this._dragHdr || this._dragHdr === k) return;
-        if (typeof e.preventDefault === "function") e.preventDefault();
-        chipBtn.classList.add("drag-over");
-      });
-      chipBtn.addEventListener("dragleave", () => chipBtn.classList.remove("drag-over"));
-      chipBtn.addEventListener("drop", (e) => {
-        if (typeof e.preventDefault === "function") e.preventDefault();
-        chipBtn.classList.remove("drag-over");
-        const dragKey = this._dragHdr;
-        this._dragHdr = null;
-        this._reorderHeaderItem(dragKey, k);
-      });
-      chipBtn.addEventListener("dragend", () => {
-        this._dragHdr = null;
-        chipBtn.classList.remove("is-dragging");
-      });
-    }
+    this._bindChipPicker(HEADER_CHIP_DEFS, "hdr-chip-", "header_items", DEFAULT_HEADER_ITEMS, "_dragHdr");
+    this._bindChipPicker(RESOURCE_CHIP_DEFS, "res-chip-", "resource_chips", DEFAULT_RESOURCE_CHIPS, "_dragResChip");
+    this._bindChipPicker(SECTION_BADGE_DEFS, "sec-badge-", "section_badges", DEFAULT_SECTION_BADGES, null);
 
     for (const [k] of OVERVIEW_SECTIONS) {
       const upBtn = root.getElementById(`sec-up-${k}`);
@@ -5298,24 +5435,9 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     }
 
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
-    const hdrList = Array.isArray(c.header_items) ? c.header_items : DEFAULT_HEADER_ITEMS;
-    const activeItems = new Set(hdrList);
-    HEADER_CHIP_DEFS.forEach(([k], defIdx) => {
-      const selected = activeItems.has(k);
-      const chipBtn = root.getElementById(`hdr-chip-${k}`);
-      if (chipBtn) {
-        chipBtn.classList.toggle("is-selected", selected);
-        const ordStr = String(selected ? hdrList.indexOf(k) : (99 + defIdx));
-        if (chipBtn.style && chipBtn.style.order !== ordStr) {
-          chipBtn.style.order = ordStr;
-          if (typeof chipBtn.style.setProperty === "function") chipBtn.style.setProperty("order", ordStr);
-        }
-      }
-      const chipIco = root.getElementById(`hdr-chip-ico-${k}`);
-      if (chipIco && chipIco.innerHTML !== (selected ? checkSvg : "")) {
-        chipIco.innerHTML = selected ? checkSvg : "";
-      }
-    });
+    this._syncChipPicker(HEADER_CHIP_DEFS, "hdr-chip-", "header_items", DEFAULT_HEADER_ITEMS, checkSvg, true);
+    this._syncChipPicker(RESOURCE_CHIP_DEFS, "res-chip-", "resource_chips", DEFAULT_RESOURCE_CHIPS, checkSvg, true);
+    this._syncChipPicker(SECTION_BADGE_DEFS, "sec-badge-", "section_badges", DEFAULT_SECTION_BADGES, checkSvg, false);
 
     const secOrder = Array.isArray(c.section_order) && c.section_order.length
       ? c.section_order
