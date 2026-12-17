@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.6.1 — Perbaikan Scroll Jump pada Visual Card Editor
+
+### Perbaikan Stabilitas Editor (`ruijie-reyee-eg105g-card` v2.6.1)
+- **Perbaikan `.chk` & `input[type="checkbox"]` Positioning:** Menambahkan `position: relative; overflow: hidden;` pada baris sakelar `.chk` dan menempatkan `<input type="checkbox">` tepat di dalam batas label (`inset: 0; width: 100%; height: 100%;`) agar klik sakelar di Visual Editor tidak memicu fokus liar ke bagian bawah dialog Home Assistant.
+- **`overflow-anchor: none` & Update Diferensial `setConfig()`:** Menonaktifkan scroll anchoring Chromium pada editor dan preview card, serta mencegah `setConfig()` menghapus cache fingerprint `_fp` saat `device_id` tidak berubah sehingga seluruh DOM preview tidak dibangun ulang dari nol setiap kali Anda menekan tombol/sakelar.
+- **Preservasi Scroll & Fokus Lintas Shadow DOM:** Menyimpan posisi `scrollTop` kontainer dialog HA sebelum `config-changed` dipancarkan (`pointerdown` & `_emit`) lalu mengembalikannya di frame berikutnya (otomatis batal bila pengguna menggulir manual via `wheel`/`touchmove`), serta memindahkan fokus aman ke tombol saudara (`{ preventScroll: true }`) sebelum tombol `↑`/`↓` dinonaktifkan di posisi ujung.
+
+---
+
 ## v2.6.0 — Card Modular, Drag & Drop Tata Letak, Grafik Riwayat Klik & Port RJ45 Ringkas
 
 ### Fitur Baru & Peningkatan UI (`ruijie-reyee-eg105g-card` v2.6.0)

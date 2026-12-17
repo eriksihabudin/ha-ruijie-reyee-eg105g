@@ -969,6 +969,69 @@ assert.ok(modHdrHtml.includes('data-action="more-info" data-entity="sensor.eg_cl
 assert.ok(modHdrHtml.includes('data-action="more-info" data-entity="sensor.eg_cpu_usage"'));
 assert.ok(modHdrHtml.includes('data-action="more-info" data-entity="binary_sensor.eg_internet"'));
 
+// 11. v2.6.1 Editor scroll-jump & differential setConfig regression checks
+assert.ok(edHtml.includes("overflow-anchor: none"));
+assert.ok(edHtml.includes("position: relative; overflow: hidden;"));
+assert.ok(edHtml.includes("inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0;"));
+assert.ok(modSr.innerHTML.includes("overflow-anchor: none"));
+
+const scrollEditor = RuijieReyeeEG105GCard.getConfigElement();
+const scrollHost = { scrollHeight: 1600, clientHeight: 600, scrollTop: 320, parentElement: null };
+scrollEditor.getRootNode = () => ({ host: scrollHost });
+scrollEditor.setConfig({ ...stubCfg, header_items: ["mode", "firmware"] });
+scrollEditor.addEventListener("config-changed", () => {
+  scrollHost.scrollTop = 1000;
+});
+scrollEditor.shadowRoot.getElementById("hdr-chip-uptime").dispatchEvent({ type: "click" });
+assert.equal(scrollHost.scrollTop, 320);
+
+scrollEditor.setConfig({
+  ...stubCfg,
+  section_order: ["resources", "traffic", "ports", "devices", "vlans", "stats"],
+});
+const upTrafficBtn = scrollEditor.shadowRoot.getElementById("sec-up-traffic");
+const dnTrafficBtn = scrollEditor.shadowRoot.getElementById("sec-down-traffic");
+scrollEditor.shadowRoot.activeElement = upTrafficBtn;
+let focusedTrafficOpts = null;
+dnTrafficBtn.focus = (opts) => {
+  focusedTrafficOpts = opts;
+};
+upTrafficBtn.dispatchEvent({ type: "click" });
+assert.equal(upTrafficBtn.disabled, true);
+assert.deepEqual(focusedTrafficOpts, { preventScroll: true });
+scrollEditor.disconnectedCallback();
+
+const diffCard = document.createElement("ruijie-reyee-eg105g-card");
+diffCard.setConfig({ type: "custom:ruijie-reyee-eg105g-card", device_id: "dev1", show_clients: true });
+diffCard.hass = modHass;
+const diffSr = diffCard.shadowRoot;
+const diffPortsEl = diffSr.getElementById("sec-ports");
+const origDiffPortsHtml = diffPortsEl.innerHTML;
+let diffPortWrites = 0;
+Object.defineProperty(diffPortsEl, "innerHTML", {
+  get: () => origDiffPortsHtml,
+  set: () => {
+    diffPortWrites += 1;
+  },
+});
+diffCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  device_id: "dev1",
+  header_items: ["mode", "uptime"],
+  show_clients: false,
+});
+assert.equal(diffPortWrites, 0);
+assert.ok(diffSr.getElementById("sec-header").innerHTML.includes("2j 0m"));
+assert.ok(diffSr.getElementById("client-list").innerHTML.includes("disembunyikan"));
+diffCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  device_id: "dev1",
+  header_items: ["mode", "uptime"],
+  show_clients: true,
+});
+assert.ok(diffSr.getElementById("client-list").innerHTML.includes("Smart Plug"));
+diffCard.disconnectedCallback();
+
 modCard.disconnectedCallback();
 roleCard.disconnectedCallback();
 card.disconnectedCallback();

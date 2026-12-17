@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.6.0)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.6.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.6.0";
+const CARD_VERSION = "2.6.1";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -937,6 +937,7 @@ function _m3SwitchHtml(isOn, attrsStr) {
 const CARD_CSS = `
   :host {
     display: block;
+    overflow-anchor: none;
 
     /* @material/web Component Design Tokens */
     --md-ripple-hover-opacity: 0.08;
@@ -1171,6 +1172,7 @@ const CARD_CSS = `
   ha-card {
     position: relative;
     overflow: hidden;
+    overflow-anchor: none;
     container-type: inline-size;
     container-name: egcard;
     background: var(--md-sys-color-surface);
@@ -1185,7 +1187,7 @@ const CARD_CSS = `
   }
   .compact { padding: 12px; }
   .hidden { display: none !important; }
-  #tab-overview { display: flex; flex-direction: column; }
+  #tab-overview { display: flex; flex-direction: column; overflow-anchor: none; }
   .section { margin-top: 16px; position: relative; }
   .compact .section { margin-top: 12px; }
   .no-top-gap, ha-card.is-modular .section { margin-top: 0 !important; }
@@ -2174,6 +2176,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     this._toastTimer = null;
     this._discovered = null;
     this._fp = {};
+    this._configInitialized = false;
     this._optimistic = new Map();
     this._activeRipples = [];
   }
@@ -2199,11 +2202,16 @@ class RuijieReyeeEG105GCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const prevCfg = this._config || {};
+    const isFirst = !this._configInitialized;
+    this._configInitialized = true;
     this._config = _normalizeThemeConfig(config);
-    if (this._config.default_tab) {
+    if (this._config.default_tab && (isFirst || prevCfg.default_tab !== this._config.default_tab)) {
       this._activeTab = this._config.default_tab;
     }
-    this._fp = {};
+    if (isFirst || prevCfg.device_id !== this._config.device_id) {
+      this._fp = {};
+    }
     this._render();
   }
 
@@ -3758,7 +3766,9 @@ class RuijieReyeeEG105GCard extends HTMLElement {
     const listEl = this.shadowRoot.getElementById("client-list");
     const isForced = this._config.card_mode === "clients";
     if (!isForced && this._config.show_clients === false) {
-      if (listEl) listEl.innerHTML = `<div class="empty-msg">Daftar client disembunyikan di konfigurasi card.</div>`;
+      this._setSectionHtml("client-list", "clientsList", "hidden", () =>
+        `<div class="empty-msg">Daftar client disembunyikan di konfigurasi card.</div>`
+      );
       return;
     }
 
@@ -4578,6 +4588,14 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     this._devicesFp = null;
     this._dragSec = null;
     this._dragHdr = null;
+    this._scrollSnap = null;
+    this._scrollSnapTs = 0;
+    this._scrollTimers = [];
+    this._cancelScrollLock = null;
+  }
+
+  disconnectedCallback() {
+    this._cancelPendingScrollRestore();
   }
 
   setConfig(config) {
@@ -4592,13 +4610,126 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     this._sync();
   }
 
+  _getScrollAncestors() {
+    const out = [];
+    let cur = this.parentElement || (typeof this.getRootNode === "function" ? this.getRootNode().host : null) || null;
+    let hops = 0;
+    while (cur && hops < 24) {
+      const sh = Number(cur.scrollHeight);
+      const ch = Number(cur.clientHeight);
+      const st = Number(cur.scrollTop);
+      if (Number.isFinite(sh) && Number.isFinite(ch) && sh > ch + 1 && Number.isFinite(st)) {
+        const isDocScroller = typeof document !== "undefined" && cur === document.scrollingElement;
+        let isScrollable = st > 0 || isDocScroller;
+        if (!isScrollable) {
+          if (typeof getComputedStyle === "function" && typeof window !== "undefined") {
+            try {
+              const oy = getComputedStyle(cur).overflowY;
+              if (oy === "auto" || oy === "scroll" || oy === "overlay") isScrollable = true;
+            } catch (_err) {
+              isScrollable = true;
+            }
+          } else {
+            isScrollable = true;
+          }
+        }
+        if (isScrollable) {
+          out.push({ el: cur, top: st });
+        }
+      }
+      if (cur.parentElement) {
+        cur = cur.parentElement;
+      } else if (typeof cur.getRootNode === "function") {
+        const rootNode = cur.getRootNode();
+        cur = rootNode && rootNode.host ? rootNode.host : null;
+      } else {
+        cur = null;
+      }
+      hops += 1;
+    }
+    return out;
+  }
+
+  _captureScrollPositions() {
+    const list = this._getScrollAncestors();
+    if (list.length > 0) {
+      this._scrollSnap = list;
+      this._scrollSnapTs = Date.now();
+    }
+  }
+
+  _cancelPendingScrollRestore() {
+    if (Array.isArray(this._scrollTimers)) {
+      for (const entry of this._scrollTimers) {
+        if (entry.kind === "raf" && typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(entry.id);
+        } else if (entry.kind === "timeout") {
+          clearTimeout(entry.id);
+        }
+      }
+    }
+    this._scrollTimers = [];
+    if (typeof this._cancelScrollLock === "function") {
+      this._cancelScrollLock();
+      this._cancelScrollLock = null;
+    }
+  }
+
+  _scheduleScrollRestore() {
+    const snap = Array.isArray(this._scrollSnap) && this._scrollSnap.length > 0 ? this._scrollSnap : null;
+    if (!snap) return;
+    this._cancelPendingScrollRestore();
+
+    const applySnap = () => {
+      for (const item of snap) {
+        if (item.el && Number.isFinite(item.top) && Math.abs((Number(item.el.scrollTop) || 0) - item.top) > 1) {
+          item.el.scrollTop = item.top;
+        }
+      }
+    };
+
+    applySnap();
+    Promise.resolve().then(applySnap);
+
+    const onUserScroll = () => {
+      this._cancelPendingScrollRestore();
+      this._scrollSnap = null;
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("wheel", onUserScroll, { passive: true, once: true });
+      window.addEventListener("touchmove", onUserScroll, { passive: true, once: true });
+      this._cancelScrollLock = () => {
+        window.removeEventListener("wheel", onUserScroll);
+        window.removeEventListener("touchmove", onUserScroll);
+      };
+    }
+
+    if (typeof requestAnimationFrame === "function") {
+      const r1 = requestAnimationFrame(() => {
+        applySnap();
+        const r2 = requestAnimationFrame(() => applySnap());
+        this._scrollTimers.push({ kind: "raf", id: r2 });
+      });
+      this._scrollTimers.push({ kind: "raf", id: r1 });
+    }
+    const t1 = setTimeout(() => {
+      applySnap();
+      this._cancelPendingScrollRestore();
+    }, 90);
+    this._scrollTimers.push({ kind: "timeout", id: t1 });
+  }
+
   _emit(updated) {
+    if (!this._scrollSnap || (Date.now() - (this._scrollSnapTs || 0)) > 400) {
+      this._captureScrollPositions();
+    }
     this._config = updated;
     this.dispatchEvent(new CustomEvent("config-changed", {
       detail: { config: updated },
       bubbles: true,
       composed: true,
     }));
+    this._scheduleScrollRestore();
   }
 
   _moveSection(secKey, dir) {
@@ -4667,6 +4798,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       <style>
         :host {
           display: block;
+          overflow-anchor: none;
           --md-ed-primary: var(--primary-color, #0b57d0);
           --md-ed-primary-filled: var(--md-ed-primary);
           --md-ed-surface: var(--ha-card-background, var(--card-background-color, #ffffff));
@@ -4677,14 +4809,15 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           --md-ed-outline: color-mix(in srgb, var(--md-ed-text) 38%, transparent);
         }
         .ed {
-          display: flex; flex-direction: column; gap: 12px; padding: 4px 0;
+          display: flex; flex-direction: column; gap: 9px; padding: 4px 0;
+          overflow-anchor: none;
           font-family: "Roboto Flex", "Google Sans", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
           color: var(--md-ed-text);
         }
         .ed-field {
           background: var(--md-ed-container);
           border-radius: 14px 14px 4px 4px;
-          padding: 8px 12px 6px 12px;
+          padding: 7px 11px 5px 11px;
           border-bottom: 1.5px solid var(--md-ed-outline);
           transition: border-color 150ms ease, background-color 150ms ease;
           min-width: 0;
@@ -4718,11 +4851,11 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           margin-top: -6px; margin-bottom: 2px; line-height: 1.35;
         }
         .ed-chip-grid {
-          display: flex; flex-wrap: wrap; gap: 6px;
+          display: flex; flex-wrap: wrap; gap: 5px; overflow-anchor: none;
         }
         .ed-chip {
           display: inline-flex; align-items: center; gap: 5px;
-          padding: 6px 11px; border-radius: 9999px;
+          padding: 5px 10px; border-radius: 9999px;
           border: 1px solid var(--md-ed-outline);
           background: var(--md-ed-surface);
           color: var(--md-ed-text);
@@ -4744,17 +4877,20 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           transition: width 150ms ease;
         }
         .ed-chip.is-selected .ed-chip-ico { width: 13px; }
-        .checks { display: flex; flex-direction: column; gap: 3px; }
+        .checks { display: flex; flex-direction: column; gap: 3px; overflow-anchor: none; }
         .chk {
+          position: relative; overflow: hidden;
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
           font-size: 12.5px; font-weight: 600; cursor: pointer;
-          padding: 10px 14px; border-radius: 6px;
+          padding: 8px 12px; border-radius: 6px;
           background: var(--md-ed-container); color: var(--md-ed-text);
         }
         .chk:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
         .chk:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
         .chk input[type="checkbox"],
-        .sec-sw-wrap input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        .sec-sw-wrap input[type="checkbox"] {
+          position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none;
+        }
         .ed-sw-track {
           position: relative; width: 46px; height: 28px; border-radius: 9999px; flex-shrink: 0;
           background: var(--md-ed-container-high); border: 2px solid var(--md-ed-outline);
@@ -4775,10 +4911,10 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
           color: var(--md-ed-primary);
           transform: translateX(20px);
         }
-        .ed-sec-list { display: flex; flex-direction: column; gap: 3px; }
+        .ed-sec-list { display: flex; flex-direction: column; gap: 3px; overflow-anchor: none; }
         .sec-sort-row {
           display: flex; align-items: center; gap: 8px;
-          padding: 8px 12px; border-radius: 6px;
+          padding: 6px 10px; border-radius: 6px;
           background: var(--md-ed-container); color: var(--md-ed-text);
           font-size: 12.5px; font-weight: 600;
           transition: background-color 150ms ease, opacity 150ms ease;
@@ -4799,7 +4935,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
         }
         .sec-move-btn:hover:not(:disabled) { border-color: var(--md-ed-primary); background: var(--md-ed-container-high); }
         .sec-move-btn:disabled { opacity: 0.3; cursor: default; }
-        .sec-sw-wrap { display: inline-flex; align-items: center; cursor: pointer; position: relative; }
+        .sec-sw-wrap { display: inline-flex; align-items: center; cursor: pointer; position: relative; overflow: hidden; }
         .ed-chip.is-dragging { opacity: 0.45; }
         .ed-chip.drag-over { outline: 2px dashed var(--md-ed-primary); outline-offset: 1px; }
         .ed-mod-hint {
@@ -4930,6 +5066,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     `;
 
     const root = this.shadowRoot;
+    root.addEventListener("pointerdown", () => this._captureScrollPositions());
     for (const id of ["ed-title", "ed-max"]) {
       const inp = root.getElementById(id);
       if (inp) {
@@ -5168,10 +5305,10 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       const chipBtn = root.getElementById(`hdr-chip-${k}`);
       if (chipBtn) {
         chipBtn.classList.toggle("is-selected", selected);
-        const ord = selected ? hdrList.indexOf(k) : (99 + defIdx);
-        if (chipBtn.style) {
-          chipBtn.style.order = String(ord);
-          if (typeof chipBtn.style.setProperty === "function") chipBtn.style.setProperty("order", String(ord));
+        const ordStr = String(selected ? hdrList.indexOf(k) : (99 + defIdx));
+        if (chipBtn.style && chipBtn.style.order !== ordStr) {
+          chipBtn.style.order = ordStr;
+          if (typeof chipBtn.style.setProperty === "function") chipBtn.style.setProperty("order", ordStr);
         }
       }
       const chipIco = root.getElementById(`hdr-chip-ico-${k}`);
@@ -5185,18 +5322,27 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
       : DEFAULT_SECTION_ORDER;
     secOrder.forEach((secKey, idx) => {
       const row = root.getElementById(`sec-row-${secKey}`);
+      const ordStr = String(idx);
       if (row) {
         row.classList.toggle("is-first", idx === 0);
         row.classList.toggle("is-last", idx === secOrder.length - 1);
-        if (row.style) {
-          row.style.order = String(idx);
-          if (typeof row.style.setProperty === "function") row.style.setProperty("order", String(idx));
+        if (row.style && row.style.order !== ordStr) {
+          row.style.order = ordStr;
+          if (typeof row.style.setProperty === "function") row.style.setProperty("order", ordStr);
         }
       }
       const upBtn = root.getElementById(`sec-up-${secKey}`);
-      if (upBtn) upBtn.disabled = idx === 0;
       const dnBtn = root.getElementById(`sec-down-${secKey}`);
-      if (dnBtn) dnBtn.disabled = idx === secOrder.length - 1;
+      const upDis = idx === 0;
+      const dnDis = idx === secOrder.length - 1;
+      if (upBtn && active === upBtn && upDis && dnBtn && !dnDis && typeof dnBtn.focus === "function") {
+        dnBtn.focus({ preventScroll: true });
+      }
+      if (dnBtn && active === dnBtn && dnDis && upBtn && !upDis && typeof upBtn.focus === "function") {
+        upBtn.focus({ preventScroll: true });
+      }
+      if (upBtn && upBtn.disabled !== upDis) upBtn.disabled = upDis;
+      if (dnBtn && dnBtn.disabled !== dnDis) dnBtn.disabled = dnDis;
     });
 
     const allToggleKeys = [
@@ -5206,7 +5352,7 @@ class RuijieReyeeEG105GCardEditor extends HTMLElement {
     for (const k of allToggleKeys) {
       const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
       const inp = root.getElementById(`chk-inp-${k}`);
-      if (inp) inp.checked = checked;
+      if (inp && inp.checked !== checked) inp.checked = checked;
       const row = root.getElementById(`chk-row-${k}`);
       if (row) row.classList.toggle("is-checked", checked);
       const thumb = root.getElementById(`chk-thumb-${k}`);
