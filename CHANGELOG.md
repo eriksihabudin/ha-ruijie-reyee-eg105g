@@ -4,6 +4,14 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.7.3 — Sinkronisasi Satuan `Mb/s` Penuh (Sensor HA, Popup Grafik & Card)
+
+### Konsistensi Satuan Global (`sensor.py`, `number.py` & `ruijie-reyee-eg105g-card.js` v2.7.3)
+- **Sensor Throughput WAN Menggunakan `Mb/s` Secara Langsung:** Melepas `SensorDeviceClass.DATA_RATE` (yang sebelumnya mengunci string standar HA ke `Mbit/s`) pada `ReyeeTotalFlowSensor` (`WAN: Download` / `WAN: Upload`) dan `ReyeeWanThroughputSensor` (`WAN Line: ...`) di [`sensor.py`](custom_components/ruijie_reyee_eg/sensor.py) sambil tetap mempertahankan `SensorStateClass.MEASUREMENT` agar **popup grafik riwayat 24 jam / 7 hari (`more-info`) Home Assistant** ikut menampilkan **`Mb/s`**.
+- **Sinkronisasi `Kb/s` & `Mb/s` pada Number, Port Inspector & Kontrol Cepat:** Mengubah satuan [`number.py`](custom_components/ruijie_reyee_eg/number.py) (`WiFi: Download/Upload Limit`) menjadi `Kb/s`, serta menyamakan label Port RJ45 (`1000 Mb/s`), badge & dialog konfirmasi limit WiFi (`Kb/s` / `Mb/s`), dan atribut preview di [`ruijie-reyee-eg105g-card.js`](custom_components/ruijie_reyee_eg/frontend/ruijie-reyee-eg105g-card.js).
+
+---
+
 ## v2.7.2 — Akurasi Kecepatan Hardware Real-Time (`bps`), Polling 5 Detik & Label `Peak`
 
 ### Perbaikan Akurasi Sensor & UI (`sensor.py`, `coordinator.py`, `const.py` & `ruijie-reyee-eg105g-card.js` v2.7.2)

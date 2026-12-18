@@ -84,14 +84,29 @@ class TestEntitiesAndFlows(unittest.IsolatedAsyncioTestCase):
                 if getattr(type(ent), "native_value", None) is not None:
                     _ = ent.native_value
 
+        from homeassistant.components.sensor import SensorStateClass
+
         # Verify key sensor values (router reports devSta.get flow directly in bps)
         by_uid = {e._attr_unique_id: e for e in collected["sensor"]}
         wan_down = by_uid["eg_test_total_wan_down"]
+        wan_up = by_uid["eg_test_total_wan_up"]
+        line_down = by_uid["eg_test_wan_flow_wan_down"]
+        line_up = by_uid["eg_test_wan_flow_wan_up"]
+        for flow_ent in (wan_down, wan_up, line_down, line_up):
+            self.assertEqual(flow_ent._attr_native_unit_of_measurement, "Mb/s")
+            self.assertIsNone(getattr(flow_ent, "_attr_device_class", None))
+            self.assertEqual(flow_ent._attr_state_class, SensorStateClass.MEASUREMENT)
         self.assertEqual(wan_down.native_value, 1.25)
         self.assertEqual(wan_down.extra_state_attributes["raw_bps"], 1_250_000)
         self.assertEqual(wan_down.extra_state_attributes["source"], "eweb_flow")
         coord.data["total_wan_flow"]["down"] = 216_300_000
         self.assertEqual(wan_down.native_value, 216.3)
+
+        num_by_uid = {e._attr_unique_id: e for e in collected["number"]}
+        for lim_uid in ("eg_test_wifi_ratelimit_dl", "eg_test_wifi_ratelimit_ul"):
+            lim_ent = num_by_uid[lim_uid]
+            self.assertEqual(lim_ent._attr_native_unit_of_measurement, "Kb/s")
+            self.assertIsNone(getattr(lim_ent, "_attr_device_class", None))
         self.assertEqual(by_uid["eg_test_public_ip"].native_value, "203.0.113.10")
         self.assertEqual(by_uid["eg_test_clients_all"].native_value, 2)
         self.assertEqual(by_uid["eg_test_clients_all"].extra_state_attributes["top_clients"][0]["down_kbps"], 50.0)

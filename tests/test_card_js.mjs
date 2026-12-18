@@ -585,7 +585,7 @@ assert.equal(sr.getElementById("tab-clients").classList.contains("hidden"), true
 // Interactive Port Inspector: WAN (Static IP), Access (Default VLAN + Alias), Trunk (4 VLAN) & Bare LAN
 card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-port", portId: "1" } }) } });
 const wanInspHtml = sr.getElementById("sec-ports").innerHTML;
-assert.ok(wanInspHtml.includes("Kecepatan: 1000 Mbps"));
+assert.ok(wanInspHtml.includes("Kecepatan: 1000 Mb/s"));
 assert.ok(wanInspHtml.includes("Static IP"));
 assert.ok(wanInspHtml.includes("203.0.113.10"));
 assert.ok(!wanInspHtml.includes("port-vlan-chip"));
@@ -1192,6 +1192,26 @@ speedCard.hass = {
   },
 };
 assert.equal(speedCard._downHistory.length, histBefore + 1);
+
+// Native backend Mb/s unit does not trigger MB/s *8 scaling and renders Mb/s cleanly
+speedCard.setConfig({
+  type: "custom:ruijie-reyee-eg105g-card",
+  speed_unit: "mbps",
+  header_items: ["traffic"],
+});
+speedCard.hass = {
+  ...modHass,
+  states: {
+    ...modHass.states,
+    "sensor.eg_wan_download": { entity_id: "sensor.eg_wan_download", state: "44.40", attributes: { unit_of_measurement: "Mb/s" }, last_updated: "t_mbps_1" },
+    "sensor.eg_wan_upload": { entity_id: "sensor.eg_wan_upload", state: "12.50", attributes: { unit_of_measurement: "Mb/s" }, last_updated: "t_mbps_1" },
+  },
+};
+const spTrafMb = spSr.getElementById("sec-traffic").innerHTML;
+assert.ok(spTrafMb.includes("44.40") && spTrafMb.includes("12.50"));
+assert.ok(spTrafMb.includes("Mb/s"));
+const spHdrMb = spSr.getElementById("sec-header").innerHTML;
+assert.ok(spHdrMb.includes("44.4") && spHdrMb.includes("12.5") && spHdrMb.includes("Mb/s"));
 speedCard.disconnectedCallback();
 
 modCard.disconnectedCallback();

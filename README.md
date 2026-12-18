@@ -70,14 +70,14 @@ Seluruh entitas pada halaman Device ditata rapi ke dalam 4 kategori dengan penam
 - **Kontrol Cepat:** `Traffic: Flow Control`, `Traffic: P2P Speed Limit`, `LED: All Devices`
 
 ### 📊 Sensors
-- **WAN & Internet:** `Internet: Status` (`binary_sensor`), `WAN: Active`, `WAN: IP Address`, `WAN: Download` (`Mbit/s`), `WAN: Upload` (`Mbit/s`)
+- **WAN & Internet:** `Internet: Status` (`binary_sensor`), `WAN: Active`, `WAN: IP Address`, `WAN: Download` (`Mb/s`), `WAN: Upload` (`Mb/s`)
 - **Kesehatan Memori:** `Memory: Usage` (`%`, lengkap dengan atribut `used_mb`, `total_mb`, `free_mb`)
 - **Port Fisik (1–5):** `Port 1: LAN0`, `Port 2: LAN1`, `Port 3: LAN2`, `Port 4: LAN3/WAN1`, `Port 5: WAN`
 - **Client & Segmen VLAN:** `Clients: Total`, `Clients: Wired`, `Clients: Wireless`, `Clients: Blocked`, serta sensor per VLAN (`VLAN: Main`, `VLAN: IoT`, `VLAN: CCTV`, `VLAN: Guest` dengan ikon khusus, subnet CIDR, gateway, status isolasi, & daftar perangkat)
 
 ### ⚙️ Configuration
 - **Multi-WAN & Failover:** `WAN: Primary` (`select`), `WAN: Forced Failover` (`switch`)
-- **Limit Kecepatan WiFi:** `WiFi: Download Limit` & `WiFi: Upload Limit` (`number`, dalam `kbps`)
+- **Limit Kecepatan WiFi:** `WiFi: Download Limit` & `WiFi: Upload Limit` (`number`, dalam `Kb/s`)
 - **Fitur Jaringan:** `Network: Hardware NAT`, `Network: SIP ALG`, `Network: IGMP Proxy`, `Network: WAN Link Detection`, `Network: WiFi Load Balancing`
 - **VPN & Perangkat:** `VPN: OpenVPN Server`, `VPN: L2TP Server`, `VPN: PPTP Server`, `LED: <Perangkat>` *(nonaktif default untuk gateway tunggal)*, dan tombol `Router: Reboot`
 
@@ -115,17 +115,18 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.2` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.3` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.7.2` — Akurasi Kecepatan Hardware Real-Time)
-- **Pembacaan Kecepatan WAN & Client Real-Time (`bps` Asli Router):** Sensor `WAN: Download`, `WAN: Upload`, per-line WAN, dan laju client kini mengonversi langsung angka **`bps`** asli dari hardware `devSta.get flow` (`interface_info` & `user_info`) menjadi **Mb/s** / **kbps** (tanpa pengali `×8` ganda), mendukung **interval polling secepat 5 detik** di menu **Configure**, dan menampilkan label **`Peak`** pada kartu grafik trafik.
+### Fitur Utama Card (`v2.7.3` — Sinkronisasi Satuan `Mb/s` Penuh)
+- **Sinkronisasi Satuan `Mb/s` di Semua Lapisan (Backend Sensor HA, Popup Grafik & Card):** Sensor `WAN: Download`, `WAN: Upload`, dan per-line WAN kini menerbitkan satuan resmi **`Mb/s`** secara langsung di Home Assistant sehingga **popup grafik riwayat 24 jam / 7 hari (`more-info`)**, tooltip & inspector Port RJ45, kontrol **Limit Kecepatan WiFi** (`Kb/s` / `Mb/s`), serta seluruh tampilan **Dashboard Card** seragam memakai **`Mb/s`**.
+- **Pembacaan Kecepatan WAN & Client Real-Time (`bps` Asli Router):** Sensor `WAN: Download`, `WAN: Upload`, per-line WAN, dan laju client mengonversi langsung angka **`bps`** asli dari hardware `devSta.get flow` (`interface_info` & `user_info`) menjadi **Mb/s** / **Kb/s** (tanpa pengali `×8` ganda), mendukung **interval polling secepat 5 detik** di menu **Configure**, dan menampilkan label **`Peak`** pada kartu grafik trafik.
 - **Format Kecepatan `Mb/s` & Pemilih Satuan (`speed_unit`):** Default tampilan kecepatan Download/Upload kini menggunakan label ringkas **`Mb/s`**, disertai pilihan **`Satuan Kecepatan`** di Visual Editor (`mbps` = Mb/s, `MBps` = MB/s, `mbit` = Mbit/s, `auto` = otomatis `Kb/s`–`Mb/s`).
 - **Kustomisasi Semua Chip & Badge Per-Individu:** Selain **14 Chip Info Header** (`header_items`), kini **Chip Info Sumber Daya** (`resource_chips`: `wan`, `wifi`, `reyee`, `wan_ip`, `lan_ip`, `uptime`, `ports`, `clients`, `vlans` + *drag & drop* urutan) dan **Badge Judul Bagian** (`section_badges`: `uptime`, `traffic_wan`, `ports_active`, `ports_hint`, `devices_count`, `vlans_count`) dapat dipilih tampil/sembunyi satu per satu di Visual Editor.
 - **Card Modular per Bagian (`card_mode`) & Drag-and-Drop Dashboard:** Selain mode **Lengkap**, kini setiap bagian dapat dipasang sebagai **mini-card terpisah** (`header`, `resources`, `traffic`, `ports`, `devices`, `vlans`, `stats`, `clients`, `controls`, `network`) agar Anda bebas menyeret dan memindah-mindahkan posisi card di Grid/Sections Dashboard Home Assistant.
 - **Drag & Drop Urutan Bagian & Chip Header di Visual Editor:** Atur ulang posisi **6 bagian Ringkasan** (`section_order`: via *drag & drop* maupun tombol `↑`/`↓`) serta **14 Chip Info Header** (`header_items`: klik & *drag & drop*), dilengkapi sakelar tampil/sembunyi untuk **setiap bagian** (`show_header`, `show_resources`, `show_traffic`, `show_ports`, `show_devices`, `show_vlans`, `show_stats`, `show_clients`, `show_controls`).
 - **Klik Kartu Metrik → Dialog Grafik & Riwayat HA (`hass-more-info`):** Ketuk **CPU**, **Memori**, **Download**, **Upload**, **Beban Client**, **Beban Perangkat**, **Uptime**, pill **Online/Offline**, chip **WAN/Reyee**, atau chip header untuk membuka langsung grafik riwayat 24 jam / 7 hari bawaan Home Assistant.
 - **Harmoni Tema Home Assistant & 8 Preset Warna:** Menggunakan hierarki netral *Surface Container* M3 (`surface-container-lowest` hingga `highest`) yang selaras dengan tema Dark/Light Home Assistant (`--ha-card-background`, `--primary-color`) — lengkap dengan 8 pilihan **Tema Warna** (`auto`, `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, `monochrome`), **Mode Tema** (`auto`, `dark`, `light`), serta kompatibilitas mundur dengan opsi `color_scheme` versi sebelumnya.
-- **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** menyesuaikan kecepatan Download/Upload Mbit/s tanpa patah lewat `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline.
+- **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** menyesuaikan kecepatan Download/Upload Mb/s tanpa patah lewat `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline.
 - **Editorial Hero Banner Kustom & M3 Navigation Bar:** Kartu hero bertingkat dengan badge Online/Offline (`show_header_status`), emblem ikon router (`show_header_icon`), serta **14 Chip Info Header** real-time, lengkap dengan bilah **Material 3 Navigation Bar** beranimasi *spring physics*.
 - **Asymmetric Compute Bento & Wavy Progress Indicators:** Tata letak bento asimetris menampilkan **Wavy Circular Progress Ring** (CPU saat SNMP aktif, atau otomatis mempromosikan RAM saat lokal eWeb tanpa SNMP agar bersih tanpa `Unknown`) serta **Wavy & Flat Linear Progress** berjeda dengan *stop dot*.
 - **Panel 5-Port RJ45 Ringkas (Compact) & Inspector:** Strip 1 baris 5 port RJ45 kini **lebih ramping & padat** (badge `Aktif` menyatu di judul seksi, ikon `28px`, padding ringkas) dengan *Shape Library* M3 (`clover4`, `squircle`) yang bermorfosis menjadi `cookie12` saat dipilih untuk membuka **Port Inspector** (`Interface Type`, `VLAN`, `Interface Alias`, mode WAN `S`/`D`/`P`, kecepatan, duplex, salin IP, & filter VLAN cepat).
@@ -189,7 +190,7 @@ max_clients: 12
 | `color_theme` | `auto` | Preset aksen warna: `auto` (ikut tema HA), `blue`, `teal`, `violet`, `amber`, `rose`, `sage`, atau `monochrome`. |
 | `theme_mode` | `auto` | Mode terang/gelap: `auto` (ikut tema HA), `dark`, atau `light`. |
 | `network_style` | `fiber` | Gaya bridge trafik WAN: `fiber`, `ethernet`, `spectrum`, `rail`, `wavy`, atau `none` (sembunyikan). |
-| `network_speed_mode` | `realtime` | Kecepatan animasi trafik: `realtime` (sesuai Mbit/s live), `constant`, atau `off` (statis). |
+| `network_speed_mode` | `realtime` | Kecepatan animasi trafik: `realtime` (sesuai Mb/s live), `constant`, atau `off` (statis). |
 | `speed_unit` | `mbps` | Satuan tampilan kecepatan trafik: `mbps` (`Mb/s`), `MBps` (`MB/s`), `mbit` (`Mbit/s`), atau `auto` (`Kb/s`–`Mb/s`). |
 | `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua bagian terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `clients`, `controls`, atau `network`. |

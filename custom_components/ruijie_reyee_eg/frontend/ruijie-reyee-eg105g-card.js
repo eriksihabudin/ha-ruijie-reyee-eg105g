@@ -1,5 +1,5 @@
 /**
- * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.2)
+ * Ruijie Reyee EG105G Command Center Card & Visual Editor (v2.7.3)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) ground-up architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ruijie_reyee_eg";
 const CARD_TAG = "ruijie-reyee-eg105g-card";
 const EDITOR_TAG = "ruijie-reyee-eg105g-card-editor";
-const CARD_VERSION = "2.7.2";
+const CARD_VERSION = "2.7.3";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -317,8 +317,8 @@ const PREVIEW_STATES = {
     state: "203.0.113.45",
     attributes: { wan_ips: { wan: "203.0.113.45", wan1: "192.168.1.25" } },
   },
-  wanDown: { entity_id: "sensor.rg_eg105g_v3_wan_download", state: "84.62", attributes: { raw_bytes_per_sec: 10577500 }, last_updated: "p1" },
-  wanUp: { entity_id: "sensor.rg_eg105g_v3_wan_upload", state: "19.35", attributes: { raw_bytes_per_sec: 2418750 }, last_updated: "p1" },
+  wanDown: { entity_id: "sensor.rg_eg105g_v3_wan_download", state: "84.62", attributes: { unit_of_measurement: "Mb/s", raw_bytes_per_sec: 10577500 }, last_updated: "p1" },
+  wanUp: { entity_id: "sensor.rg_eg105g_v3_wan_upload", state: "19.35", attributes: { unit_of_measurement: "Mb/s", raw_bytes_per_sec: 2418750 }, last_updated: "p1" },
   cpu: { entity_id: "sensor.rg_eg105g_v3_cpu_usage", state: "18", attributes: {} },
   memory: { entity_id: "sensor.rg_eg105g_v3_memory_usage", state: "42", attributes: { used_mb: 65.7, total_mb: 156.5 } },
   uptime: { entity_id: "sensor.rg_eg105g_v3_uptime", state: "361420", attributes: { local_time: "2026/12/15 00:35:00" } },
@@ -3526,7 +3526,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
         }
         const tip = [
           panel,
-          isUp ? `${speed} Mbps` : "Down",
+          isUp ? `${speed} Mb/s` : "Down",
           info.interfaceType || "",
           info.vlanLabel || "",
           info.alias ? `Alias: ${info.alias}` : "",
@@ -3580,7 +3580,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           }
 
           const specPills = [
-            `<span class="hw-chip">${_uiIconSvg("bolt")} Kecepatan: ${_esc(speed)} Mbps</span>`,
+            `<span class="hw-chip">${_uiIconSvg("bolt")} Kecepatan: ${_esc(speed)} Mb/s</span>`,
           ];
           if (a.duplex) {
             specPills.push(`<span class="hw-chip">${_uiIconSvg("swap")} Duplex: ${_esc(a.duplex)}</span>`);
@@ -4161,7 +4161,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
           <div class="m3-seg-item limit-seg">
             <div class="limit-seg-head">
               <span>${_esc(label)}</span>
-              <span class="badge primary">${cur === 0 ? "Unlimited" : `${cur} kbps`}</span>
+              <span class="badge primary">${cur === 0 ? "Unlimited" : (cur >= 1000 ? `${+(cur / 1000).toFixed(1)} Mb/s` : `${cur} Kb/s`)}</span>
             </div>
             <div class="filter-pills">
               ${presets.map(([val, lbl]) => `
@@ -4641,7 +4641,7 @@ class RuijieReyeeEG105GCard extends HTMLElement {
       const val = Number(target.dataset.value);
       const curState = this._hass && this._hass.states && this._hass.states[entityId];
       const label = _cleanLabel(curState, "Batas Kecepatan WiFi");
-      const fmtVal = val === 0 ? "Unlimited" : (val >= 1000 ? `${val / 1000} Mbps` : `${val} kbps`);
+      const fmtVal = val === 0 ? "Unlimited" : (val >= 1000 ? `${+(val / 1000).toFixed(1)} Mb/s` : `${val} Kb/s`);
       this._runOrConfirm({
         title: "Ubah Batas Kecepatan WiFi?",
         desc: `Terapkan "${label}" menjadi ${fmtVal} untuk setiap client wireless?`,

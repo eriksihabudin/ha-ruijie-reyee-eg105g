@@ -12,7 +12,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
-    UnitOfDataRate,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -417,11 +416,10 @@ class ReyeePublicIpSensor(ReyeeGatewayEntity, SensorEntity):
 
 
 class ReyeeTotalFlowSensor(ReyeeGatewayEntity, SensorEntity):
-    """Combined WAN download or upload throughput in Mbit/s."""
+    """Combined WAN download or upload throughput in Mb/s."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_device_class = SensorDeviceClass.DATA_RATE
-    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_native_unit_of_measurement = "Mb/s"
     _attr_suggested_display_precision = 2
 
     def __init__(self, coordinator: ReyeeEGCoordinator, entry: ConfigEntry, direction: str) -> None:
@@ -817,11 +815,10 @@ class ReyeeWanRoleSensor(ReyeeGatewayEntity, SensorEntity):
 
 
 class ReyeeWanThroughputSensor(ReyeeGatewayEntity, SensorEntity):
-    """Live per-WAN interface download/upload throughput in Mbit/s."""
+    """Live per-WAN interface download/upload throughput in Mb/s."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_device_class = SensorDeviceClass.DATA_RATE
-    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_native_unit_of_measurement = "Mb/s"
     _attr_suggested_display_precision = 2
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
