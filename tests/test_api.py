@@ -517,6 +517,8 @@ class TestReyeeEGClientAsync(unittest.IsolatedAsyncioTestCase):
             'rpc("devConfig.get","eg_port_vlan");'
             'fetch("/cgi-bin/luci/api/port",{method:"getPortStatus"});'
             'const p={permitVlan:"1,20",interfaceAlias:"NAS"};'
+            'function formatFlow(val){return (val*8/1000).toFixed(2)+" Mbps";}'
+            'rpc("devSta.get","flow",{func:"interface_info"});'
         )
         seen_cookies: list[str] = []
 
@@ -554,6 +556,7 @@ class TestReyeeEGClientAsync(unittest.IsolatedAsyncioTestCase):
         self.assertIn("eg_port_vlan", clues["cmd_modules"])
         self.assertIn(["port", "getPortStatus"], clues["luci_calls"])
         self.assertTrue(any("interfaceAlias" in s for s in clues["port_snippets"]))
+        self.assertTrue(any("formatFlow" in s or "interface_info" in s for s in clues["flow_snippets"]))
         self.assertFalse(any("stok_99" in str(x) or "sid_https_42" in str(x) for x in clues["entry_pages"]))
         self.assertFalse(any("stok_99" in str(x) or "sid_https_42" in str(x) for x in clues["discovered_routes"]))
 

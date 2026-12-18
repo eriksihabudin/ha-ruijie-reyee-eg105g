@@ -115,9 +115,10 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install atau update di HACS, **Restart Home Assistant**, lalu lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Ruijie Reyee EG105G Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.3` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ruijie_reyee_eg/ruijie-reyee-eg105g-card.js?v=2.7.4` dengan tipe `module`.
 
-### Fitur Utama Card (`v2.7.3` — Sinkronisasi Satuan `Mb/s` Penuh)
+### Fitur Utama Card (`v2.7.4` — Kalibrasi Hardware `Deep API Probe`)
+- **Kalibrasi Kecepatan Hardware (`eWeb JS` + `SNMP IF-MIB` Counter):** Tombol diagnostik `Debug: Deep API Probe` kini mengekstrak rumus konversi trafik asli dari bundel JS eWeb di router (`flow_snippets`), mengidentifikasi OID CPU SNMP yang cocok (`cpu_source_hint`), serta mengukur delta byte hardware **`IF-MIB`** (`ifHCInOctets`/`ifHCOutOctets`) 2 detik berdampingan dengan `devSta.get flow` untuk verifikasi akurasi `bps` tanpa tebak-tebakan.
 - **Sinkronisasi Satuan `Mb/s` di Semua Lapisan (Backend Sensor HA, Popup Grafik & Card):** Sensor `WAN: Download`, `WAN: Upload`, dan per-line WAN kini menerbitkan satuan resmi **`Mb/s`** secara langsung di Home Assistant sehingga **popup grafik riwayat 24 jam / 7 hari (`more-info`)**, tooltip & inspector Port RJ45, kontrol **Limit Kecepatan WiFi** (`Kb/s` / `Mb/s`), serta seluruh tampilan **Dashboard Card** seragam memakai **`Mb/s`**.
 - **Pembacaan Kecepatan WAN & Client Real-Time (`bps` Asli Router):** Sensor `WAN: Download`, `WAN: Upload`, per-line WAN, dan laju client mengonversi langsung angka **`bps`** asli dari hardware `devSta.get flow` (`interface_info` & `user_info`) menjadi **Mb/s** / **Kb/s** (tanpa pengali `×8` ganda), mendukung **interval polling secepat 5 detik** di menu **Configure**, dan menampilkan label **`Peak`** pada kartu grafik trafik.
 - **Format Kecepatan `Mb/s` & Pemilih Satuan (`speed_unit`):** Default tampilan kecepatan Download/Upload kini menggunakan label ringkas **`Mb/s`**, disertai pilihan **`Satuan Kecepatan`** di Visual Editor (`mbps` = Mb/s, `MBps` = MB/s, `mbit` = Mbit/s, `auto` = otomatis `Kb/s`–`Mb/s`).

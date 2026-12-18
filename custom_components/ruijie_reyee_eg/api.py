@@ -532,6 +532,8 @@ class ReyeeEGClient:
                 "luci_calls": [],
                 "cmd_modules": [],
                 "cpu_snippets": [],
+                "port_snippets": [],
+                "flow_snippets": [],
             }
 
         base = self._base_url or await self._resolve_base_url()
@@ -860,7 +862,7 @@ class ReyeeEGClient:
             re.I,
         )
         chunk_kw = re.compile(
-            r"(?:overview|home|monitor|dash|status|sys|cpu|device|dev|api|common|admin|alone|index|main|port|vlan|switch|network|lan|iface|setting|config)",
+            r"(?:overview|home|monitor|dash|status|sys|cpu|device|dev|api|common|admin|alone|index|main|port|vlan|switch|network|lan|iface|setting|config|flow|traffic|rate|bandwidth|wan)",
             re.I,
         )
         ctrl_re = re.compile(r"""(?:cgi-bin/luci/)?api/([a-zA-Z0-9_]+)""", re.I)
@@ -890,6 +892,15 @@ class ReyeeEGClient:
             r"""(?:port_vlan|vlan_port|portVlan|vlanPort|switch_vlan|switchVlan|port_base|portBase|permitVlan|permit_vlan|interfaceAlias|portAlias|pvid|untagPort|tagPort)""",
             re.I,
         )
+        flow_primary_re = re.compile(
+            r"""(?:interface_info|user_info|rate_info|down_rate|up_rate|formatFlow|transFlow|calcFlow|flowUnit|flowRate|speedUnit|rateUnit|getFlow)""",
+            re.I,
+        )
+        flow_unit_re = re.compile(r"""(?:Mbps|Kbps|Mbit/s|kbit/s|MB/s|KB/s|bps)""")
+        flow_ctx_re = re.compile(
+            r"""(?:1024|1000|\*\s*8|/\s*8|flow|rate|speed|down|up)""",
+            re.I,
+        )
         login_flow_re = re.compile(
             r"""(?:api/auth|window\.location|location\.|;stok=|sysauth|luci-static)""",
             re.I,
@@ -906,7 +917,7 @@ class ReyeeEGClient:
             r"""["']((?:/?(?:static/|luci-static/|assets/|eweb/|web/)?js/))["']"""
         )
         webpack_map_re = re.compile(
-            r"""["']([a-zA-Z0-9_/-]+)["']\s*:\s*["']([0-9a-f]{6,16})["']"""
+            r"""["']([a-zA-Z0-9_/-]+)["']\s*:\s*["']([0-9a-f]{6,24})["']"""
         )
 
         safe_ctrls = {
@@ -938,6 +949,7 @@ class ReyeeEGClient:
         cmd_modules: set[str] = set()
         snippets: list[str] = []
         port_snippets: list[str] = []
+        flow_snippets: list[str] = []
         login_flow_snippets: list[str] = []
 
         def _scrub_text(raw_s: str) -> str:
@@ -1000,6 +1012,29 @@ class ReyeeEGClient:
                     if frag and frag not in port_snippets:
                         port_snippets.append(frag)
                         if len(port_snippets) >= 10:
+                            break
+
+            if len(flow_snippets) < 14:
+                for m in flow_primary_re.finditer(txt):
+                    w_start = max(0, m.start() - 120)
+                    w_end = min(len(txt), m.end() + 180)
+                    frag = _scrub_text(" ".join(txt[w_start:w_end].split()))[:280]
+                    if frag and frag not in flow_snippets:
+                        flow_snippets.append(frag)
+                        if len(flow_snippets) >= 14:
+                            break
+            if len(flow_snippets) < 14:
+                for m in flow_unit_re.finditer(txt):
+                    ctx_start = max(0, m.start() - 120)
+                    ctx_end = min(len(txt), m.end() + 120)
+                    if not flow_ctx_re.search(txt[ctx_start:ctx_end]):
+                        continue
+                    w_start = max(0, m.start() - 120)
+                    w_end = min(len(txt), m.end() + 180)
+                    frag = _scrub_text(" ".join(txt[w_start:w_end].split()))[:280]
+                    if frag and frag not in flow_snippets:
+                        flow_snippets.append(frag)
+                        if len(flow_snippets) >= 14:
                             break
 
         for inline_txt in inline_texts:
@@ -1086,6 +1121,7 @@ class ReyeeEGClient:
             "cmd_modules": sorted(cmd_modules)[:50],
             "cpu_snippets": snippets,
             "port_snippets": port_snippets,
+            "flow_snippets": flow_snippets,
         }
         if login_flow_snippets:
             out["login_flow_snippets"] = login_flow_snippets

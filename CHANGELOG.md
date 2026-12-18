@@ -4,6 +4,15 @@ Catatan pembaruan resmi untuk integrasi **Ruijie Reyee EG105G untuk Home Assista
 
 ---
 
+## v2.7.4 — Kalibrasi Hardware Flow (`eWeb JS` + `SNMP IF-MIB` Counter)
+
+### Diagnostik & Akurasi Hardware (`api.py`, `snmp_client.py` & `coordinator.py`)
+- **Ekstraksi Rumus Trafik dari eWeb JS Router (`flow_snippets`):** Memperluas pemindai JS read-only pada [`api.py`](custom_components/ruijie_reyee_eg/api.py) (termasuk chunk `flow`/`traffic`/`rate`/`bandwidth`/`wan` serta hash Webpack hingga 24 karakter) untuk menangkap rumus konversi `interface_info`/`user_info`/`down_rate` asli di dalam firmware router.
+- **Pembaca Counter Hardware `IF-MIB` (`ifHCInOctets` / `ifInOctets`) & Hint CPU OID:** Menambahkan `async_probe_snmp_interfaces()` di [`snmp_client.py`](custom_components/ruijie_reyee_eg/snmp_client.py) untuk mengukur delta byte antarmuka fisik 64-bit/32-bit selama 2 detik serta menyertakan `cpu_source_hint` di probe SNMP.
+- **Bagian Kalibrasi di `Debug: Deep API Probe`:** Menampilkan bagian **`eWeb JS Flow Formula Clues`** dan **`Hardware Flow Calibration (eWeb vs SNMP IF-MIB)`** di notifikasi probe pada [`coordinator.py`](custom_components/ruijie_reyee_eg/coordinator.py) guna mencocokkan rasio angka `devSta.get flow` terhadap byte hardware secara presisi.
+
+---
+
 ## v2.7.3 — Sinkronisasi Satuan `Mb/s` Penuh (Sensor HA, Popup Grafik & Card)
 
 ### Konsistensi Satuan Global (`sensor.py`, `number.py` & `ruijie-reyee-eg105g-card.js` v2.7.3)

@@ -722,6 +722,7 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
                     "luci_calls": [["perf", "getCpuLoad"], ["system", "reboot"]],
                     "cmd_modules": ["eg_sys_perf"],
                     "cpu_snippets": ["getDeviceInfo mem_free_total"],
+                    "flow_snippets": ['function transFlow(bps){return (bps/1000).toFixed(1)+" Kb/s";}'],
                 }
 
         hass = HomeAssistant()
@@ -745,6 +746,10 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertIn("api/perf getCpuLoad [JS]", notif)
         self.assertIn("devSta.get eg_sys_perf [JS]", notif)
         self.assertIn("eWeb Frontend JS API Clues", notif)
+        self.assertIn("eWeb JS Flow Formula Clues", notif)
+        self.assertIn("transFlow", notif)
+        self.assertIn("Hardware Flow Calibration (eWeb vs SNMP IF-MIB)", notif)
+        self.assertIn('"snmp_enabled": false', notif)
 
     async def test_port_config_parser_discovery_and_refresh(self) -> None:
         # Plain port_status without mode/alias/vlan keys produces {} cleanly
@@ -1029,6 +1034,66 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data_snmp["system_metrics"]["cpu_usage"], 23.5)
         self.assertEqual(data_snmp["system_metrics"]["cpu_source"], "snmp")
         self.assertEqual(data_snmp["system_metrics"]["memory_usage"], 42.0)
+
+    async def test_deep_probe_snmp_hardware_calibration(self) -> None:
+        from unittest.mock import AsyncMock, patch
+        from homeassistant.components import persistent_notification as pn
+
+        hass = HomeAssistant()
+        entry = ConfigEntry(
+            entry_id="eg_cal",
+            domain=DOMAIN,
+            data={CONF_HOST: "192.168.110.1"},
+            options={"enable_snmp": True, "snmp_community": "cal_comm", "snmp_port": 161},
+        )
+        coord = ReyeeEGCoordinator(hass, entry, _StubClient())
+        pn.notifications.clear()
+        with (
+            patch(
+                "custom_components.ruijie_reyee_eg.coordinator.async_probe_ruijie_snmp",
+                new=AsyncMock(
+                    return_value={
+                        "reachable": True,
+                        "snmp_version": "v2c",
+                        "error": None,
+                        "cpu_source_hint": "ruijie_direct:1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.0",
+                        "metrics": {"cpu_usage": 19.0},
+                        "responded_oids": {},
+                        "walked_cpu_oids": {},
+                    }
+                ),
+            ),
+            patch(
+                "custom_components.ruijie_reyee_eg.coordinator.async_probe_snmp_interfaces",
+                new=AsyncMock(
+                    return_value={
+                        "reachable": True,
+                        "snmp_version": "v2c",
+                        "dt_seconds": 2.0,
+                        "counter_bits": 64,
+                        "interfaces": [
+                            {
+                                "index": 2,
+                                "name": "br-wan",
+                                "speed_mbps": 1000.0,
+                                "in_bps": 1_250_000,
+                                "out_bps": 250_000,
+                                "in_mbps": 1.25,
+                                "out_mbps": 0.25,
+                                "in_delta_bytes": 312_500,
+                                "out_delta_bytes": 62_500,
+                            }
+                        ],
+                    }
+                ),
+            ),
+        ):
+            await coord.async_deep_probe(hass)
+        notif = pn.notifications[-1]["message"]
+        self.assertIn("Hardware Flow Calibration (eWeb vs SNMP IF-MIB)", notif)
+        self.assertIn('"ratio_down_eweb_over_snmp_bps": 1.0', notif)
+        self.assertIn('"ratio_up_eweb_over_snmp_bps": 1.0', notif)
+        self.assertIn("ruijie_direct:1.3.6.1.4.1.4881.1.1.10.2.36.1.1.1.0", notif)
 
 
 if __name__ == "__main__":

@@ -50,7 +50,11 @@ from .const import (
     SLOW_POLL_CYCLES,
     VPN_SERVERS,
 )
-from .snmp_client import async_fetch_ruijie_snmp_metrics, async_probe_ruijie_snmp
+from .snmp_client import (
+    async_fetch_ruijie_snmp_metrics,
+    async_probe_ruijie_snmp,
+    async_probe_snmp_interfaces,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -2668,6 +2672,18 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if label not in target:
                 target.append(label)
 
+        async def _sample_eweb_flow() -> dict[str, dict[str, int]]:
+            try:
+                raw = await self._safe_raw(
+                    "devSta.get", "flow", {"func": "interface_info"}, no_parse=True
+                )
+                return _extract_wan_flow(raw)
+            except Exception:  # noqa: BLE001
+                return {}
+
+        eweb_flow_t0 = await _sample_eweb_flow()
+        t0_mono = time.monotonic()
+
         for method, module, data, no_parse in (
             *_PROBE_SPECS,
             *_PROBE_EXTRA_CPU_SPECS,
@@ -2822,6 +2838,12 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             lines.append(f"\n**Unavailable/Error:** {', '.join(errors)}\n")
         if scan_section:
             lines.append(scan_section)
+        if clues.get("flow_snippets"):
+            lines.append(
+                "\n### 🔬 eWeb JS Flow Formula Clues\n```json\n"
+                + json.dumps(_redact_sensitive(clues["flow_snippets"]), ensure_ascii=False)[:3500]
+                + "\n```\n"
+            )
         port_diag = {
             "specs": [list(s) for s in self._port_cfg_specs],
             "port_configs": _redact_sensitive((self.data or {}).get("port_configs", {})),
@@ -2832,16 +2854,87 @@ class ReyeeEGCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             + "\n```\n"
         )
         if self.entry.options.get(CONF_ENABLE_SNMP, DEFAULT_ENABLE_SNMP):
+            snmp_comm = str(self.entry.options.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY))
+            snmp_port = int(self.entry.options.get(CONF_SNMP_PORT, DEFAULT_SNMP_PORT))
             snmp_res = await async_probe_ruijie_snmp(
                 self.client.host,
-                community=str(self.entry.options.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY)),
-                port=int(self.entry.options.get(CONF_SNMP_PORT, DEFAULT_SNMP_PORT)),
+                community=snmp_comm,
+                port=snmp_port,
             )
             lines.append(
                 "\n### 📡 SNMPv2c Probe\n```json\n"
                 + json.dumps(snmp_res, ensure_ascii=False)[:2400]
                 + "\n```\n"
             )
+
+            eweb_cal_t0 = await _sample_eweb_flow()
+            snmp_if_res = await async_probe_snmp_interfaces(
+                self.client.host,
+                community=snmp_comm,
+                port=snmp_port,
+                sample_interval=2.0,
+            )
+            eweb_cal_t1 = await _sample_eweb_flow()
+
+            def _sum_flow_dir(flow_map: dict[str, dict[str, int]], key: str) -> int:
+                return sum(int(v.get(key, 0) or 0) for v in flow_map.values())
+
+            cal_samples = [m for m in (eweb_cal_t0, eweb_cal_t1) if m]
+            cal_cnt = max(1, len(cal_samples))
+            eweb_down_avg = round(sum(_sum_flow_dir(m, "down") for m in cal_samples) / cal_cnt, 1)
+            eweb_up_avg = round(sum(_sum_flow_dir(m, "up") for m in cal_samples) / cal_cnt, 1)
+
+            if_list = [i for i in (snmp_if_res.get("interfaces") or []) if isinstance(i, dict)]
+            snmp_wan = next(
+                (i for i in if_list if str(i.get("name", "")).strip().lower() in ("br-wan", "wan", "pppoe-wan")),
+                None,
+            )
+            if snmp_wan is None:
+                snmp_wan = next(
+                    (i for i in if_list if "wan" in str(i.get("name", "")).lower()),
+                    None,
+                )
+            if snmp_wan is None and if_list:
+                snmp_wan = max(
+                    if_list,
+                    key=lambda i: int(i.get("in_bps", 0) or 0) + int(i.get("out_bps", 0) or 0),
+                )
+
+            cal_diag: dict[str, Any] = {
+                "snmp_enabled": True,
+                "dt_seconds": snmp_if_res.get("dt_seconds"),
+                "counter_bits": snmp_if_res.get("counter_bits"),
+                "eweb_t0": eweb_cal_t0,
+                "eweb_t1": eweb_cal_t1,
+                "eweb_down_avg": eweb_down_avg,
+                "eweb_up_avg": eweb_up_avg,
+                "matched_wan_interface": snmp_wan,
+            }
+            if isinstance(snmp_wan, dict):
+                if (snmp_wan.get("in_bps") or 0) > 0:
+                    cal_diag["ratio_down_eweb_over_snmp_bps"] = round(
+                        eweb_down_avg / float(snmp_wan["in_bps"]), 4
+                    )
+                if (snmp_wan.get("out_bps") or 0) > 0:
+                    cal_diag["ratio_up_eweb_over_snmp_bps"] = round(
+                        eweb_up_avg / float(snmp_wan["out_bps"]), 4
+                    )
+            cal_diag["snmp_if_mib"] = snmp_if_res
+        else:
+            eweb_flow_t1 = await _sample_eweb_flow()
+            dt_eweb = round(max(0.0, time.monotonic() - t0_mono), 3)
+            cal_diag = {
+                "snmp_enabled": False,
+                "dt_seconds": dt_eweb,
+                "eweb_t0": eweb_flow_t0,
+                "eweb_t1": eweb_flow_t1,
+            }
+
+        lines.append(
+            "\n### ⚖️ Hardware Flow Calibration (eWeb vs SNMP IF-MIB)\n```json\n"
+            + json.dumps(_redact_sensitive(cal_diag), ensure_ascii=False)[:3000]
+            + "\n```\n"
+        )
 
         async_create(
             hass,
